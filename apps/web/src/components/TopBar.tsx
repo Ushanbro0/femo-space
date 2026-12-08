@@ -15,57 +15,52 @@ export const TopBar = ({ onLoginClick, onRegisterClick, showButtons = true }: To
 
   return (
     <motion.header
-      className="fixed top-0 left-0 right-0 z-50 px-6 py-4"
+      className="fixed left-0 right-0 top-0 z-50 w-full px-3 py-3 sm:px-6 sm:py-4"
       initial={{ y: -100, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.6, ease: 'easeOut' }}
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
-        {/* Left: Logo */}
+      <div className="mx-auto flex w-full max-w-7xl items-center justify-between gap-2">
         <motion.div
-          className="flex items-center gap-3 cursor-pointer"
+          className="flex min-w-0 shrink items-center gap-2 sm:gap-3 cursor-pointer"
           onClick={() => navigate('/')}
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.95 }}
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.97 }}
         >
           <motion.div
-            className="w-12 h-12 rounded-full overflow-hidden shadow-lg border-2 border-white dark:border-blue-500/30"
+            className="h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 border-white shadow-lg dark:border-blue-500/30 sm:h-12 sm:w-12"
             whileHover={{ rotate: 10, scale: 1.1 }}
             transition={{ type: 'spring', stiffness: 300 }}
           >
-            <img
-              src="/icons/logo_512.png"
-              alt="Femo Space Logo"
-              className="w-full h-full object-cover"
-            />
+            <img src="/icons/logo_512.png" alt="Femo Space Logo" className="h-full w-full object-cover" />
           </motion.div>
-          <div className="flex items-baseline gap-1">
-            <span className="text-blue-600 dark:text-blue-500 font-bold text-2xl tracking-tight">Femo</span>
-            <span className="text-gray-900 dark:text-white font-bold text-2xl tracking-tight">Space</span>
+          <div className="flex min-w-0 items-baseline gap-0.5 whitespace-nowrap sm:gap-1">
+            <span className="text-lg font-bold tracking-tight text-blue-600 dark:text-blue-500 sm:text-2xl">Femo</span>
+            <span className="text-lg font-bold tracking-tight text-gray-900 dark:text-white sm:text-2xl">Space</span>
           </div>
         </motion.div>
 
-        {/* Right: Auth Buttons */}
         {showButtons && (
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-4">
             <motion.button
               onClick={onLoginClick}
-              className="text-gray-700 dark:text-gray-300 font-medium px-4 py-2 rounded-lg hover:text-blue-500 dark:hover:text-blue-400 transition-colors flex items-center gap-2"
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
+              aria-label={t('welcome.login')}
+              className="flex items-center gap-1 rounded-lg px-2 py-2 text-sm font-medium text-gray-700 transition-colors hover:text-blue-500 dark:text-gray-300 dark:hover:text-blue-400 sm:gap-2 sm:px-4 sm:text-base"
+              whileHover={{ scale: 1.04 }}
+              whileTap={{ scale: 0.96 }}
             >
               <LogIn size={18} />
-              {t('welcome.login')}
+              <span>{t('welcome.login')}</span>
             </motion.button>
 
             <motion.button
               onClick={onRegisterClick}
-              className="bg-gradient-to-r from-blue-500 to-blue-600 text-white font-semibold px-6 py-2.5 rounded-lg shadow-lg hover:shadow-xl transition-all flex items-center gap-2"
-              whileHover={{ scale: 1.05, boxShadow: '0 10px 25px rgba(59, 130, 246, 0.4)' }}
-              whileTap={{ scale: 0.95 }}
+              className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-gradient-to-r from-blue-500 to-blue-600 px-3 py-2 text-sm font-semibold text-white shadow-lg transition-all hover:shadow-xl sm:gap-2 sm:px-6 sm:py-2.5 sm:text-base"
+              whileHover={{ scale: 1.04, boxShadow: '0 10px 25px rgba(59, 130, 246, 0.4)' }}
+              whileTap={{ scale: 0.96 }}
             >
               <UserPlus size={18} />
-              {t('welcome.register')}
+              <span>{t('welcome.register')}</span>
             </motion.button>
           </div>
         )}
@@ -73,5 +68,3 @@ export const TopBar = ({ onLoginClick, onRegisterClick, showButtons = true }: To
     </motion.header>
   );
 };
-
-
