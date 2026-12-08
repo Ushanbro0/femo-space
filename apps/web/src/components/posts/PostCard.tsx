@@ -106,7 +106,7 @@ const ShareMenu: React.FC<{
     postId: string;
     content: string;
     onClose: () => void;
-    anchorRef: React.RefObject<HTMLButtonElement>;
+    anchorRef: React.RefObject<HTMLButtonElement | null>;
 }> = ({ postId, content, onClose, anchorRef }) => {
     const [copied, setCopied] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
@@ -152,7 +152,7 @@ const ShareMenu: React.FC<{
             twitter: `https://twitter.com/intent/tweet?url=${encodedUrl}&text=${encodedText}`,
             whatsapp: `https://wa.me/?text=${encodedText}%20${encodedUrl}`,
         };
-        if (platform === 'native' && navigator.share) {
+        if (platform === 'native' && typeof navigator.share === 'function') {
             navigator.share({ title: 'Femo Space', text: shareText, url: shareUrl }).catch(() => {});
             onClose();
             return;
@@ -164,7 +164,7 @@ const ShareMenu: React.FC<{
     };
 
     const shareOptions = [
-        ...(navigator.share ? [{ id: 'native', label: 'Share…', icon: <Share2 size={18} />, color: 'text-blue-400', bg: 'bg-blue-500/10 hover:bg-blue-500/20' }] : []),
+        ...(typeof navigator.share === 'function' ? [{ id: 'native', label: 'Share…', icon: <Share2 size={18} />, color: 'text-blue-400', bg: 'bg-blue-500/10 hover:bg-blue-500/20' }] : []),
         { id: 'facebook', label: 'Facebook', icon: <Facebook size={18} />, color: 'text-blue-600', bg: 'bg-blue-600/10 hover:bg-blue-600/20' },
         { id: 'twitter', label: 'X (Twitter)', icon: <Twitter size={18} />, color: 'text-sky-400', bg: 'bg-sky-400/10 hover:bg-sky-400/20' },
         { id: 'whatsapp', label: 'WhatsApp', icon: (
