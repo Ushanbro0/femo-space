@@ -17,29 +17,27 @@ export const Footer = ({ onLanguageClick, onContactClick, isAuth = false }: Foot
   return (
     <motion.footer
       className={clsx(
-        "left-0 right-0 z-50 px-6 py-6",
-        isAuth ? "relative mt-auto" : "fixed bottom-0 pointer-events-none"
+        "relative z-20 w-full px-4 py-5 sm:px-6 sm:py-6",
+        isAuth ? "mt-auto" : "mt-auto"
       )}
-      initial={{ y: 100, opacity: 0 }}
+      initial={{ y: 30, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.6, ease: 'easeOut', delay: 0.3 }}
+      transition={{ duration: 0.6, ease: 'easeOut', delay: 0.2 }}
     >
-      <div className={clsx("max-w-7xl mx-auto", !isAuth && "pointer-events-auto")}>
-        <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-          {/* Copyright */}
+      <div className="mx-auto w-full max-w-7xl">
+        <div className="flex flex-col items-center justify-center gap-3 sm:flex-row sm:justify-between sm:gap-4">
           {!isAuth && (
             <motion.p
-              className="text-gray-600 dark:text-gray-400 text-sm"
-              whileHover={{ scale: 1.05 }}
+              className="text-center text-xs text-gray-400 sm:text-sm"
+              whileHover={{ scale: 1.03 }}
             >
               {t('footer.copyright')}
             </motion.p>
           )}
 
-          {/* Links */}
-          <div className={clsx("flex items-center gap-6 flex-wrap justify-center", isAuth && "flex-1")}>
+          <div className={clsx("flex flex-wrap items-center justify-center gap-x-5 gap-y-2", isAuth && "flex-1")}>
             <motion.button
-              className="text-gray-600 dark:text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 text-sm transition-colors font-medium"
+              className="text-xs font-medium text-gray-400 transition-colors hover:text-blue-400 sm:text-sm"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={onContactClick}
@@ -47,7 +45,7 @@ export const Footer = ({ onLanguageClick, onContactClick, isAuth = false }: Foot
               {t('footer.contact')}
             </motion.button>
             <motion.button
-              className="text-gray-600 dark:text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 text-sm transition-colors font-medium"
+              className="text-xs font-medium text-gray-400 transition-colors hover:text-blue-400 sm:text-sm"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate('/terms')}
@@ -55,7 +53,7 @@ export const Footer = ({ onLanguageClick, onContactClick, isAuth = false }: Foot
               {t('footer.terms')}
             </motion.button>
             <motion.button
-              className="text-gray-600 dark:text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 text-sm transition-colors font-medium"
+              className="text-xs font-medium text-gray-400 transition-colors hover:text-blue-400 sm:text-sm"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate('/privacy')}
@@ -64,14 +62,11 @@ export const Footer = ({ onLanguageClick, onContactClick, isAuth = false }: Foot
             </motion.button>
           </div>
 
-          {/* New Global Language Selector Trigger */}
-          <div className="flex items-center">
-            <LanguageTrigger onClick={onLanguageClick || (() => { })} />
+          <div className="flex items-center justify-center">
+            <LanguageTrigger onClick={onLanguageClick || (() => {})} />
           </div>
         </div>
       </div>
     </motion.footer>
   );
 };
-
-
