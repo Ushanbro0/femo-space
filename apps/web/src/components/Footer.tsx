@@ -17,7 +17,7 @@ export const Footer = ({ onLanguageClick, onContactClick, isAuth = false }: Foot
   return (
     <motion.footer
       className={clsx(
-        "relative z-20 mt-auto w-full shrink-0 px-4 pb-5 pt-3 sm:px-6 sm:py-6",
+        "relative z-20 mt-8 w-full shrink-0 px-4 pb-5 pt-3 sm:mt-auto sm:px-6 sm:py-6",
         isAuth ? "mt-auto" : "mt-auto"
       )}
       initial={{ y: 30, opacity: 0 }}
