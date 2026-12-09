@@ -22,10 +22,11 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
     const { user: currentUser } = useAuth();
     const [isFollowing, setIsFollowing] = useState(initialFollowing);
     const [isLoading, setIsLoading] = useState(false);
+    const currentUserId = String(currentUser?.id || (currentUser as any)?._id || '');
 
     // Check if already following on mount
     useEffect(() => {
-        if (!currentUser || currentUser.id === userId) return;
+        if (!currentUser || currentUserId === String(userId)) return;
         
         const checkFollowing = async () => {
             try {
@@ -37,7 +38,7 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
         };
 
         checkFollowing();
-    }, [userId, currentUser]);
+    }, [userId, currentUserId]);
 
     const handleToggle = async () => {
         if (!currentUser || currentUser.id === userId) return;
@@ -59,7 +60,7 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
         }
     };
 
-    if (!currentUser || currentUser.id === userId) return null;
+    if (!currentUser || currentUserId === String(userId)) return null;
 
     const sizeClasses = {
         sm: 'px-3 py-1.5 text-xs gap-1',
