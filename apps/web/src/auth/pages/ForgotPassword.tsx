@@ -35,10 +35,16 @@ export const ForgotPassword: React.FC = () => {
       return;
     }
 
+    // Password recovery accepts the original sign-up email as well as Femo ID/FemoMail.
+    // The shared login detector intentionally only recognizes Femo identifiers.
     const detectedType = detectIdentifierType(value);
-    setIdentifierType(detectedType);
+    const isStandardEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+    const acceptedType = detectedType === IdentifierType.INVALID && isStandardEmail
+      ? IdentifierType.FEMO_MAIL
+      : detectedType;
+    setIdentifierType(acceptedType);
 
-    if (detectedType === IdentifierType.INVALID) {
+    if (acceptedType === IdentifierType.INVALID) {
       setIdentifierError(t('auth.login.errors.identifierInvalid'));
     } else {
       setIdentifierError(null);
@@ -61,7 +67,7 @@ export const ForgotPassword: React.FC = () => {
         identifier: identifier.trim().toLowerCase(),
       });
 
-      setMessage(t('auth.register.verification.subtitle') + ' ' + identifier);
+      setMessage('If a verified FemoSpace account matches this identifier, a 6-digit reset code has been sent to its registered email. Check Inbox and Spam.');
       setStep('verification');
     } catch (err: any) {
       setError(err.response?.data?.message || t('auth.forgotPassword.errors.failed'));
@@ -281,7 +287,9 @@ export const ForgotPassword: React.FC = () => {
               <input
                 type="text"
                 value={verificationCode}
-                onChange={(e) => setVerificationCode(e.target.value)}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                onChange={(e) => setVerificationCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
                 placeholder="000000"
                 maxLength={6}
                 className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-center text-2xl tracking-widest transition-colors"
