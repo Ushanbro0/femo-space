@@ -21,7 +21,6 @@ import { Profile } from './pages/Profile';
 import { SecurityCenter } from './pages/SecurityCenter';
 import { Login } from './auth/pages/Login';
 import { ForgotPassword } from './auth/pages/ForgotPassword';
-import { EmailVerification } from './auth/pages/EmailVerification';
 import { Settings } from './pages/Settings';
 import { EditProfile } from './pages/EditProfile';
 import { VipBadge } from './pages/VipBadge';
@@ -79,7 +78,7 @@ function App() {
                 <Route element={<AuthLayout />}>
                   <Route path="/auth/login" element={<Login />} />
                   <Route path="/auth/forgot-password" element={<ForgotPassword />} />
-                  <Route path="/auth/verify-email" element={<EmailVerification />} />
+                  <Route path="/auth/verify-email" element={<Navigate to="/auth/register/step1" replace />} />
                   <Route path="/auth/register/*" element={<Register />} />
                 </Route>
               </Route>
