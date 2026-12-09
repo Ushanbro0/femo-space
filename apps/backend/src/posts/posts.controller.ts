@@ -74,6 +74,12 @@ export class PostsController {
         return this.postsService.react(req.user.sub || req.user.userId, id, type);
     }
 
+    @Get(':id/comments')
+    @UseGuards(JwtAuthGuard)
+    getComments(@Param('id') id: string) {
+        return this.postsService.getComments(id);
+    }
+
     @Post(':id/comment')
     @UseGuards(JwtAuthGuard)
     comment(@Req() req: any, @Param('id') id: string, @Body('content') content: string, @Body('parentId') parentId: string) {
