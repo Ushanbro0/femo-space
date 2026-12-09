@@ -18,11 +18,12 @@ export class FollowsController {
   @Post(':userId')
   @UseGuards(JwtAuthGuard)
   async follow(@Param('userId') userId: string, @CurrentUser() user: any) {
-    if (!user?.id) {
+    const followerId = user?.userId || user?.sub || user?.id;
+    if (!followerId) {
       throw new BadRequestException('User not authenticated');
     }
 
-    await this.followsService.follow(user.id, userId);
+    await this.followsService.follow(followerId, userId);
     return { success: true, message: 'Followed successfully' };
   }
 
@@ -33,7 +34,7 @@ export class FollowsController {
       throw new BadRequestException('User not authenticated');
     }
 
-    await this.followsService.unfollow(user.id, userId);
+    await this.followsService.unfollow(followerId, userId);
     return { success: true, message: 'Unfollowed successfully' };
   }
 
@@ -44,7 +45,7 @@ export class FollowsController {
       throw new BadRequestException('User not authenticated');
     }
 
-    const isFollowing = await this.followsService.isFollowing(user.id, userId);
+    const isFollowing = await this.followsService.isFollowing(followerId, userId);
     return { success: true, data: { isFollowing } };
   }
 
