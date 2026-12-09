@@ -44,11 +44,17 @@ class RegistrationAPI {
     }
   ): Promise<{ sessionToken: string; emailVerificationRequired: boolean; message: string }> {
     const response = await this.api.post('/auth/register/step2', { sessionToken, data });
+    if (response.data?.emailVerificationRequired !== true) {
+      throw new Error(response.data?.message || 'Email verification could not be started.');
+    }
     return response.data;
   }
 
   async verifyEmail(sessionToken: string, code: string): Promise<{ success: boolean; message: string }> {
     const response = await this.api.post('/auth/register/verify-email', { sessionToken, code });
+    if (response.data?.success !== true) {
+      throw new Error(response.data?.message || 'Email verification was not confirmed by the server.');
+    }
     return response.data;
   }
 
