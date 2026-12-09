@@ -108,8 +108,17 @@ export class UsersController {
         return { success: true, data: user };
     }
 
+    @Get('profile/:username')
+    async getProfileByUsername(@Param('username') username: string) {
+        const user = await this.usersService.findByUsername(username);
+        if (!user) throw new NotFoundException('Profile not found');
+        return user;
+    }
+
     @Get(':username/full')
     async getProfile(@Param('username') username: string) {
-        return { success: false, message: 'Use ID for now' };
+        const user = await this.usersService.findByUsername(username);
+        if (!user) throw new NotFoundException('Profile not found');
+        return user;
     }
 }
