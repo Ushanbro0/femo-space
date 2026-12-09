@@ -61,6 +61,38 @@ export class UsersService {
         return this.userModel.findById(id).exec();
     }
 
+    async findByUsername(username: string): Promise<UserDocument | null> {
+        const normalized = username.trim().replace(/^@/, '');
+        return this.userModel.findOne({ username: { $regex: '^' + normalized + '
+    /**
+     * Find user by identifier (femoId or femoMail)
+     * @param filter - MongoDB filter: { femoId: number } or { femoMail: string }
+     */
+    async findByIdentifier(
+        filter: { femoId: number } | { femoMail: string },
+    ): Promise<UserDocument | null> {
+        return this.userModel.findOne(filter).exec();
+    }
+
+    async update(id: string, updateData: Partial<User>): Promise<UserDocument | null> {
+        return this.userModel.findByIdAndUpdate(id, updateData, { new: true }).exec();
+    }
+
+    private generateHandle(dto: CreateUserDto): string {
+        const base = (dto.firstName + dto.lastName).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
+        return `@${base}${random}`;
+    }
+
+    private calculateIsUnder18(birthday: Date): boolean {
+        const ageDifMs = Date.now() - birthday.getTime();
+        const ageDate = new Date(ageDifMs);
+        return Math.abs(ageDate.getUTCFullYear() - 1970) < 18;
+    }
+}
+, $options: 'i' } }).exec();
+    }
+
     /**
      * Find user by identifier (femoId or femoMail)
      * @param filter - MongoDB filter: { femoId: number } or { femoMail: string }
