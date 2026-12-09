@@ -51,41 +51,16 @@ export const AuthWizard = ({ isOpen, onClose, onSwitchMode }: AuthWizardProps) =
     };
 
     const handleCredentialsNext = async () => {
-        setIsLoading(true);
-        setError('');
-
-        try {
-            await register({
-                firstName: formData.firstName,
-                lastName: formData.lastName,
-                birthday: formData.birthday,
-                gender: formData.gender,
-                email: formData.email,
-                password: formData.password,
-                country: formData.country,
-                termsAccepted: formData.termsAccepted,
-                privacyAccepted: formData.privacyAccepted,
-            });
-
-            // Generate OTP
-            await api.post('/auth/otp/generate', { email: formData.email });
-
-            // Move to verification step
-            setCurrentStep(3);
-        } catch (err: any) {
-            setError(err.response?.data?.message || t('auth.register.credentials.errors.failed'));
-        } finally {
-            setIsLoading(false);
-        }
+        // Legacy wizard used a separate OTP flow and could create an account before
+        // verification. Route every user to the secure server-backed registration.
+        onClose();
+        navigate('/auth/register/step1');
     };
 
-    const handleVerify = async (code: string) => {
-        await api.post('/auth/otp/verify', { email: formData.email, code });
-
-        setTimeout(() => {
-            onClose();
-            navigate('/home');
-        }, 500);
+    const handleVerify = async (_code: string) => {
+        onClose();
+        navigate('/auth/register/step1');
+        throw new Error('This legacy verification flow has been retired. Please restart registration.');
     };
 
     const handleResendOTP = async () => {
