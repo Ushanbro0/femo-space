@@ -70,6 +70,22 @@ export const ForgotPassword: React.FC = () => {
     }
   };
 
+  const handleResendCode = async () => {
+    setError(null);
+    setMessage(null);
+    setLoading(true);
+    try {
+      await axios.post(`${API_BASE_URL}/auth/forgot-password/request`, {
+        identifier: identifier.trim().toLowerCase(),
+      });
+      setMessage('If a verified account matches, a new reset code has been sent. Please check your inbox.');
+    } catch (err: any) {
+      setError(err.response?.data?.message || t('auth.forgotPassword.errors.failed'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleVerifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -296,6 +312,16 @@ export const ForgotPassword: React.FC = () => {
                   <ArrowRight className="w-5 h-5" />
                 </>
               )}
+            </motion.button>
+
+            <motion.button
+              type="button"
+              onClick={handleResendCode}
+              disabled={loading}
+              variants={inputVariants}
+              className="w-full py-2 text-blue-400 hover:text-blue-300 transition-colors text-sm disabled:opacity-50"
+            >
+              {t('auth.register.verification.resendButton', { defaultValue: 'Resend code' })}
             </motion.button>
 
             <motion.button
