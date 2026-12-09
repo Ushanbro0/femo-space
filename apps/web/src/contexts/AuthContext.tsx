@@ -217,7 +217,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       // 2. Persist to Backend
       try {
-        await api.patch(`/users/${user.id}`, updates);
+        await api.patch('/users/me/profile', updates);
       } catch (error) {
         console.error('Failed to sync profile update to backend:', error);
       }
@@ -226,7 +226,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const refreshUser = async () => {
     try {
-      const { data } = await api.get('/auth/me');
+      const { data } = await api.get('/users/me');
       const userData = data.user || data;
       setUser(userData);
       localStorage.setItem('femo_user', JSON.stringify(userData));
