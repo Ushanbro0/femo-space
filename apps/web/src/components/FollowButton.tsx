@@ -30,7 +30,7 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
         const checkFollowing = async () => {
             try {
                 const { data } = await api.get(`/follows/${userId}/is-following`);
-                setIsFollowing(data.isFollowing);
+                setIsFollowing(Boolean(data?.data?.isFollowing ?? data?.isFollowing));
             } catch (err) {
                 console.error('Failed to check follow status', err);
             }
@@ -51,7 +51,7 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
                 await api.post(`/follows/${userId}`);
                 setIsFollowing(true);
             }
-            onFollowChange?.(isFollowing);
+            onFollowChange?.(!isFollowing);
         } catch (err) {
             console.error('Failed to toggle follow', err);
         } finally {
