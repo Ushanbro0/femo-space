@@ -132,7 +132,7 @@ const RegisterStep2: React.FC = () => {
 
     setIsLoading(true);
     try {
-      const result = await registrationAPI.step2(sessionToken, formData);
+      const result = await registrationAPI.step2(sessionToken!, formData);
       setStep2Data(formData);
       setOtpSent(true);
       setOtpMessage(result.message || `A verification code was sent to ${formData.email}.`);
@@ -146,7 +146,7 @@ const RegisterStep2: React.FC = () => {
   };
 
   const handleVerifyEmail = async () => {
-    if (!/^\\d{6}$/.test(otpCode)) {
+    if (!/^\d{6}$/.test(otpCode)) {
       setErrors({ submit: 'Enter the 6-digit verification code.' });
       return;
     }
@@ -226,7 +226,7 @@ const RegisterStep2: React.FC = () => {
             autoComplete="one-time-code"
             maxLength={6}
             value={otpCode}
-            onChange={(event) => setOtpCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+            onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
             placeholder="000000"
             className="w-full mt-6 px-4 py-4 bg-white/10 border border-white/20 rounded-lg text-white text-center text-3xl tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-blue-500"
             aria-label="6-digit email verification code"
