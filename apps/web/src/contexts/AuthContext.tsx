@@ -159,41 +159,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       return data;
     } catch (error) {
-      console.warn('Backend invalid/unreachable. Using mock data for Login.');
-
-      // MOCK FALLBACK for Login
-      const mockUser = {
-        id: 'mock-user-id',
-        femoId: 1050600,
-        femoMail: 'test@femo.com',
-        email: identifier.includes('@') ? identifier : 'test@example.com',
-        username: 'test_user',
-        firstName: 'Test',
-        lastName: 'User',
-        isCreatorCertified: true,
-        isVip: true,
-        isOnboardingCompleted: true,
-        isEmailVerified: true,
-        isPhoneVerified: true,
-        mfaEnabled: false,
-        isUnder18: false,
-      };
-
-      const mockToken = 'mock-access-token';
-
-      setToken(mockToken);
-      setUser(mockUser as User);
-      localStorage.setItem('femo_access_token', mockToken);
-      localStorage.setItem('token', mockToken);
-      localStorage.setItem('femo_user', JSON.stringify(mockUser));
-      localStorage.setItem('profileCompleted', 'false');
-      setIsAuthenticated(true);
-
-      return {
-        access_token: mockToken,
-        user: mockUser,
-        mfaRequired: false
-      };
+      // Never create a local/mock session when the real API rejects or is unavailable.
+      // Keep the user signed out and surface the real error to the login form.
+      console.error('Login request failed:', error);
+      throw error;
     }
   };
 
