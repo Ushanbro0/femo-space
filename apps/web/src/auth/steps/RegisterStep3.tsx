@@ -151,14 +151,10 @@ const RegisterStep3: React.FC = () => {
       setFemoId(result.femoId);
       setFemoMail(result.femoMail);
 
-      // Show success and redirect to verification
+      // Email was verified before the account was finalized.
       setTimeout(() => {
         reset();
-        navigate('/auth/verify-email', {
-          state: {
-            email: step2Data.email,
-          },
-        });
+        navigate('/auth/login?registered=true');
       }, 2000);
     } catch (error: any) {
       setErrors({
