@@ -29,6 +29,7 @@ export interface Step3Data {
 interface RegistrationState {
   step1Data: Step1Data | null;
   step2Data: Step2Data | null;
+  step3Data: Step3Data | null;
   sessionToken: string | null;
 }
 
@@ -37,10 +38,14 @@ const Register: React.FC = () => {
   const [registrationState, setRegistrationState] = useState<RegistrationState>({
     step1Data: null,
     step2Data: null,
+    step3Data: null,
     sessionToken: null,
   });
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpMessage, setOtpMessage] = useState<string | null>(null);
 
   const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3000';
 
@@ -99,9 +104,54 @@ const Register: React.FC = () => {
         step2Data: data,
         sessionToken: result.sessionToken,
       }));
-      setCurrentStep(3);
+      setOtpSent(true);
+      setOtpMessage(`A 6-digit verification code was sent to ${data.email}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred');
+    } finally {
+      setLoading(false);
+    }
+  }, [API_BASE_URL, registrationState.sessionToken]);
+
+  const handleVerifyEmail = useCallback(async () => {
+    if (!/^\d{6}$/.test(otpCode)) {
+      setError('Enter the 6-digit code sent to your email.');
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/register/verify-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionToken: registrationState.sessionToken, code: otpCode }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Email verification failed');
+      setCurrentStep(3);
+      setOtpSent(false);
+      setOtpMessage('Email verified successfully. Continue to finalize your account.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Email verification failed');
+    } finally {
+      setLoading(false);
+    }
+  }, [API_BASE_URL, otpCode, registrationState.sessionToken]);
+
+  const handleResendCode = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/register/resend-email-code`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionToken: registrationState.sessionToken }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Could not resend code');
+      setOtpMessage('A new verification code has been sent.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not resend code');
     } finally {
       setLoading(false);
     }
@@ -169,13 +219,31 @@ const Register: React.FC = () => {
             />
           )}
 
-          {currentStep === 2 && (
+          {currentStep === 2 && !otpSent && (
             <Step2
               onSubmit={handleStep2Submit}
               onPrevious={handlePrevStep}
               loading={loading}
               initialData={registrationState.step2Data}
             />
+          )}
+
+          {currentStep === 2 && otpSent && (
+            <div className={styles.step}>
+              <h2>Verify your email</h2>
+              <p>{otpMessage || 'Enter the 6-digit code sent to your email address.'}</p>
+              <div className={styles.formGroup}>
+                <label htmlFor="emailOtp">6-digit verification code</label>
+                <input id="emailOtp" type="text" inputMode="numeric" autoComplete="one-time-code"
+                  maxLength={6} value={otpCode}
+                  onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                  disabled={loading} placeholder="000000" />
+              </div>
+              <div className={styles.buttonGroup}>
+                <button type="button" className={styles.secondaryButton} onClick={handleResendCode} disabled={loading}>Resend code</button>
+                <button type="button" className={styles.submitButton} onClick={handleVerifyEmail} disabled={loading || otpCode.length !== 6}>{loading ? 'Verifying...' : 'Verify email'}</button>
+              </div>
+            </div>
           )}
 
           {currentStep === 3 && (
