@@ -34,12 +34,6 @@ api.interceptors.response.use(
             originalRequest._retry = true;
 
             try {
-                // If using a mock token, don't try to refresh or redirect
-                if (localStorage.getItem('femo_access_token') === 'mock-access-token') {
-                    console.warn('401 error with mock token. Ignoring redirect.');
-                    return Promise.reject(error);
-                }
-
                 // Attempt to refresh token
                 const { data } = await axios.post(
                     `${API_BASE_URL}/auth/refresh`,
