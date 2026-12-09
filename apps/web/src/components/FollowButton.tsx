@@ -23,36 +23,55 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
     const [isFollowing, setIsFollowing] = useState(initialFollowing);
     const [isLoading, setIsLoading] = useState(false);
     const currentUserId = String(currentUser?.id || (currentUser as any)?._id || '');
+    const targetUserId = String(userId || '');
+
+    const readFollowState = (payload: any): boolean => {
+        const candidates = [
+            payload?.data?.data?.isFollowing,
+            payload?.data?.isFollowing,
+            payload?.isFollowing,
+            payload?.data?.data?.following,
+            payload?.data?.following,
+        ];
+        const value = candidates.find((item) => typeof item === 'boolean');
+        return value === true;
+    };
+
+    const refreshFollowState = async () => {
+        const response = await api.get(`/follows/${targetUserId}/is-following`);
+        const following = readFollowState(response);
+        setIsFollowing(following);
+        return following;
+    };
 
     // Check if already following on mount
     useEffect(() => {
-        if (!currentUser || currentUserId === String(userId)) return;
+        if (!currentUser || !targetUserId || currentUserId === targetUserId) return;
         
         const checkFollowing = async () => {
             try {
-                const { data } = await api.get(`/follows/${userId}/is-following`);
-                setIsFollowing(Boolean(data?.data?.isFollowing ?? data?.isFollowing));
+                await refreshFollowState();
             } catch (err) {
                 console.error('Failed to check follow status', err);
             }
         };
 
         checkFollowing();
-    }, [userId, currentUserId]);
+    }, [targetUserId, currentUserId]);
 
     const handleToggle = async () => {
-        if (!currentUser || currentUser.id === userId) return;
+        if (!currentUser || !targetUserId || currentUserId === targetUserId) return;
 
         setIsLoading(true);
         try {
             if (isFollowing) {
-                await api.delete(`/follows/${userId}`);
-                setIsFollowing(false);
+                await api.delete(`/follows/${targetUserId}`);
+                await refreshFollowState();
             } else {
-                await api.post(`/follows/${userId}`);
-                setIsFollowing(true);
+                await api.post(`/follows/${targetUserId}`);
+                await refreshFollowState();
             }
-            onFollowChange?.(!isFollowing);
+            onFollowChange?.(await refreshFollowState());
         } catch (err) {
             console.error('Failed to toggle follow', err);
         } finally {
@@ -60,7 +79,7 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
         }
     };
 
-    if (!currentUser || currentUserId === String(userId)) return null;
+    if (!currentUser || !targetUserId || currentUserId === targetUserId) return null;
 
     const sizeClasses = {
         sm: 'px-3 py-1.5 text-xs gap-1',
