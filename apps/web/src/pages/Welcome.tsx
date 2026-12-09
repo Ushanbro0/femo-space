@@ -31,7 +31,7 @@ export const Welcome = () => {
         onRegisterClick={() => navigate('/auth/register')}
       />
 
-      <main className="relative z-10 flex w-full flex-none items-start justify-center px-4 pb-10 pt-24 sm:flex-1 sm:items-center sm:px-6 sm:pb-8 sm:pt-24">
+      <main className="relative z-10 flex min-h-0 w-full flex-1 items-center justify-center px-4 pb-6 pt-20 sm:px-6 sm:pb-8 sm:pt-24">
         <div className="mx-auto w-full max-w-4xl text-center">
           <motion.div
             initial={{ opacity: 0, y: -20 }}
