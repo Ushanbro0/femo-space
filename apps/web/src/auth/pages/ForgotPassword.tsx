@@ -38,7 +38,7 @@ export const ForgotPassword: React.FC = () => {
     // Password recovery accepts the original sign-up email as well as Femo ID/FemoMail.
     // The shared login detector intentionally only recognizes Femo identifiers.
     const detectedType = detectIdentifierType(value);
-    const isStandardEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim());
+    const isStandardEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
     const acceptedType = detectedType === IdentifierType.INVALID && isStandardEmail
       ? IdentifierType.FEMO_MAIL
       : detectedType;
@@ -289,7 +289,7 @@ export const ForgotPassword: React.FC = () => {
                 value={verificationCode}
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                onChange={(e) => setVerificationCode(e.target.value.replace(/\\D/g, '').slice(0, 6))}
+                onChange={(e) => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                 placeholder="000000"
                 maxLength={6}
                 className="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-center text-2xl tracking-widest transition-colors"
