@@ -73,7 +73,8 @@ export const Profile: React.FC = () => {
                 // Use the profile username as the stable lookup key first. The auth
                 // context can contain a public/Femo ID in `id`, while the API
                 // accepts username, Femo ID, or MongoDB ObjectId.
-                const statsLookupKey = profileData.username || profileData.femoId || profileData._id || profileData.id;
+                const ownerId = profileData._id || profileData.id || profileData.femoId;
+                const statsLookupKey = profileData.username || profileData.femoId || ownerId;
                 if (statsLookupKey) await loadFollowStats(String(statsLookupKey));
                 try {
                     const { data: postsData } = await api.get(`/posts/by/user/${ownerId}`);
