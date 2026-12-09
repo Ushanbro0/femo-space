@@ -28,7 +28,7 @@ export const Profile: React.FC = () => {
     const loadFollowStats = async (userId: string) => {
         try {
             const response = await api.get(`/follows/${userId}/follow-stats`);
-            const payload = response.data?.data ?? response.data?.stats ?? response.data;
+            const payload = response.data?.data?.data ?? response.data?.data ?? response.data?.stats ?? response.data;
             setFollowStats({
                 followersCount: Number(payload?.followersCount ?? 0),
                 followingCount: Number(payload?.followingCount ?? 0),
@@ -70,7 +70,7 @@ export const Profile: React.FC = () => {
                 setProfile(profileData);
 
                 // 2. Fetch Posts & Stories for this user
-                const ownerId = profileData.id || profileData._id;
+                const ownerId = profileData._id || profileData.id;
                 if (ownerId) await loadFollowStats(String(ownerId));
                 try {
                     const { data: postsData } = await api.get(`/posts/by/user/${ownerId}`);
@@ -277,7 +277,7 @@ export const Profile: React.FC = () => {
                                 </>
                             ) : (
                                 <>
-                                    <FollowButton userId={profile.id || profile._id} size="md" variant="solid" onFollowChange={() => loadFollowStats(String(profile.id || profile._id))} />
+                                    <FollowButton userId={profile._id || profile.id} size="md" variant="solid" onFollowChange={() => loadFollowStats(String(profile._id || profile.id))} />
                                     <button className={styles.secondaryBtn}><MessageCircle size={18} /></button>
                                     <button className={styles.secondaryBtn}><MoreHorizontal size={18} /></button>
                                 </>
