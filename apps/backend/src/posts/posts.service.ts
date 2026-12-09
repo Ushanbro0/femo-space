@@ -112,6 +112,14 @@ export class PostsService {
         }
     }
 
+    async getComments(postId: string) {
+        return this.commentModel
+            .find({ postId: new Types.ObjectId(postId), status: 'published' })
+            .sort({ createdAt: 1 })
+            .populate({ path: 'userId', select: 'username profile femoId', model: 'User' })
+            .exec();
+    }
+
     async addComment(userId: string, postId: string, content: string, parentId?: string) {
         const comment = new this.commentModel({
             postId: new Types.ObjectId(postId),
