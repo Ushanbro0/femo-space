@@ -30,11 +30,13 @@ const RegisterStep2: React.FC = () => {
   const [passwordStrength, setPasswordStrength] = useState<any>(null);
   const [emailValidating, setEmailValidating] = useState(false);
   const [emailAvailable, setEmailAvailable] = useState<boolean | null>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpMessage, setOtpMessage] = useState('');
 
-  if (!sessionToken) {
-    navigate('/auth/register/step1');
-    return null;
-  }
+  useEffect(() => {
+    if (!sessionToken) navigate('/auth/register/step1');
+  }, [sessionToken, navigate]);
 
   useEffect(() => {
     if (formData.password) {
@@ -130,14 +132,45 @@ const RegisterStep2: React.FC = () => {
 
     setIsLoading(true);
     try {
-      await registrationAPI.step2(sessionToken, formData);
+      const result = await registrationAPI.step2(sessionToken, formData);
       setStep2Data(formData);
-      setCurrentStep(3);
-      navigate('/auth/register/step3');
+      setOtpSent(true);
+      setOtpMessage(result.message || `A verification code was sent to ${formData.email}.`);
     } catch (error: any) {
       setErrors({
         submit: error.response?.data?.message || t('auth.register.credentials.errors.failed'),
       });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleVerifyEmail = async () => {
+    if (!/^\\d{6}$/.test(otpCode)) {
+      setErrors({ submit: 'Enter the 6-digit verification code.' });
+      return;
+    }
+    setIsLoading(true);
+    setErrors({});
+    try {
+      await registrationAPI.verifyEmail(sessionToken!, otpCode);
+      setCurrentStep(3);
+      navigate('/auth/register/step3');
+    } catch (error: any) {
+      setErrors({ submit: error.response?.data?.message || 'Email verification failed. Check the code and try again.' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleResendCode = async () => {
+    setIsLoading(true);
+    setErrors({});
+    try {
+      const result = await registrationAPI.resendEmailCode(sessionToken!);
+      setOtpMessage(result.message || 'A new code has been sent.');
+    } catch (error: any) {
+      setErrors({ submit: error.response?.data?.message || 'Could not resend the code.' });
     } finally {
       setIsLoading(false);
     }
@@ -176,6 +209,45 @@ const RegisterStep2: React.FC = () => {
       },
     },
   };
+
+  if (otpSent) {
+    return (
+      <div className="w-full max-w-md mx-auto">
+        <motion.div className="bg-white/10 backdrop-blur-md rounded-3xl shadow-2xl p-8 border border-white/20">
+          <div className="text-center mb-6">
+            <h1 className="text-2xl font-bold text-white mb-2">Verify your email</h1>
+            <p className="text-gray-300">Enter the 6-digit code sent to <strong>{formData.email}</strong>.</p>
+            {otpMessage && <p className="text-sm text-emerald-300 mt-3">{otpMessage}</p>}
+          </div>
+          <RegisterProgress currentStep={2} />
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={otpCode}
+            onChange={(event) => setOtpCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+            placeholder="000000"
+            className="w-full mt-6 px-4 py-4 bg-white/10 border border-white/20 rounded-lg text-white text-center text-3xl tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-blue-500"
+            aria-label="6-digit email verification code"
+          />
+          {errors.submit && <p className="text-red-400 text-sm mt-3">{errors.submit}</p>}
+          <button type="button" onClick={handleVerifyEmail} disabled={isLoading || otpCode.length !== 6}
+            className="w-full mt-6 py-3 rounded-lg font-semibold text-white bg-gradient-to-r from-blue-500 to-purple-600 disabled:opacity-50">
+            {isLoading ? 'Verifying...' : 'Verify email'}
+          </button>
+          <button type="button" onClick={handleResendCode} disabled={isLoading}
+            className="w-full mt-3 py-2 text-blue-300 hover:text-blue-200 disabled:opacity-50">
+            Resend code
+          </button>
+          <button type="button" onClick={() => { setOtpSent(false); setOtpCode(''); setErrors({}); }}
+            className="w-full mt-2 py-2 text-gray-300 hover:text-white">
+            Back to account details
+          </button>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full max-w-md mx-auto">
