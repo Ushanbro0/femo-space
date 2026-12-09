@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Mail, Lock, User, UserPlus } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
 
 interface RegisterModalProps {
   isOpen: boolean;
@@ -13,7 +12,6 @@ interface RegisterModalProps {
 
 export const RegisterModal = ({ isOpen, onClose, onSwitchToLogin }: RegisterModalProps) => {
   const { t } = useTranslation();
-  const { register } = useAuth();
   const navigate = useNavigate();
   const [formData, setFormData] = useState({
     name: '',
@@ -26,43 +24,9 @@ export const RegisterModal = ({ isOpen, onClose, onSwitchToLogin }: RegisterModa
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError(null);
-
-    if (formData.password !== formData.confirmPassword) {
-      setError('Passwords do not match');
-      return;
-    }
-
-    if (formData.password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
-    }
-
-    setIsLoading(true);
-
-    try {
-      const nameParts = formData.name.trim().split(' ');
-      const firstName = nameParts[0];
-      const lastName = nameParts.slice(1).join(' ') || 'User'; // Fallback last name
-
-      await register({
-        firstName,
-        lastName,
-        email: formData.email,
-        password: formData.password,
-        birthday: '2000-01-01', // Default
-        gender: 'Prefer not to say', // Default
-        country: 'US', // Default
-        termsAccepted: true,
-        privacyAccepted: true
-      });
-      onClose();
-      navigate('/home');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed. Please try again.');
-    } finally {
-      setIsLoading(false);
-    }
+    // This legacy modal bypassed email verification. Use the secure registration flow.
+    onClose();
+    navigate('/auth/register/step1');
   };
 
   return (
