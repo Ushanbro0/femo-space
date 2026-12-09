@@ -70,8 +70,11 @@ export const Profile: React.FC = () => {
                 setProfile(profileData);
 
                 // 2. Fetch Posts & Stories for this user
-                const ownerId = profileData._id || profileData.id;
-                if (ownerId) await loadFollowStats(String(ownerId));
+                // Use the profile username as the stable lookup key first. The auth
+                // context can contain a public/Femo ID in `id`, while the API
+                // accepts username, Femo ID, or MongoDB ObjectId.
+                const statsLookupKey = profileData.username || profileData.femoId || profileData._id || profileData.id;
+                if (statsLookupKey) await loadFollowStats(String(statsLookupKey));
                 try {
                     const { data: postsData } = await api.get(`/posts/by/user/${ownerId}`);
                     setPosts(postsData);
@@ -277,7 +280,7 @@ export const Profile: React.FC = () => {
                                 </>
                             ) : (
                                 <>
-                                    <FollowButton userId={profile._id || profile.id} size="md" variant="solid" onFollowChange={() => loadFollowStats(String(profile._id || profile.id))} />
+                                    <FollowButton userId={profile._id || profile.id} size="md" variant="solid" onFollowChange={() => loadFollowStats(String(profile.username || profile.femoId || profile._id || profile.id))} />
                                     <button className={styles.secondaryBtn}><MessageCircle size={18} /></button>
                                     <button className={styles.secondaryBtn}><MoreHorizontal size={18} /></button>
                                 </>
