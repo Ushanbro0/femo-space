@@ -280,6 +280,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const [likesCount, setLikesCount] = useState(post.stats?.likes || 0);
     const [isCommenting, setIsCommenting] = useState(false);
     const [comment, setComment] = useState('');
+    const [comments, setComments] = useState<any[]>([]);
+    const [commentsLoading, setCommentsLoading] = useState(false);
     const [isSaved, setIsSaved] = useState(false);
     const [userVoteOption, setUserVoteOption] = useState<number | null>(null);
     const [showShareMenu, setShowShareMenu] = useState(false);
@@ -334,13 +336,30 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
         }
     };
 
+    const loadComments = async () => {
+        setCommentsLoading(true);
+        try {
+            const { data } = await api.get(`/posts/${post._id}/comments`);
+            setComments(Array.isArray(data) ? data : data?.data || []);
+        } catch (err) {
+            console.error('Failed to load comments', err);
+            setComments([]);
+        } finally {
+            setCommentsLoading(false);
+        }
+    };
+
+    useEffect(() => {
+        if (isCommenting) loadComments();
+    }, [isCommenting, post._id]);
+
     const handleComment = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!comment.trim()) return;
         try {
             await api.post(`/posts/${post._id}/comment`, { content: comment });
             setComment('');
-            setIsCommenting(false);
+            await loadComments();
             if (onUpdate) onUpdate();
         } catch (err) {
             console.error('Failed to add comment', err);
@@ -614,6 +633,25 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                                     </button>
                                 </div>
                             </form>
+                            <div className="mt-4 space-y-3">
+                                {commentsLoading ? (
+                                    <p className="text-xs text-gray-500">Loading comments…</p>
+                                ) : comments.length === 0 ? (
+                                    <p className="text-xs text-gray-500">No comments yet.</p>
+                                ) : comments.map((item: any) => {
+                                    const author = item.userId || {};
+                                    const authorName = [author.profile?.firstName, author.profile?.lastName].filter(Boolean).join(' ') || author.username || 'Femo User';
+                                    return (
+                                        <div key={item._id} className="flex items-start gap-2">
+                                            <img src={author.profile?.avatarUrl || author.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${author.username || item.userId?._id}`} className="w-8 h-8 rounded-full object-cover" alt={authorName} />
+                                            <div className="min-w-0 flex-1 rounded-xl bg-gray-50 dark:bg-black/20 px-3 py-2">
+                                                <p className="text-xs font-bold text-gray-800 dark:text-gray-200">{authorName}</p>
+                                                <p className="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap break-words">{item.content}</p>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </motion.div>
                     )}
                 </AnimatePresence>
