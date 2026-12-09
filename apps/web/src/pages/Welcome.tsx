@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import { ContactModal } from '../components/ContactModal';
 import { AnimatedBackground } from '../components/AnimatedBackground';
 import { LoginModal } from '../components/auth/LoginModal';
-import { AuthWizard } from '../components/auth/AuthWizard';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { ForgotPasswordModal } from '../components/auth/ForgotPasswordModal';
 import { TopBar } from '../components/TopBar';
@@ -17,7 +16,6 @@ export const Welcome = () => {
   const navigate = useNavigate();
 
   const [isLoginOpen, setIsLoginOpen] = useState(false);
-  const [isRegisterOpen, setIsRegisterOpen] = useState(false);
   const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
   const [showLanguageSelector, setShowLanguageSelector] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
@@ -101,7 +99,7 @@ export const Welcome = () => {
         onClose={() => setIsLoginOpen(false)}
         onSwitchToRegister={() => {
           setIsLoginOpen(false);
-          setIsRegisterOpen(true);
+          navigate('/auth/register/step1');
         }}
         onForgotPassword={() => {
           setIsLoginOpen(false);
@@ -109,14 +107,6 @@ export const Welcome = () => {
         }}
       />
 
-      <AuthWizard
-        isOpen={isRegisterOpen}
-        onClose={() => setIsRegisterOpen(false)}
-        onSwitchMode={() => {
-          setIsRegisterOpen(false);
-          setIsLoginOpen(true);
-        }}
-      />
 
       <ForgotPasswordModal
         isOpen={isForgotPasswordOpen}
