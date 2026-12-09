@@ -23,6 +23,21 @@ export const Profile: React.FC = () => {
     const [profile, setProfile] = useState<any>(null);
     const [posts, setPosts] = useState<any[]>([]);
     const [stories, setStories] = useState<any[]>([]);
+    const [followStats, setFollowStats] = useState({ followersCount: 0, followingCount: 0 });
+
+    const loadFollowStats = async (userId: string) => {
+        try {
+            const response = await api.get(`/follows/${userId}/follow-stats`);
+            const payload = response.data?.data ?? response.data?.stats ?? response.data;
+            setFollowStats({
+                followersCount: Number(payload?.followersCount ?? 0),
+                followingCount: Number(payload?.followingCount ?? 0),
+            });
+        } catch (err) {
+            console.error('Failed to load follow stats:', err);
+            setFollowStats({ followersCount: 0, followingCount: 0 });
+        }
+    };
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -56,6 +71,7 @@ export const Profile: React.FC = () => {
 
                 // 2. Fetch Posts & Stories for this user
                 const ownerId = profileData.id || profileData._id;
+                if (ownerId) await loadFollowStats(String(ownerId));
                 try {
                     const { data: postsData } = await api.get(`/posts/by/user/${ownerId}`);
                     setPosts(postsData);
@@ -261,7 +277,7 @@ export const Profile: React.FC = () => {
                                 </>
                             ) : (
                                 <>
-                                    <FollowButton userId={profile.id || profile._id} size="md" variant="solid" />
+                                    <FollowButton userId={profile.id || profile._id} size="md" variant="solid" onFollowChange={() => loadFollowStats(String(profile.id || profile._id))} />
                                     <button className={styles.secondaryBtn}><MessageCircle size={18} /></button>
                                     <button className={styles.secondaryBtn}><MoreHorizontal size={18} /></button>
                                 </>
@@ -323,11 +339,11 @@ export const Profile: React.FC = () => {
                             <span className={styles.statLabel}>Posts</span>
                         </div>
                         <div className={styles.statItem}>
-                            <span className={styles.statValue}>{(profile.stats?.followersCount || 0).toLocaleString()}</span>
+                            <span className={styles.statValue}>{followStats.followersCount.toLocaleString()}</span>
                             <span className={styles.statLabel}>Followers</span>
                         </div>
                         <div className={styles.statItem}>
-                            <span className={styles.statValue}>{(profile.stats?.followingCount || 0).toLocaleString()}</span>
+                            <span className={styles.statValue}>{followStats.followingCount.toLocaleString()}</span>
                             <span className={styles.statLabel}>Following</span>
                         </div>
                     </div>
