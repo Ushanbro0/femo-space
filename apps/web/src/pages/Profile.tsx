@@ -336,6 +336,31 @@ export const Profile: React.FC = () => {
                         )}
                     </div>
 
+                    {(isOwnProfile || profile.profile?.skillsPublic !== false) && (profile.profile?.skills || []).length > 0 && (
+                        <div className="flex flex-wrap gap-2 mt-4" aria-label="Skills">
+                            {profile.profile.skills.map((skill: string) => (
+                                <span key={skill} className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-300 text-xs font-semibold">{skill}</span>
+                            ))}
+                        </div>
+                    )}
+                    {profile.profile?.socials && Object.entries(profile.profile.socials).some(([, value]) => Boolean(value)) && (
+                        <div className="flex flex-wrap gap-3 mt-3 text-sm">
+                            {Object.entries(profile.profile.socials).filter(([, value]) => Boolean(value)).map(([network, value]) => (
+                                <a key={network} href={String(value).startsWith('http') ? String(value) : `https://${String(value)}`} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline capitalize">{network}</a>
+                            ))}
+                        </div>
+                    )}
+                    {isOwnProfile && (
+                        <div className="mt-4 p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                            <div><span className="text-gray-500">Femo ID</span><div className="font-semibold">{profile.femoId || '—'}</div></div>
+                            <div><span className="text-gray-500">Femo Mail</span><div className="font-semibold break-all">{profile.femoMail || '—'}</div></div>
+                            <div><span className="text-gray-500">Birthday</span><div className="font-semibold">{profile.profile?.birthday ? new Date(profile.profile.birthday).toLocaleDateString() : '—'}</div></div>
+                            <div><span className="text-gray-500">Gender</span><div className="font-semibold">{profile.profile?.gender || '—'}</div></div>
+                            <div><span className="text-gray-500">Country</span><div className="font-semibold">{profile.profile?.country || '—'}</div></div>
+                            <div><span className="text-gray-500">City</span><div className="font-semibold">{profile.profile?.city || '—'}</div></div>
+                        </div>
+                    )}
+
                     {/* CLICKABLE STATS SECTION */}
                     <div className={styles.statsRow}>
                         <div className={styles.statItem}>
