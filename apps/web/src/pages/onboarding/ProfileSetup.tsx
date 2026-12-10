@@ -41,6 +41,8 @@ export const ProfileSetup = () => {
   useEffect(() => {
     const username = formData.username.trim().toLowerCase();
     if (username.length < 3) { setUsernameStatus('idle'); return; }
+    const currentUsername = (user?.username || '').replace(/^@/, '').toLowerCase();
+    if (username === currentUsername) { setUsernameStatus('available'); return; }
     let active = true;
     setUsernameStatus('checking');
     const timer = window.setTimeout(async () => {
