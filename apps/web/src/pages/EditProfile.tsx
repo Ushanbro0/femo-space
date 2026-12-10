@@ -3,13 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
     Camera,
-    User,
     AtSign,
     FileText,
     Globe,
     MapPin,
-    ChevronDown,
-    Lock,
     Mail,
     Phone,
     Trash2,
@@ -19,6 +16,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { profileService, UpdateProfileData } from '../services/profile.service';
 import clsx from 'clsx';
 import api from '../lib/api';
+import { compressProfileImage } from '../utils/compressProfileImage';
 
 export const EditProfile: React.FC = () => {
     const navigate = useNavigate();
@@ -86,7 +84,8 @@ export const EditProfile: React.FC = () => {
         if (!file) return;
 
         try {
-            const url = await profileService.uploadAvatar(file);
+            const optimized = await compressProfileImage(file);
+            const url = await profileService.uploadAvatar(optimized);
             setFormData(prev => ({ ...prev, avatarUrl: url }));
         } catch (err) {
             console.error('Avatar upload failed');
@@ -98,7 +97,8 @@ export const EditProfile: React.FC = () => {
         if (!file) return;
 
         try {
-            const url = await profileService.uploadCover(file);
+            const optimized = await compressProfileImage(file);
+            const url = await profileService.uploadCover(optimized);
             setFormData(prev => ({ ...prev, coverUrl: url }));
         } catch (err) {
             console.error('Cover upload failed');
