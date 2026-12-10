@@ -27,6 +27,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config';
+import { VideoUpload } from '../components/videos/VideoUpload';
+import { GoLive } from '../components/videos/GoLive';
 
 interface Video {
     _id: string;
@@ -61,6 +63,8 @@ export const Videos = () => {
     const [loading, setLoading] = useState(true);
     const [muted, setMuted] = useState(true);
     const [currentIndex, setCurrentIndex] = useState(0);
+    const [uploadOpen, setUploadOpen] = useState(false);
+    const [goLiveOpen, setGoLiveOpen] = useState(false);
 
     const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
@@ -75,8 +79,8 @@ export const Videos = () => {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             if (response.ok) {
-                const data = await response.json();
-                setVideos(data);
+                const payload = await response.json();
+                setVideos(Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : []));
             }
         } catch (err) {
             console.error('Fetch videos error:', err);
@@ -136,11 +140,11 @@ export const Videos = () => {
                     </div>
 
                     <div className="flex items-center gap-2 shrink-0">
-                        <button className="hidden md:flex items-center gap-2 px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-all shadow-lg animate-pulse">
+                        <button onClick={() => setGoLiveOpen(true)} className="flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-all shadow-lg animate-pulse">
                             <Radio size={18} />
                             <span>{t('video.goLive', 'Go Live')}</span>
                         </button>
-                        <button className="flex items-center gap-2 px-6 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold backdrop-blur-md border border-white/10 transition-all">
+                        <button onClick={() => setUploadOpen(true)} className="flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold backdrop-blur-md border border-white/10 transition-all">
                             <Upload size={18} />
                             <span>{t('video.upload', 'Upload')}</span>
                         </button>
@@ -224,6 +228,17 @@ export const Videos = () => {
                     </div>
                 )}
             </div>
+            <VideoUpload
+                isOpen={uploadOpen}
+                onClose={() => setUploadOpen(false)}
+                onSuccess={() => fetchVideos(activeTab)}
+                defaultType={activeTab === 'reels' ? 'reel' : 'video'}
+            />
+            <GoLive
+                isOpen={goLiveOpen}
+                onClose={() => setGoLiveOpen(false)}
+                onSuccess={() => fetchVideos('live')}
+            />
         </div>
     );
 };
