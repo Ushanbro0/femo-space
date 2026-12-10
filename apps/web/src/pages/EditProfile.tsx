@@ -17,7 +17,7 @@ import { profileService, UpdateProfileData } from '../services/profile.service';
 import clsx from 'clsx';
 import api from '../lib/api';
 import { compressProfileImage } from '../utils/compressProfileImage';
-import { compressProfileImage } from '../utils/compressProfileImage';
+
 
 export const EditProfile: React.FC = () => {
     const navigate = useNavigate();
