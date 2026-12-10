@@ -294,7 +294,7 @@ export const Videos = () => {
             <GoLive
                 isOpen={goLiveOpen}
                 onClose={() => setGoLiveOpen(false)}
-                onSuccess={() => fetchVideos('live')}
+                onSuccess={() => { setActiveTab('live'); fetchVideos('live'); }}
             />
         </div>
     );
