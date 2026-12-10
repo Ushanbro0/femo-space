@@ -55,6 +55,16 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
             setRecordingSaved(true);
         } catch (err: any) { setError(err?.response?.data?.message || 'The live stream ended, but its recording could not be saved.'); }
     };
+    useEffect(() => {
+        if (step !== 'streaming' || !streamId) return;
+        const refreshMetrics = async () => {
+            try { const { data } = await api.get('/videos/live/' + streamId + '/metrics'); setViewers(Number(data.currentViewers) || 0); }
+            catch { /* LiveKit room events still provide a local count if analytics are briefly unavailable. */ }
+        };
+        void refreshMetrics();
+        const timer = window.setInterval(() => void refreshMetrics(), 5000);
+        return () => window.clearInterval(timer);
+    }, [step, streamId]);
     const stopMedia = async () => {
         await finishRecording();
         roomRef.current?.removeAllListeners();
