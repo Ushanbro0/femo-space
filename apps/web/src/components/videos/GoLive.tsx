@@ -27,6 +27,11 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
     const localTracksRef = useRef<LocalTrack[]>([]);
     const videoRef = useRef<HTMLVideoElement>(null);
 
+    useEffect(() => {
+        if (step !== 'streaming' || !videoRef.current) return;
+        const camera = localTracksRef.current.find(track => track.kind === Track.Kind.Video);
+        if (camera) camera.attach(videoRef.current);
+    }, [step]);
     const stopMedia = async () => {
         roomRef.current?.removeAllListeners();
         await roomRef.current?.disconnect();
@@ -64,6 +69,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         if (!formData.title.trim()) return;
         setBusy(true);
         setError('');
+        let createdStreamId = '';
         try {
             const { data } = await api.post('/videos/live/start', {
                 title: formData.title.trim(),
@@ -71,11 +77,13 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
                 visibility: formData.visibility,
                 saveAsVideo: formData.saveAsVideo,
             });
-            await connectAndPublish(data.serverUrl, data.token);
+            createdStreamId = data.streamId;
             setStreamId(data.streamId);
+            await connectAndPublish(data.serverUrl, data.token);
             setStep('streaming');
             onSuccess?.(data.streamId);
         } catch (err: any) {
+            if (createdStreamId) await api.post('/videos/live/' + createdStreamId + '/end').catch(() => undefined);
             await stopMedia();
             const message = err?.response?.data?.message || err?.message || 'Unable to start the live broadcast. Check camera/microphone permission and try again.';
             setError(Array.isArray(message) ? message.join(' ') : String(message));
