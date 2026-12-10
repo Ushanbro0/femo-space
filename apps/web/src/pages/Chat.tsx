@@ -360,10 +360,10 @@ export const Chat = () => {
     };
 
     return (
-        <div className="flex flex-col h-screen bg-white dark:bg-[#0f172a] overflow-hidden">
+        <div className="flex flex-col h-[calc(100dvh-58px)] md:h-[calc(100dvh-64px)] min-h-0 w-full max-w-full bg-white dark:bg-[#0f172a] overflow-hidden">
             {/* Tab Bar */}
-            <div className="flex items-center justify-between px-4 py-2 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-[#0f172a] shrink-0">
-                <div className="flex p-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
+            <div className="flex items-center justify-center w-full min-w-0 px-2 sm:px-4 py-2 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-[#0f172a] shrink-0">
+                <div className="flex w-full max-w-xl min-w-0 p-1 gap-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
                     <button
                         onClick={() => handleTabChange('messages')}
                         className={`px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 transition-all ${activeTab === 'messages' ? 'bg-white dark:bg-gray-700 shadow-sm text-blue-600' : 'text-gray-500'
@@ -392,10 +392,10 @@ export const Chat = () => {
             </div>
 
             {/* Content Area */}
-            <div className="flex-1 relative overflow-hidden">
+            <div className="flex-1 min-h-0 min-w-0 w-full relative overflow-hidden">
                 {/* Messages Tab (Always Mounted but Hidden) */}
                 <div
-                    className="absolute inset-0 flex"
+                    className="absolute inset-0 flex min-h-0 min-w-0 w-full overflow-hidden"
                     style={{
                         visibility: activeTab === 'messages' ? 'visible' : 'hidden',
                         opacity: activeTab === 'messages' ? 1 : 0,
@@ -425,14 +425,14 @@ export const Chat = () => {
 
                 {/* AI Tab (Lazy Load / Conditional) */}
                 {activeTab === 'ai' && (
-                    <div className="absolute inset-0 z-20 bg-white dark:bg-[#0f172a]">
+                    <div className="absolute inset-0 z-20 min-h-0 min-w-0 w-full overflow-hidden bg-white dark:bg-[#0f172a]">
                         <AIAssistantTab />
                     </div>
                 )}
 
                 {/* Camera Tab (Lazy Load / Conditional) */}
                 {activeTab === 'camera' && (
-                    <div className="absolute inset-0 z-30 bg-black">
+                    <div className="absolute inset-0 z-30 min-h-0 min-w-0 w-full overflow-hidden bg-black">
                         <CameraTab />
                     </div>
                 )}
