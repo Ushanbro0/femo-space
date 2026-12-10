@@ -25,7 +25,9 @@ import {
     Bookmark,
     Eye,
     X,
-    Send
+    Send,
+    Pencil,
+    Trash2
 } from 'lucide-react';
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { useAuth } from '../contexts/AuthContext';
@@ -136,6 +138,26 @@ export const Videos = () => {
             setCommentText(''); await openComments(commentsVideo);
             setVideos(prev => prev.map(item => item._id === commentsVideo._id ? { ...item, commentsCount: item.commentsCount + 1 } : item));
         } catch (error) { console.error(error); }
+    };
+    const editVideo = async (video: Video) => {
+        const title = window.prompt('Edit video title', video.title);
+        if (title === null || !title.trim()) return;
+        const description = window.prompt('Edit video description', video.description || '');
+        if (description === null) return;
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: title.trim(), description }) });
+            if (!response.ok) throw new Error('Update failed');
+            await fetchVideos(activeTab);
+        } catch (error) { console.error(error); alert('Unable to update this video.'); }
+    };
+
+    const deleteVideo = async (video: Video) => {
+        if (!window.confirm('Delete this video permanently?')) return;
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+            if (!response.ok) throw new Error('Delete failed');
+            setVideos(prev => prev.filter(item => item._id !== video._id));
+        } catch (error) { console.error(error); alert('Unable to delete this video.'); }
     };
     const saveVideo = async (videoId: string) => {
         try {
@@ -255,7 +277,7 @@ export const Videos = () => {
                             ) : videos.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
-                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} isLiked={video.likes.includes(user?.id || '')} />
+                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
                                     ))}
                                 </div>
                             ) : (
@@ -543,7 +565,7 @@ const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: str
     );
 };
 
-const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, isLiked }: { video: Video; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; isLiked: boolean }) => {
+const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, isOwner, isLiked }: { video: Video; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; isOwner: boolean; isLiked: boolean }) => {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -670,7 +692,11 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, isLiked
                         <button onClick={onComments} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Video comments"><MessageCircle size={17} /> {video.commentsCount}</button>
                         <button onClick={onShare} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Share video"><Share2 size={17} /> {video.sharesCount}</button>
                     </div>
-                    <button onClick={onSave} className={'p-2 rounded-lg ' + (video.isSaved ? 'text-blue-400' : 'text-gray-400 hover:text-blue-400')} aria-label="Save video"><Bookmark size={17} className={video.isSaved ? 'fill-current' : ''} /></button>
+                    <div className="flex items-center gap-1">
+                        <button onClick={onSave} className={'p-2 rounded-lg ' + (video.isSaved ? 'text-blue-400' : 'text-gray-400 hover:text-blue-400')} aria-label="Save video"><Bookmark size={17} className={video.isSaved ? 'fill-current' : ''} /></button>
+                        {isOwner && <button onClick={onEdit} className="p-2 rounded-lg text-gray-400 hover:text-blue-400" aria-label="Edit video"><Pencil size={17} /></button>}
+                        {isOwner && <button onClick={onDelete} className="p-2 rounded-lg text-gray-400 hover:text-red-400" aria-label="Delete video"><Trash2 size={17} /></button>}
+                    </div>
                 </div>
             </div>
         </motion.div>
