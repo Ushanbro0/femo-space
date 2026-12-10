@@ -18,6 +18,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { profileService, UpdateProfileData } from '../services/profile.service';
 import clsx from 'clsx';
+import api from '../lib/api';
 
 export const EditProfile: React.FC = () => {
     const navigate = useNavigate();
@@ -46,6 +47,7 @@ export const EditProfile: React.FC = () => {
         phone: '',
         avatarUrl: user?.avatarUrl || '',
         coverUrl: user?.coverUrl || '',
+        fieldVisibility: { femoMail: true, birthday: true, gender: true, country: true, city: true },
     });
 
     const [hasChanges, setHasChanges] = useState(false);
@@ -60,7 +62,8 @@ export const EditProfile: React.FC = () => {
             formData.website !== (user?.website || '') ||
             formData.location !== (user?.location || '') ||
             formData.avatarUrl !== (user?.avatarUrl || '') ||
-            formData.coverUrl !== (user?.coverUrl || '');
+            formData.coverUrl !== (user?.coverUrl || '') ||
+            JSON.stringify(formData.fieldVisibility) !== JSON.stringify({ femoMail: true, birthday: true, gender: true, country: true, city: true });
         setHasChanges(changed);
     }, [formData, user]);
 
@@ -68,13 +71,13 @@ export const EditProfile: React.FC = () => {
         const newErrors: Record<string, string> = {};
         if (formData.firstName.length < 2) newErrors.firstName = 'First name must be at least 2 characters';
         if (formData.lastName.length < 2) newErrors.lastName = 'Last name must be at least 2 characters';
-        if (!/^[a-zA-Z0-9_]{3,20}$/.test(formData.username)) {
-            newErrors.username = 'Username must be 3-20 characters (letters, numbers, underscores only)';
+        if (!/^[a-zA-Z0-9_]{3,30}$/.test(formData.username.replace(/^@/, ''))) {
+            newErrors.username = 'Username must be 3-30 characters (letters, numbers, underscores only)';
         }
         if (formData.website && !/^https?:\/\/.*/.test(formData.website)) {
             newErrors.website = 'Website must be a valid URL starting with http:// or https://';
         }
-        if (formData.bio && formData.bio.length > 160) newErrors.bio = 'Bio cannot exceed 160 characters';
+        if (formData.bio && formData.bio.length > 120) newErrors.bio = 'Bio cannot exceed 120 characters';
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -109,7 +112,7 @@ export const EditProfile: React.FC = () => {
 
         setSaving(true);
         try {
-            const dataToUpdate = { ...formData };
+            const dataToUpdate = { ...formData, username: formData.username.replace(/^@/, '').toLowerCase(), city: formData.location };
             const updatedUser = await profileService.updateProfile(dataToUpdate);
             updateUserProfile(updatedUser);
             navigate('/profile');
@@ -222,22 +225,7 @@ export const EditProfile: React.FC = () => {
 
                 {/* FIELDS SECTION */}
                 <section className="bg-white dark:bg-[#1e293b] border-y border-gray-100 dark:border-gray-800 shadow-sm">
-                    <InputGroup
-                        label="First Name"
-                        name="firstName"
-                        value={formData.firstName}
-                        onChange={(e: any) => setFormData(p => ({ ...p, firstName: e.target.value }))}
-                        icon={User}
-                        error={errors.firstName}
-                    />
-                    <InputGroup
-                        label="Last Name"
-                        name="lastName"
-                        value={formData.lastName}
-                        onChange={(e: any) => setFormData(p => ({ ...p, lastName: e.target.value }))}
-                        icon={User}
-                        error={errors.lastName}
-                    />
+                    <div className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">Registered name, birthday, gender, country, Femo ID and Femo Mail are protected account details and cannot be edited here.</div>
                     <InputGroup
                         label="Username"
                         name="username"
@@ -252,8 +240,8 @@ export const EditProfile: React.FC = () => {
                     <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 space-y-1.5">
                         <div className="flex justify-between items-center">
                             <label className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Bio</label>
-                            <span className={clsx("text-xs font-medium", (formData.bio?.length || 0) > 160 ? "text-red-500" : "text-gray-400")}>
-                                {formData.bio?.length || 0}/160
+                            <span className={clsx("text-xs font-medium", (formData.bio?.length || 0) > 120 ? "text-red-500" : "text-gray-400")}>
+                                {formData.bio?.length || 0}/120
                             </span>
                         </div>
                         <div className="relative group">
@@ -262,7 +250,7 @@ export const EditProfile: React.FC = () => {
                             </div>
                             <textarea
                                 value={formData.bio}
-                                onChange={(e) => setFormData(p => ({ ...p, bio: e.target.value }))}
+                                onChange={(e) => setFormData(p => ({ ...p, bio: e.target.value.slice(0, 120) }))}
                                 placeholder="Tell us something about yourself..."
                                 rows={3}
                                 className={clsx(
@@ -291,103 +279,22 @@ export const EditProfile: React.FC = () => {
                         placeholder="San Francisco, CA"
                     />
 
-                    {/* SELECTS ROW */}
-                    <div className="grid grid-cols-1 md:grid-cols-2">
-                        <div className="px-6 py-4 border-b md:border-r border-gray-50 dark:border-gray-800/50 space-y-1.5">
-                            <label className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Gender</label>
-                            <div className="relative">
-                                <select
-                                    value={formData.gender}
-                                    onChange={(e) => setFormData(p => ({ ...p, gender: e.target.value }))}
-                                    className="w-full bg-transparent py-3 pr-10 border-none outline-none text-gray-900 dark:text-white font-medium appearance-none cursor-pointer"
-                                >
-                                    <option value="">Select Gender</option>
-                                    <option value="Male">Male</option>
-                                    <option value="Female">Female</option>
-                                    <option value="Non-binary">Non-binary</option>
-                                    <option value="Prefer not to say">Prefer not to say</option>
-                                </select>
-                                <ChevronDown className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" size={16} />
-                            </div>
-                        </div>
-                        <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 space-y-1.5">
-                            <label className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Birthday</label>
-                            <div className="relative">
-                                <input
-                                    type="date"
-                                    value={formData.birthday ? new Date(formData.birthday).toISOString().split('T')[0] : ''}
-                                    onChange={(e) => setFormData(p => ({ ...p, birthday: e.target.value }))}
-                                    className="w-full bg-transparent py-3 border-none outline-none text-gray-900 dark:text-white font-medium appearance-none cursor-pointer"
-                                />
-                            </div>
-                        </div>
-                    </div>
-                </section>
-
-                {/* PRIVACY SECTION */}
+                {/* PROFILE FIELD VISIBILITY */}
                 <section className="bg-white dark:bg-[#1e293b] border-y border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
                     <div className="px-6 py-4 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-100 dark:border-gray-800">
-                        <div className="flex items-center gap-2">
-                            <Lock size={16} className="text-gray-400" />
-                            <h2 className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Privacy Settings</h2>
-                        </div>
+                        <h2 className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Profile field visibility</h2>
+                        <p className="text-xs text-gray-400 mt-1">Choose which details other people can see. Femo ID is always visible.</p>
                     </div>
-
-                    {/* Visibility Select */}
-                    <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 flex items-center justify-between">
-                        <div className="flex flex-col">
-                            <span className="font-bold text-gray-800 dark:text-gray-100">Profile Visibility</span>
-                            <span className="text-xs text-gray-400">Who can see your profile details</span>
+                    {([['femoMail','Femo Mail'],['birthday','Birthday'],['gender','Gender'],['country','Country'],['city','City']] as const).map(([key,label]) => (
+                        <div key={key} className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 flex items-center justify-between">
+                            <span className="font-semibold text-gray-800 dark:text-gray-100">{label}</span>
+                            <button type="button" role="switch" aria-checked={formData.fieldVisibility?.[key] !== false}
+                                onClick={() => setFormData(p => ({...p, fieldVisibility:{...p.fieldVisibility, [key]:p.fieldVisibility?.[key] === false}}))}
+                                className={clsx("w-11 h-6 rounded-full relative transition-colors", formData.fieldVisibility?.[key] !== false ? "bg-blue-600" : "bg-gray-300 dark:bg-gray-700")}>
+                                <span className={clsx("absolute top-1 w-4 h-4 bg-white rounded-full transition-transform", formData.fieldVisibility?.[key] !== false ? "left-6" : "left-1")} />
+                            </button>
                         </div>
-                        <select
-                            value={formData.privacy?.profileVisibility}
-                            onChange={(e) => setFormData(p => ({ ...p, privacy: { ...p.privacy!, profileVisibility: e.target.value as any } }))}
-                            className="bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-lg text-sm font-bold border-none outline-none cursor-pointer"
-                        >
-                            <option value="public">Public</option>
-                            <option value="followers">Followers</option>
-                            <option value="private">Private</option>
-                        </select>
-                    </div>
-
-                    {/* Toggles */}
-                    <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 flex items-center justify-between">
-                        <div className="flex flex-col">
-                            <span className="font-bold text-gray-800 dark:text-gray-100">Show Follower Counts</span>
-                            <span className="text-xs text-gray-400">Make your stats public</span>
-                        </div>
-                        <button
-                            onClick={() => setFormData(p => ({ ...p, privacy: { ...p.privacy!, showFollowersCount: !p.privacy?.showFollowersCount } }))}
-                            className={clsx(
-                                "w-11 h-6 rounded-full relative transition-colors duration-200",
-                                formData.privacy?.showFollowersCount ? "bg-blue-600" : "bg-gray-200 dark:bg-gray-700"
-                            )}
-                        >
-                            <div className={clsx(
-                                "absolute top-1 w-4 h-4 bg-white rounded-full transition-transform duration-200 shadow-sm",
-                                formData.privacy?.showFollowersCount ? "left-6" : "left-1"
-                            )} />
-                        </button>
-                    </div>
-
-                    <div className="px-6 py-4 flex items-center justify-between">
-                        <div className="flex flex-col">
-                            <span className="font-bold text-gray-800 dark:text-gray-100">Show Following Counts</span>
-                            <span className="text-xs text-gray-400">Show who you are following</span>
-                        </div>
-                        <button
-                            onClick={() => setFormData(p => ({ ...p, privacy: { ...p.privacy!, showFollowingCount: !p.privacy?.showFollowingCount } }))}
-                            className={clsx(
-                                "w-11 h-6 rounded-full relative transition-colors duration-200",
-                                formData.privacy?.showFollowingCount ? "bg-blue-600" : "bg-gray-200 dark:bg-gray-700"
-                            )}
-                        >
-                            <div className={clsx(
-                                "absolute top-1 w-4 h-4 bg-white rounded-full transition-transform duration-200 shadow-sm",
-                                formData.privacy?.showFollowingCount ? "left-6" : "left-1"
-                            )} />
-                        </button>
-                    </div>
+                    ))}
                 </section>
 
                 {/* CONTACT SECTION */}
