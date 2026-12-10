@@ -6,6 +6,7 @@ import { Comment, CommentDocument } from './schemas/comment.schema';
 import { Reaction, ReactionDocument } from './schemas/reaction.schema';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UsersService } from '../users/users.service';
+import { Follows, FollowsDocument } from '../follows/schemas/follows.schema';
 
 @Injectable()
 export class PostsService {
@@ -133,8 +134,43 @@ export class PostsService {
     }
 
     async savePost(userId: string, postId: string) {
-        await this.updatePostStats(postId, 'saves', 1);
-        return { success: true, message: 'Post saved' };
+        const userObjectId = new Types.ObjectId(userId);
+        const post = await this.postModel.findById(postId).select('_id savedBy').exec();
+        if (!post) throw new NotFoundException('Post not found');
+        const alreadySaved = (post.savedBy || []).some(id => id.toString() === userId);
+        if (alreadySaved) {
+            await this.postModel.updateOne({ _id: post._id }, { $pull: { savedBy: userObjectId }, $inc: { 'stats.saves': -1 } });
+            return { success: true, saved: false };
+        }
+        await this.postModel.updateOne({ _id: post._id, savedBy: { $ne: userObjectId } }, { $addToSet: { savedBy: userObjectId }, $inc: { 'stats.saves': 1 } });
+        return { success: true, saved: true };
+    }
+
+    async getSavedPosts(userId: string, page = 1, limit = 10) {
+        const user = await this.usersService.findById(userId);
+        const filter: any = { savedBy: new Types.ObjectId(userId), status: 'published' };
+        if (user?.isUnder18) filter.contentSafetyLevel = 'safe';
+        const posts = await this.postModel.find(filter).sort({ updatedAt: -1 })
+            .skip((page - 1) * limit).limit(Math.min(limit, 30))
+            .populate({ path: 'ownerId', select: 'profile username roles', model: 'User' }).exec();
+        return this.attachViewerState(posts, userId);
+    }
+
+    private async attachViewerState(posts: any[], userId: string) {
+        if (!posts.length) return posts;
+        const ids = posts.map(post => post._id);
+        const [reactions, saved] = await Promise.all([
+            this.reactionModel.find({ postId: { $in: ids }, userId: new Types.ObjectId(userId) }).select('postId type').lean().exec(),
+            this.postModel.find({ _id: { $in: ids }, savedBy: new Types.ObjectId(userId) }).select('_id').lean().exec(),
+        ]);
+        const reactionMap = new Map(reactions.map(item => [item.postId.toString(), item.type]));
+        const savedSet = new Set(saved.map(item => item._id.toString()));
+        return posts.map(post => {
+            const value = typeof post.toObject === 'function' ? post.toObject() : post;
+            value.viewerReaction = reactionMap.get(value._id.toString()) || null;
+            value.isSaved = savedSet.has(value._id.toString());
+            return value;
+        });
     }
 
     async reportPost(userId: string, postId: string, reason: string) {
@@ -142,31 +178,29 @@ export class PostsService {
         return { success: true, message: 'Report received' };
     }
 
-    async getFeed(requesterId: string, page: number = 1, limit: number = 10) {
+    async getFeed(requesterId: string, page: number = 1, limit: number = 10, mode: 'foryou' | 'following' | 'trending' = 'foryou') {
         const user = await this.usersService.findById(requesterId);
-        const isMinor = user?.isUnder18 || false;
+        const filter: any = { visibility: 'public', status: 'published' };
+        if (user?.isUnder18) filter.contentSafetyLevel = 'safe';
 
-        const filter: any = {
-            visibility: 'public',
-            status: 'published'
-        };
-
-        // ENFORCEMENT: Filter restricted content at database query level
-        if (isMinor) {
-            filter.contentSafetyLevel = 'safe';
+        if (mode === 'following') {
+            const edges = await this.followsModel.find({ followerId: new Types.ObjectId(requesterId) })
+                .select('followingId').lean().exec();
+            const followingIds = edges.map(edge => edge.followingId);
+            // Include the viewer's own posts so their activity remains visible.
+            filter.ownerId = { $in: [...followingIds, new Types.ObjectId(requesterId)] };
         }
 
-        return this.postModel
-            .find(filter)
-            .sort({ createdAt: -1 })
-            .skip((page - 1) * limit)
-            .limit(limit)
-            .populate({
-                path: 'ownerId',
-                select: 'profile username roles',
-                model: 'User'
-            })
-            .exec();
+        const safeLimit = Math.min(Math.max(Number(limit) || 10, 1), 30);
+        let query = this.postModel.find(filter);
+        if (mode === 'trending') {
+            query = query.sort({ 'stats.likes': -1, 'stats.comments': -1, 'stats.shares': -1, createdAt: -1 });
+        } else {
+            query = query.sort({ createdAt: -1 });
+        }
+        const posts = await query.skip((Math.max(page, 1) - 1) * safeLimit).limit(safeLimit)
+            .populate({ path: 'ownerId', select: 'profile username roles', model: 'User' }).exec();
+        return this.attachViewerState(posts, requesterId);
     }
 
     async getPostsByUserId(ownerUserId: string, requesterId?: string) {
