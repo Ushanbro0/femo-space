@@ -85,7 +85,8 @@ export const Videos = () => {
     const fetchVideos = async (type: string) => {
         setLoading(true);
         try {
-            const response = await fetch(`${API_BASE_URL}/videos?type=${type}`, {
+            const apiType = type === 'reels' ? 'reel' : type === 'videos' ? 'video' : type;
+            const response = await fetch(`${API_BASE_URL}/videos?type=${apiType}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             if (response.ok) {
