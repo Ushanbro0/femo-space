@@ -115,11 +115,11 @@ export const Videos = () => {
     ];
 
     return (
-        <div className="flex flex-col h-screen bg-[#000] overflow-hidden">
+        <div className="flex flex-col h-[calc(100dvh-58px)] md:h-[calc(100dvh-64px)] min-h-0 w-full max-w-full bg-black overflow-hidden relative">
             {/* Navigation Header */}
-            <div className="absolute top-0 left-0 right-0 z-50 p-4 bg-gradient-to-b from-black/80 to-transparent">
-                <div className="max-w-7xl mx-auto flex items-center justify-between">
-                    <div className="flex bg-white/10 backdrop-blur-md p-1 rounded-2xl border border-white/10">
+            <div className="relative z-30 w-full shrink-0 px-2 py-2 sm:p-4 bg-[#080d18] border-b border-white/10">
+                <div className="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-1 min-w-0 w-full sm:w-auto sm:flex-none items-center justify-between sm:justify-start gap-1 p-1 rounded-xl bg-white/10 border border-white/10">
                         {tabs.map((tab) => (
                             <button
                                 key={tab.id}
@@ -135,7 +135,7 @@ export const Videos = () => {
                         ))}
                     </div>
 
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 shrink-0">
                         <button className="hidden md:flex items-center gap-2 px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-all shadow-lg animate-pulse">
                             <Radio size={18} />
                             <span>{t('video.goLive', 'Go Live')}</span>
@@ -149,9 +149,9 @@ export const Videos = () => {
             </div>
 
             {/* Main Content Area */}
-            <div className="flex-1 relative overflow-hidden">
+            <div className="flex-1 min-h-0 min-w-0 w-full relative overflow-hidden">
                 {activeTab === 'reels' ? (
-                    <div className="h-full overflow-y-scroll snap-y snap-mandatory no-scrollbar">
+                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden snap-y snap-mandatory no-scrollbar overscroll-y-contain">
                         {loading && videos.length === 0 ? (
                             <div className="h-full flex items-center justify-center bg-[#0a0a0a]">
                                 <div className="space-y-4 text-center">
@@ -173,8 +173,8 @@ export const Videos = () => {
                         )}
                     </div>
                 ) : (
-                    <div className="h-full overflow-y-auto bg-[#0a0f1a] p-4 md:p-8 pt-24">
-                        <div className="max-w-7xl mx-auto space-y-10">
+                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-[#0a0f1a] p-3 sm:p-4 md:p-8 pt-4 md:pt-8">
+                        <div className="w-full max-w-7xl mx-auto space-y-5 md:space-y-10">
                             {/* Featured Header */}
                             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                                 <div className="space-y-2">
@@ -204,7 +204,7 @@ export const Videos = () => {
                                     ))}
                                 </div>
                             ) : videos.length > 0 ? (
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
                                         <VideoCard key={video._id} video={video} />
                                     ))}
@@ -264,7 +264,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, isLiked }: any) => {
     };
 
     return (
-        <div ref={containerRef} className="h-full w-full snap-start relative bg-black flex items-center justify-center">
+        <div ref={containerRef} className="h-full min-h-full w-full max-w-full snap-start snap-always relative bg-black flex items-center justify-center overflow-hidden">
             <video
                 ref={videoRef}
                 src={video.videoUrl}
