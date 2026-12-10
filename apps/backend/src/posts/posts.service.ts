@@ -173,6 +173,12 @@ export class PostsService {
         });
     }
 
+    async sharePost(postId: string) {
+        const result = await this.postModel.findByIdAndUpdate(postId, { $inc: { 'stats.shares': 1 } }, { new: true }).select('_id stats').exec();
+        if (!result) throw new NotFoundException('Post not found');
+        return { success: true, shares: result.stats?.shares || 0 };
+    }
+
     async reportPost(userId: string, postId: string, reason: string) {
         // In a real app, save to a Reports collection
         return { success: true, message: 'Report received' };
