@@ -13,19 +13,20 @@ const SocketContext = createContext<SocketContextType>({ socket: null, isConnect
 export const useSocket = () => useContext(SocketContext);
 
 export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-    const { user, isAuthenticated } = useAuth();
+    const { user, token, isAuthenticated } = useAuth();
     const [socket, setSocket] = useState<Socket | null>(null);
     const [isConnected, setIsConnected] = useState(false);
 
     useEffect(() => {
-        if (isAuthenticated && user) {
+        if (isAuthenticated && user && token) {
             const newSocket = io(SOCKET_URL, {
                 transports: ['websocket'],
+                auth: { token },
             });
 
             newSocket.on('connect', () => {
                 setIsConnected(true);
-                newSocket.emit('identify', { userId: user.id || (user as any)._id });
+                newSocket.emit('identify');
             });
 
             newSocket.on('disconnect', () => {
@@ -38,7 +39,7 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 newSocket.close();
             };
         }
-    }, [isAuthenticated, user]);
+    }, [isAuthenticated, user, token]);
 
     return (
         <SocketContext.Provider value={{ socket, isConnected }}>
