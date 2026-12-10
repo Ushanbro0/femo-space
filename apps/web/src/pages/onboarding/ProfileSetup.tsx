@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
 import { motion, AnimatePresence } from 'framer-motion';
-import { CountrySelector } from '../../components/CountrySelector';
 import { COUNTRIES } from '../../data/countries';
 import styles from './ProfileSetup.module.css';
 import { Upload, User, MapPin, Link as LinkIcon, X, CheckCircle, AlertCircle, Facebook, Linkedin, Youtube, Twitter, Instagram } from 'lucide-react';
@@ -82,10 +81,9 @@ export const ProfileSetup = () => {
     setUsernameStatus('checking');
     const timer = window.setTimeout(async () => {
       try {
-        const { data } = await api.get(`/users/profile/${encodeURIComponent(username)}`);
-        const foundId = data?._id || data?.id;
+        const { data } = await api.get(`/users/username-available/${encodeURIComponent(username)}`);
         if (!active) return;
-        setUsernameStatus(foundId && String(foundId) === String(user?.id) ? 'available' : 'taken');
+        setUsernameStatus(data?.available === true ? 'available' : 'taken');
       } catch (e: any) {
         if (!active) return;
         setUsernameStatus(e?.response?.status === 404 ? 'available' : 'idle');
