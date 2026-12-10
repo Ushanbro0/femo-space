@@ -112,13 +112,19 @@ export const EditProfile: React.FC = () => {
 
         setSaving(true);
         try {
-            const dataToUpdate = { ...formData, username: formData.username.replace(/^@/, '').toLowerCase(), city: formData.location };
+            const normalizedUsername = formData.username.replace(/^@/, '').trim().toLowerCase();
+            const currentUsername = (user?.username || '').replace(/^@/, '').trim().toLowerCase();
+            if (normalizedUsername !== currentUsername) {
+                const check = await api.get(`/users/username-available/${encodeURIComponent(normalizedUsername)}`);
+                if (check.data?.available !== true) throw new Error('That username is already taken. Please choose another one.');
+            }
+            const dataToUpdate = { ...formData, username: normalizedUsername, city: formData.location };
             const updatedUser = await profileService.updateProfile(dataToUpdate);
             updateUserProfile(updatedUser);
             navigate('/profile');
         } catch (err: any) {
             console.error('Save failed');
-            setErrors({ submit: err.response?.data?.message || 'Failed to save changes' });
+            setErrors({ submit: err.response?.data?.message || err.message || 'Failed to save changes' });
         } finally {
             setSaving(false);
         }
