@@ -32,7 +32,7 @@ export const EditProfile: React.FC = () => {
     const [formData, setFormData] = useState<UpdateProfileData & { firstName: string, lastName: string, username: string }>({
         firstName: user?.firstName || '',
         lastName: user?.lastName || '',
-        username: user?.username || '',
+        username: (user?.username || '').replace(/^@/, ''),
         bio: user?.profile?.bio || user?.bio || '',
         website: user?.website || '',
         location: user?.profile?.city || user?.location || '',
@@ -57,8 +57,8 @@ export const EditProfile: React.FC = () => {
         const changed =
             formData.firstName !== user?.firstName ||
             formData.lastName !== user?.lastName ||
-            formData.username !== user?.username ||
-            formData.bio !== (user?.bio || '') ||
+            formData.username !== (user?.username || '').replace(/^@/, '') ||
+            formData.bio !== (user?.profile?.bio || user?.bio || '') ||
             formData.website !== (user?.website || '') ||
             formData.location !== (user?.location || '') ||
             formData.avatarUrl !== (user?.avatarUrl || '') ||
