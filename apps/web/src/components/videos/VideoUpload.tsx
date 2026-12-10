@@ -80,7 +80,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             const videoFormData = new FormData();
             videoFormData.append('file', videoFile);
 
-            const { data: videoUpload } = await api.post('/chat/upload', videoFormData, {
+            const { data: videoUpload } = await api.post('/videos/upload', videoFormData, {
                 onUploadProgress: (progressEvent) => {
                     const progress = progressEvent.total
                         ? Math.round((progressEvent.loaded * 100) / progressEvent.total)
@@ -95,7 +95,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                 const thumbnailFormData = new FormData();
                 thumbnailFormData.append('file', thumbnailFile);
 
-                const { data: thumbnailUpload } = await api.post('/chat/upload', thumbnailFormData);
+                const { data: thumbnailUpload } = await api.post('/videos/upload', thumbnailFormData);
                 thumbnailUrl = thumbnailUpload.url;
             }
 
