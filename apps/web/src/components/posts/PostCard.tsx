@@ -277,8 +277,9 @@ const InlineVideo: React.FC<{ src: string }> = ({ src }) => {
 // ─── Main PostCard ────────────────────────────────────────────────────────────
 export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const { user: currentUser } = useAuth();
-    const [isLiked, setIsLiked] = useState(false);
+    const [isLiked, setIsLiked] = useState(Boolean(post.isLiked || post.viewerReaction === 'like'));
     const [likesCount, setLikesCount] = useState(post.stats?.likes || 0);
+    useEffect(() => { setIsLiked(Boolean(post.isLiked || post.viewerReaction === 'like')); setLikesCount(post.stats?.likes || 0); }, [post._id, post.isLiked, post.viewerReaction, post.stats?.likes]);
     const [isCommenting, setIsCommenting] = useState(false);
     const [comment, setComment] = useState('');
     const [comments, setComments] = useState<any[]>([]);
@@ -295,7 +296,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
             const { data } = await api.post(`/posts/${post._id}/react`, { type: 'like' });
             if (data.removed) {
                 setIsLiked(false);
-                setLikesCount((prev: number) => prev - 1);
+                setLikesCount((prev: number) => Math.max(0, prev - 1));
             } else {
                 setIsLiked(true);
                 setLikesCount((prev: number) => prev + 1);
