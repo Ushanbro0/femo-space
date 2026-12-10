@@ -133,7 +133,8 @@ const RegisterStep2: React.FC = () => {
     setIsLoading(true);
     try {
       const result = await registrationAPI.step2(sessionToken!, formData);
-      setStep2Data(formData);
+      // Step 3 only needs the email and country; do not retain the password in UI context.
+      setStep2Data({ ...formData, password: '', confirmPassword: '' });
       setOtpSent(true);
       setOtpMessage(result.message || `A verification code was sent to ${formData.email}.`);
     } catch (error: any) {
