@@ -27,6 +27,7 @@ export const EditProfile: React.FC = () => {
 
     const [saving, setSaving] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    const [skillDraft, setSkillDraft] = useState('');
 
     const [formData, setFormData] = useState<UpdateProfileData & { firstName: string, lastName: string, username: string }>({
         firstName: user?.profile?.firstName || user?.firstName || '',
@@ -47,6 +48,8 @@ export const EditProfile: React.FC = () => {
         avatarUrl: user?.profile?.avatarUrl || user?.avatarUrl || '',
         coverUrl: user?.profile?.coverImage || user?.coverUrl || '',
         fieldVisibility: user?.profile?.fieldVisibility || { femoMail: true, birthday: true, gender: true, country: true, city: true, bio: true, website: true, skills: true, socials: true },
+        skills: user?.profile?.skills || [],
+        socials: user?.profile?.socials || {},
     });
 
     const [hasChanges, setHasChanges] = useState(false);
@@ -62,6 +65,8 @@ export const EditProfile: React.FC = () => {
             formData.location !== (user?.profile?.city || user?.location || '') ||
             formData.avatarUrl !== (user?.profile?.avatarUrl || user?.avatarUrl || '') ||
             formData.coverUrl !== (user?.profile?.coverImage || user?.coverUrl || '') ||
+            JSON.stringify(formData.skills || []) !== JSON.stringify(user?.profile?.skills || []) ||
+            JSON.stringify(formData.socials || {}) !== JSON.stringify(user?.profile?.socials || {}) ||
             JSON.stringify(formData.fieldVisibility) !== JSON.stringify(user?.profile?.fieldVisibility || { femoMail: true, birthday: true, gender: true, country: true, city: true, bio: true, website: true, skills: true, socials: true });
         setHasChanges(changed);
     }, [formData, user]);
@@ -281,8 +286,17 @@ export const EditProfile: React.FC = () => {
                         value={formData.location}
                         onChange={(e: any) => setFormData(p => ({ ...p, location: e.target.value }))}
                         icon={MapPin}
-                        placeholder="San Francisco, CA"
+                        placeholder="City"
                     />
+                    <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 space-y-3">
+                        <label className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Skills & Interests</label>
+                        <input value={skillDraft} onChange={e=>setSkillDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&skillDraft.trim()){e.preventDefault();const skill=skillDraft.trim().slice(0,40);if(!(formData.skills||[]).some(s=>s.toLowerCase()===skill.toLowerCase()))setFormData(p=>({...p,skills:[...(p.skills||[]),skill]}));setSkillDraft('');}}} placeholder="Type a skill and press Enter" className="w-full bg-transparent px-4 py-3 rounded-xl border border-gray-100 dark:border-gray-800 text-gray-900 dark:text-white" />
+                        <div className="flex flex-wrap gap-2">{(formData.skills||[]).map(skill=><span key={skill} className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-300 text-sm">{skill}<button type="button" aria-label={`Remove ${skill}`} onClick={()=>setFormData(p=>({...p,skills:(p.skills||[]).filter(item=>item!==skill)}))}>×</button></span>)}</div>
+                    </div>
+                    <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 space-y-3">
+                        <label className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Social Links</label>
+                        {(['instagram','facebook','youtube','linkedin','twitter','tiktok'] as const).map(network=><input key={network} value={formData.socials?.[network] || ''} onChange={e=>setFormData(p=>({...p,socials:{...p.socials,[network]:e.target.value.slice(0,200)}}))} placeholder={`${network[0].toUpperCase()+network.slice(1)} profile URL`} className="w-full bg-transparent px-4 py-3 rounded-xl border border-gray-100 dark:border-gray-800 text-gray-900 dark:text-white" />)}
+                    </div>
                 </section>
 
                 {/* PROFILE FIELD VISIBILITY */}
