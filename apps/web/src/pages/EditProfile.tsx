@@ -3,13 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import {
     ArrowLeft,
     Camera,
-    User,
     AtSign,
     FileText,
     Globe,
     MapPin,
-    ChevronDown,
-    Lock,
     Mail,
     Phone,
     Trash2,
@@ -19,6 +16,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { profileService, UpdateProfileData } from '../services/profile.service';
 import clsx from 'clsx';
 import api from '../lib/api';
+import { compressProfileImage } from '../utils/compressProfileImage';
+import { compressProfileImage } from '../utils/compressProfileImage';
 
 export const EditProfile: React.FC = () => {
     const navigate = useNavigate();
@@ -30,8 +29,8 @@ export const EditProfile: React.FC = () => {
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     const [formData, setFormData] = useState<UpdateProfileData & { firstName: string, lastName: string, username: string }>({
-        firstName: user?.firstName || '',
-        lastName: user?.lastName || '',
+        firstName: user?.profile?.firstName || user?.firstName || '',
+        lastName: user?.profile?.lastName || user?.lastName || '',
         username: (user?.username || '').replace(/^@/, ''),
         bio: user?.profile?.bio || user?.bio || '',
         website: user?.website || '',
@@ -60,17 +59,15 @@ export const EditProfile: React.FC = () => {
             formData.username !== (user?.username || '').replace(/^@/, '') ||
             formData.bio !== (user?.profile?.bio || user?.bio || '') ||
             formData.website !== (user?.website || '') ||
-            formData.location !== (user?.location || '') ||
-            formData.avatarUrl !== (user?.avatarUrl || '') ||
-            formData.coverUrl !== (user?.coverUrl || '') ||
+            formData.location !== (user?.profile?.city || user?.location || '') ||
+            formData.avatarUrl !== (user?.profile?.avatarUrl || user?.avatarUrl || '') ||
+            formData.coverUrl !== (user?.profile?.coverImage || user?.coverUrl || '') ||
             JSON.stringify(formData.fieldVisibility) !== JSON.stringify(user?.profile?.fieldVisibility || { femoMail: true, birthday: true, gender: true, country: true, city: true, bio: true, website: true, skills: true, socials: true });
         setHasChanges(changed);
     }, [formData, user]);
 
     const validate = () => {
         const newErrors: Record<string, string> = {};
-        if (formData.firstName.length < 2) newErrors.firstName = 'First name must be at least 2 characters';
-        if (formData.lastName.length < 2) newErrors.lastName = 'Last name must be at least 2 characters';
         if (!/^[a-zA-Z0-9_]{3,30}$/.test(formData.username.replace(/^@/, ''))) {
             newErrors.username = 'Username must be 3-30 characters (letters, numbers, underscores only)';
         }
@@ -88,7 +85,8 @@ export const EditProfile: React.FC = () => {
         if (!file) return;
 
         try {
-            const url = await profileService.uploadAvatar(file);
+            const optimized = await compressProfileImage(file);
+            const url = await profileService.uploadAvatar(optimized);
             setFormData(prev => ({ ...prev, avatarUrl: url }));
         } catch (err) {
             console.error('Avatar upload failed');
@@ -100,7 +98,8 @@ export const EditProfile: React.FC = () => {
         if (!file) return;
 
         try {
-            const url = await profileService.uploadCover(file);
+            const optimized = await compressProfileImage(file);
+            const url = await profileService.uploadCover(optimized);
             setFormData(prev => ({ ...prev, coverUrl: url }));
         } catch (err) {
             console.error('Cover upload failed');
