@@ -25,23 +25,48 @@ export const Home = () => {
     const [feedType, setFeedType] = useState<'foryou' | 'following' | 'trending'>('foryou');
     const [posts, setPosts] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
+    const [hasMore, setHasMore] = useState(true);
+    const [page, setPage] = useState(1);
+    const [feedError, setFeedError] = useState('');
+    const loadMoreRef = useRef<HTMLDivElement | null>(null);
 
-    const fetchPosts = async () => {
-        setIsLoading(true);
+    const fetchPosts = async (pageNumber = 1, append = false) => {
+        if (append) setIsLoadingMore(true);
+        else { setIsLoading(true); setFeedError(''); }
         try {
             const endpoint = feedType === 'trending' ? '/posts/trending' : (feedType === 'following' ? '/posts/following' : '/posts');
-            const { data } = await api.get(endpoint);
-            setPosts(data || []);
+            const response = await api.get(endpoint, { params: { page: pageNumber, limit: 10 } });
+            const data = response.data;
+            const batch = Array.isArray(data) ? data : (data?.data || data?.posts || []);
+            setPosts(current => append ? [...current, ...batch.filter((item: any) => !current.some(existing => existing._id === item._id))] : batch);
+            setPage(pageNumber);
+            setHasMore(batch.length === 10);
         } catch (err) {
             console.error('Failed to fetch posts', err);
+            setFeedError('Could not load posts. Check your connection and try again.');
         } finally {
             setIsLoading(false);
+            setIsLoadingMore(false);
         }
     };
 
     useEffect(() => {
-        fetchPosts();
+        setPosts([]);
+        setPage(1);
+        setHasMore(true);
+        fetchPosts(1, false);
     }, [feedType]);
+
+    useEffect(() => {
+        const node = loadMoreRef.current;
+        if (!node || !hasMore || isLoading || isLoadingMore) return;
+        const observer = new IntersectionObserver(entries => {
+            if (entries[0]?.isIntersecting) fetchPosts(page + 1, true);
+        }, { rootMargin: '500px 0px' });
+        observer.observe(node);
+        return () => observer.disconnect();
+    }, [page, hasMore, isLoading, isLoadingMore, feedType]);
 
     const tabs = [
         { id: 'foryou', label: t('home.forYou', 'For You'), icon: Sparkles },
@@ -83,6 +108,12 @@ export const Home = () => {
                         <div className="py-20 flex flex-col items-center justify-center space-y-4">
                             <div className="w-12 h-12 border-4 border-blue-500 border-t-transparent rounded-full animate-spin" />
                             <p className="text-gray-500 font-bold text-sm animate-pulse uppercase tracking-widest">{t('home.personalizing', 'Personalizing your feed...')}</p>
+                        </div>
+                    ) : feedError && posts.length === 0 ? (
+                        <div className="rounded-2xl bg-white dark:bg-gray-800 p-6 text-center border border-red-100 dark:border-red-900/40">
+                            <AlertCircle className="mx-auto mb-2 text-red-500" />
+                            <p className="text-sm text-gray-600 dark:text-gray-300">{feedError}</p>
+                            <button onClick={() => fetchPosts(1, false)} className="mt-3 px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-bold">Try again</button>
                         </div>
                     ) : (
                         <AnimatePresence mode='popLayout'>
@@ -126,6 +157,8 @@ export const Home = () => {
                             )}
                         </AnimatePresence>
                     )}
+                    {feedError && posts.length > 0 && <p className="text-center text-xs text-red-500">{feedError}</p>}
+                    <div ref={loadMoreRef} className="py-4 text-center text-xs text-gray-400">{isLoadingMore ? 'Loading more posts…' : hasMore && posts.length ? 'Scroll for more' : posts.length ? 'You are all caught up' : ''}</div>
                 </div>
             </main>
 
