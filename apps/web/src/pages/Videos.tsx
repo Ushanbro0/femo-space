@@ -124,7 +124,7 @@ export const Videos = () => {
                             <button
                                 key={tab.id}
                                 onClick={() => setActiveTab(tab.id as any)}
-                                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-black transition-all ${activeTab === tab.id
+                                className={`flex-1 sm:flex-none min-w-0 justify-center flex items-center gap-1.5 sm:gap-2 px-2 sm:px-6 py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold sm:font-black whitespace-nowrap transition-all ${activeTab === tab.id
                                     ? 'bg-blue-600 text-white shadow-lg'
                                     : 'text-gray-300 hover:text-white hover:bg-white/5'
                                     }`}
