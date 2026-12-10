@@ -56,6 +56,7 @@ interface Video {
     isLive?: boolean;
     liveStreamId?: string;
     viewerCount?: number;
+    isSaved?: boolean;
     createdAt: string;
 }
 
@@ -135,6 +136,15 @@ export const Videos = () => {
             setVideos(prev => prev.map(item => item._id === commentsVideo._id ? { ...item, commentsCount: item.commentsCount + 1 } : item));
         } catch (error) { console.error(error); }
     };
+    const saveVideo = async (videoId: string) => {
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + videoId + '/save', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+            if (!response.ok) throw new Error('Save action failed');
+            const result = await response.json();
+            setVideos(prev => prev.map(item => item._id === videoId ? { ...item, isSaved: Boolean(result.saved) } : item));
+        } catch (error) { console.error(error); }
+    };
+
     const shareVideo = async (video: Video) => {
         try {
             const response = await fetch(API_BASE_URL + '/videos/' + video._id + '/share', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
@@ -204,6 +214,7 @@ export const Videos = () => {
                                     onLike={() => toggleLike(video._id)}
                                     onComments={() => openComments(video)}
                                     onShare={() => shareVideo(video)}
+                                    onSave={() => saveVideo(video._id)}
                                     isLiked={video.likes.includes(user?.id || '')}
                                 />
                             ))
@@ -288,7 +299,7 @@ export const Videos = () => {
     );
 };
 
-const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, isLiked }: any) => {
+const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, onSave, isLiked }: any) => {
     const { t } = useTranslation();
     const [playing, setPlaying] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -361,6 +372,9 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, i
                     <span className="text-xs font-bold text-white">{video.sharesCount}</span>
                 </div>
 
+                <button onClick={onSave} className={'w-14 h-14 rounded-full flex items-center justify-center transition-all ' + (video.isSaved ? 'bg-blue-600 text-white' : 'bg-white/10 backdrop-blur-xl text-white hover:bg-white/20')} aria-label="Save reel">
+                    <Bookmark size={24} className={video.isSaved ? 'fill-white' : ''} />
+                </button>
                 <button
                     onClick={onToggleMute}
                     className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all"
