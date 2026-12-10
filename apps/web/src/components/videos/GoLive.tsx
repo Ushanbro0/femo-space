@@ -82,8 +82,9 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
             setStep('streaming');
             setViewers(1);
             onSuccess?.(streamId);
-        } catch (error) {
-            alert('Failed to start stream. Please try again.');
+        } catch (error: any) {
+            const message = error?.response?.data?.message || 'Live streaming is not configured yet. Please try again later.';
+            alert(Array.isArray(message) ? message.join(' ') : message);
         }
     };
 
