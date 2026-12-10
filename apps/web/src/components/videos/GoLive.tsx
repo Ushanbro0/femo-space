@@ -15,6 +15,7 @@ type ChatMessage = { id: string; user: string; message: string };
 export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) => {
     const [step, setStep] = useState<'setup' | 'streaming' | 'ended'>('setup');
     const [streamId, setStreamId] = useState('');
+    const [liveVideoId, setLiveVideoId] = useState('');
     const [viewers, setViewers] = useState(0);
     const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState('');
@@ -120,6 +121,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
             });
             createdStreamId = data.streamId;
             setStreamId(data.streamId);
+            setLiveVideoId(data.videoId || '');
             await connectAndPublish(data.serverUrl, data.token);
             setStep('streaming');
             onSuccess?.(data.streamId);
@@ -152,6 +154,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         if (!message || !roomRef.current) return;
         const item = { id: crypto.randomUUID(), user: 'You', message };
         try {
+            if (liveVideoId) await api.post('/videos/' + liveVideoId + '/comments', { content: message }).catch(() => setError('Message sent, but chat history could not be saved.'));
             await roomRef.current.localParticipant.publishData(
                 new TextEncoder().encode(JSON.stringify({ type: 'chat', ...item })),
                 { reliable: true },
@@ -170,6 +173,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         setStep('setup');
         setRecordingSaved(false);
         setStreamId('');
+        setLiveVideoId('');
         setChatMessages([]);
         setNewMessage('');
         setError('');
