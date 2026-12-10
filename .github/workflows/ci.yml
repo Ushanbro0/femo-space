@@ -20,6 +20,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
+      - name: Create reproducible web lockfile
+        working-directory: apps/web
+        run: npm install --package-lock-only --workspaces=false
       - name: Apply compatible web dependency fixes
         working-directory: apps/web
         run: npm audit fix --package-lock-only --workspaces=false || true
