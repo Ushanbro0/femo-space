@@ -49,17 +49,21 @@ const RegisterStep2: React.FC = () => {
     const { name, type } = e.target;
     const value = type === 'checkbox' ? (e.target as HTMLInputElement).checked : e.target.value;
 
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
-
-    if (errors[name]) {
-      setErrors((prev) => ({
-        ...prev,
-        [name]: '',
-      }));
-    }
+    setFormData((prev) => {
+      const next = { ...prev, [name]: value };
+      if (name === 'password' || name === 'confirmPassword') {
+        setErrors((current) => ({
+          ...current,
+          confirmPassword: next.confirmPassword
+            ? (next.password === next.confirmPassword ? '' : t('auth.register.credentials.errors.match'))
+            : current.confirmPassword,
+          ...(name === 'password' ? { password: '' } : {}),
+        }));
+      } else if (errors[name]) {
+        setErrors((current) => ({ ...current, [name]: '' }));
+      }
+      return next;
+    });
   };
 
   const validateEmail = async (email: string) => {
@@ -357,6 +361,8 @@ const RegisterStep2: React.FC = () => {
                 name="confirmPassword"
                 value={formData.confirmPassword}
                 onChange={handleChange}
+                autoComplete="new-password"
+                aria-invalid={Boolean(errors.confirmPassword) || Boolean(formData.confirmPassword && formData.password !== formData.confirmPassword)}
                 placeholder={t('auth.register.credentials.confirmPassword')}
                 className={`w-full px-4 py-3 pr-10 bg-white/10 border rounded-lg text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition ${errors.confirmPassword ? 'border-red-500' : 'border-white/20'
                   }`}
@@ -369,7 +375,13 @@ const RegisterStep2: React.FC = () => {
                 {showConfirm ? <EyeOff size={20} /> : <Eye size={20} />}
               </button>
             </div>
-            {errors.confirmPassword && (
+            {formData.confirmPassword && formData.password === formData.confirmPassword && !errors.confirmPassword && (
+              <p className="text-green-400 text-xs mt-1">✓ Passwords match</p>
+            )}
+            {formData.confirmPassword && formData.password !== formData.confirmPassword && (
+              <p className="text-red-400 text-xs mt-1">{errors.confirmPassword || t('auth.register.credentials.errors.match')}</p>
+            )}
+            {!formData.confirmPassword && errors.confirmPassword && (
               <p className="text-red-400 text-xs mt-1">{errors.confirmPassword}</p>
             )}
           </motion.div>
