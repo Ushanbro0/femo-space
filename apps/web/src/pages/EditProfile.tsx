@@ -283,6 +283,7 @@ export const EditProfile: React.FC = () => {
                         icon={MapPin}
                         placeholder="San Francisco, CA"
                     />
+                </section>
 
                 {/* PROFILE FIELD VISIBILITY */}
                 <section className="bg-white dark:bg-[#1e293b] border-y border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
