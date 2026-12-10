@@ -3,6 +3,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import api from '../../lib/api';
 import { motion, AnimatePresence } from 'framer-motion';
 import { COUNTRIES } from '../../data/countries';
+import { compressProfileImage } from '../../utils/compressProfileImage';
 import styles from './ProfileSetup.module.css';
 import { Upload, User, MapPin, Link as LinkIcon, X, CheckCircle, AlertCircle, Facebook, Linkedin, Youtube, Twitter, Instagram } from 'lucide-react';
 
@@ -92,15 +93,18 @@ export const ProfileSetup = () => {
     return () => { active = false; window.clearTimeout(timer); };
   }, [formData.username, user?.id]);
 
-  const chooseImage = (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar'|'cover') => {
+  const chooseImage = async (e: React.ChangeEvent<HTMLInputElement>, type: 'avatar'|'cover') => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith('image/')) { setError('Please choose an image file.'); return; }
-    if (file.size > 4 * 1024 * 1024) { setError('Profile images must be 4 MB or smaller.'); return; }
-    setError('');
-    const preview = URL.createObjectURL(file);
-    if (type === 'avatar') { setAvatarFile(file); setAvatarPreview(preview); }
-    else { setCoverFile(file); setCoverPreview(preview); }
+    try {
+      const compressed = await compressProfileImage(file);
+      setError('');
+      const preview = URL.createObjectURL(compressed);
+      if (type === 'avatar') { setAvatarFile(compressed); setAvatarPreview(preview); }
+      else { setCoverFile(compressed); setCoverPreview(preview); }
+    } catch (imageError: any) {
+      setError(imageError?.message || 'Could not process this image.');
+    }
   };
 
   useEffect(() => {
@@ -216,12 +220,12 @@ export const ProfileSetup = () => {
               {step===1 && <div className={styles.stepContent}>
                 <h2 className={styles.sectionTitle}>Profile Images</h2>
                 <div className={styles.uploadArea} role="button" tabIndex={0} onClick={()=>avatarInputRef.current?.click()}>
-                  <input ref={avatarInputRef} type="file" accept="image/*" className={styles.hiddenInput} onChange={e=>chooseImage(e,'avatar')} />
+                  <input ref={avatarInputRef} type="file" accept="image/*" className={styles.hiddenInput} onChange={e=>void chooseImage(e,'avatar')} />
                   <div className={styles.avatarPreview}>{avatarPreview?<img src={avatarPreview} alt="Profile preview" className={styles.avatarImage}/>:<User size={48} color="#64748b"/>}</div>
-                  <div><div className={styles.label}>Profile Picture</div><div style={{fontSize:'.8rem',color:'#64748b'}}>Choose a profile picture (required, max 4 MB)</div></div>
+                  <div><div className={styles.label}>Profile Picture</div><div style={{fontSize:'.8rem',color:'#64748b'}}>Choose a profile picture (required; large images are compressed automatically)</div></div>
                 </div>
                 <div className={styles.uploadArea} role="button" tabIndex={0} onClick={()=>coverInputRef.current?.click()} style={{marginTop:'1rem',height:120}}>
-                  <input ref={coverInputRef} type="file" accept="image/*" className={styles.hiddenInput} onChange={e=>chooseImage(e,'cover')}/>
+                  <input ref={coverInputRef} type="file" accept="image/*" className={styles.hiddenInput} onChange={e=>void chooseImage(e,'cover')}/>
                   {coverPreview?<img src={coverPreview} alt="Cover preview" style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:12}}/>:<div style={{display:'flex',flexDirection:'column',alignItems:'center',color:'#64748b'}}><Upload size={24}/><span>Upload Cover Photo</span></div>}
                 </div>
               </div>}
