@@ -47,13 +47,13 @@ export const CreatorDashboard = () => {
     const renderSidebarItem = (id: string, icon: any, label: string) => (
         <button
             onClick={() => setActiveTab(id)}
-            className={`w-auto md:w-full min-w-max md:min-w-0 flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-lg transition-colors ${activeTab === id
+            className={`w-full md:w-full min-w-0 justify-center md:justify-start flex items-center gap-1.5 md:gap-3 px-1.5 sm:px-3 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${activeTab === id
                 ? 'bg-blue-600 text-white shadow-lg'
                 : `${isDark ? 'text-gray-400 hover:bg-gray-800 hover:text-white' : 'text-slate-500 hover:bg-blue-50 hover:text-blue-600'}`
                 }`}
         >
             {icon}
-            <span className="font-medium">{label}</span>
+            <span className="font-medium text-[11px] sm:text-xs md:text-base truncate">{label}</span>
         </button>
     );
 
@@ -67,7 +67,7 @@ export const CreatorDashboard = () => {
                     <span className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.studio', 'Creator Studio')}</span>
                 </div>
 
-                <nav className="flex flex-row md:flex-col gap-2 px-2 md:px-4 py-2 md:py-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-auto min-w-0">
+                <nav className="grid grid-cols-3 md:flex md:flex-col gap-1.5 md:gap-2 px-2 md:px-4 py-2 md:py-4 min-w-0">
                     {renderSidebarItem('overview', <LayoutDashboard size={20} />, t('creator.tabs.overview', 'Overview'))}
                     {renderSidebarItem('content', <Video size={20} />, t('creator.tabs.content', 'Content'))}
                     {renderSidebarItem('analytics', <BarChart2 size={20} />, t('creator.tabs.analytics', 'Analytics'))}
