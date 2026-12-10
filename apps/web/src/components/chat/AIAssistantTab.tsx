@@ -183,7 +183,7 @@ export const AIAssistantTab: React.FC = () => {
     };
 
     return (
-        <div className="flex h-full bg-white dark:bg-[#080d1a] relative overflow-hidden">
+        <div className="flex h-full min-h-0 min-w-0 w-full bg-white dark:bg-[#080d1a] relative overflow-hidden">
             {/* Sidebar Overlay (Mobile) */}
             {isSidebarOpen && (
                 <div
@@ -243,9 +243,9 @@ export const AIAssistantTab: React.FC = () => {
             </motion.div>
 
             {/* Main Chat Area */}
-            <div className="flex-1 flex flex-col h-full relative w-full">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full relative w-full overflow-hidden">
                 {/* Header */}
-                <div className="h-16 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between px-4 bg-white dark:bg-[#080d1a]">
+                <div className="h-14 sm:h-16 shrink-0 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 px-3 sm:px-4 bg-white dark:bg-[#080d1a]">
                     <div className="flex items-center gap-3">
                         <button onClick={() => setIsSidebarOpen(true)} className="md:hidden p-2 -ml-2 text-gray-500">
                             <Menu size={20} />
@@ -263,7 +263,7 @@ export const AIAssistantTab: React.FC = () => {
                 </div>
 
                 {/* Messages */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-6 pb-20">
+                <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-2 sm:p-4 space-y-4 sm:space-y-6 pb-20">
                     {messages.length === 0 ? (
                         <div className="h-full flex flex-col items-center justify-center text-center opacity-50 p-8">
                             <div className="w-20 h-20 bg-purple-100 dark:bg-purple-900/20 rounded-full flex items-center justify-center mb-6">
@@ -339,8 +339,8 @@ export const AIAssistantTab: React.FC = () => {
                 </div>
 
                 {/* Input Area */}
-                <div className="p-4 bg-white dark:bg-[#080d1a] border-t border-gray-100 dark:border-gray-800">
-                    <form onSubmit={handleSend} className="flex gap-3 max-w-4xl mx-auto items-end">
+                <div className="shrink-0 p-2 sm:p-4 bg-white dark:bg-[#080d1a] border-t border-gray-100 dark:border-gray-800">
+                    <form onSubmit={handleSend} className="flex gap-2 sm:gap-3 w-full min-w-0 max-w-4xl mx-auto items-end">
                         <input
                             type="file"
                             ref={fileInputRef}
