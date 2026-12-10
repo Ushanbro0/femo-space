@@ -110,6 +110,9 @@ export class Post {
     @Prop({ type: Stats, default: () => ({}) })
     stats: Stats;
 
+    @Prop({ type: [Types.ObjectId], ref: 'User', default: [], index: true })
+    savedBy: Types.ObjectId[];
+
     @Prop({ default: false })
     isMonetized: boolean;
 
