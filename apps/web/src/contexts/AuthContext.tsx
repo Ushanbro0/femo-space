@@ -16,6 +16,8 @@ interface User {
   website?: string;
   birthday?: string;
   gender?: string;
+  country?: string;
+  city?: string;
   verified?: boolean;
   isCreator?: boolean;
   isBusiness?: boolean;
@@ -26,6 +28,12 @@ interface User {
     coverImage?: string;
     bio?: string;
     country?: string;
+    city?: string;
+    birthday?: string;
+    gender?: string;
+    skills?: string[];
+    skillsPublic?: boolean;
+    socials?: Record<string, string>;
   };
   isVip?: boolean;
   vipExpiresAt?: string;

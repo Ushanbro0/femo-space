@@ -9,7 +9,7 @@ import { AppModule } from './app.module';
 
 async function bootstrap() {
   // Ensure upload directories exist
-  const uploadDirs = ['./uploads', './uploads/chat', './uploads/avatars', './uploads/posts'];
+  const uploadDirs = ['./uploads', './uploads/chat', './uploads/avatars', './uploads/covers', './uploads/posts'];
   uploadDirs.forEach(dir => {
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });

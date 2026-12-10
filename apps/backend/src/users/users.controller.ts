@@ -10,14 +10,14 @@ import {
     UseInterceptors,
     UploadedFile,
     NotFoundException,
+    BadRequestException,
     Req,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { diskStorage } from 'multer';
-import { extname } from 'path';
+import { memoryStorage } from 'multer';
 
 @Controller('users')
 export class UsersController {
@@ -54,23 +54,18 @@ export class UsersController {
     @UseGuards(JwtAuthGuard)
     @UseInterceptors(
         FileInterceptor('file', {
-            storage: diskStorage({
-                destination: './uploads/avatars',
-                filename: (req, file, cb) => {
-                    const randomName = Array(32)
-                        .fill(null)
-                        .map(() => Math.round(Math.random() * 16).toString(16))
-                        .join('');
-                    return cb(null, `${randomName}${extname(file.originalname)}`);
-                },
-            }),
+            storage: memoryStorage(),
+            limits: { fileSize: 5 * 1024 * 1024 },
+            fileFilter: (req, file, cb) => {
+                if (!file.mimetype?.startsWith('image/')) return cb(new BadRequestException('Only image files are allowed'), false);
+                cb(null, true);
+            },
         }),
     )
     async uploadAvatar(@Req() req: any, @UploadedFile() file: any) {
-        const userId = req.user.userId;
-        const baseUrl = process.env.BACKEND_URL || 'http://localhost:3000';
-        const avatarUrl = `${baseUrl}/uploads/avatars/${file.filename}`;
-
+        if (!file?.buffer) throw new BadRequestException('Profile image is required');
+        const userId = req.user.userId || req.user.sub || req.user.id;
+        const avatarUrl = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
         const user = await this.usersService.update(userId, { 'profile.avatarUrl': avatarUrl } as any);
         return { success: true, data: { avatarUrl, user } };
     }
@@ -79,23 +74,18 @@ export class UsersController {
     @UseGuards(JwtAuthGuard)
     @UseInterceptors(
         FileInterceptor('file', {
-            storage: diskStorage({
-                destination: './uploads/covers',
-                filename: (req, file, cb) => {
-                    const randomName = Array(32)
-                        .fill(null)
-                        .map(() => Math.round(Math.random() * 16).toString(16))
-                        .join('');
-                    return cb(null, `${randomName}${extname(file.originalname)}`);
-                },
-            }),
+            storage: memoryStorage(),
+            limits: { fileSize: 5 * 1024 * 1024 },
+            fileFilter: (req, file, cb) => {
+                if (!file.mimetype?.startsWith('image/')) return cb(new BadRequestException('Only image files are allowed'), false);
+                cb(null, true);
+            },
         }),
     )
     async uploadCover(@Req() req: any, @UploadedFile() file: any) {
-        const userId = req.user.userId;
-        const baseUrl = process.env.BACKEND_URL || 'http://localhost:3000';
-        const coverUrl = `${baseUrl}/uploads/covers/${file.filename}`;
-
+        if (!file?.buffer) throw new BadRequestException('Cover image is required');
+        const userId = req.user.userId || req.user.sub || req.user.id;
+        const coverUrl = `data:${file.mimetype};base64,${file.buffer.toString('base64')}`;
         const user = await this.usersService.update(userId, { 'profile.coverImage': coverUrl } as any);
         return { success: true, data: { coverUrl, user } };
     }
