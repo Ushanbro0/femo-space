@@ -537,14 +537,14 @@ const VideoCard = ({ video, onJoin }: { video: Video; onJoin: () => void }) => {
                     className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${isHovered ? 'opacity-0 scale-105' : 'grayscale-[20%] group-hover:grayscale-0'}`}
                 />
                 {/* Autoplay video preview on hover */}
-                <video
+                {!video.isLive && <video
                     ref={videoRef}
                     src={video.videoUrl}
                     className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${isHovered ? 'opacity-100' : 'opacity-0'}`}
                     muted
                     loop
                     playsInline
-                />
+                />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
 
                 {/* Badge Overlay */}
