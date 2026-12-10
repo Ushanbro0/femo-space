@@ -296,3 +296,45 @@
         max-width: 450px;
     }
 }
+
+/* Facebook-style inline personal details: keep the page background visible. */
+.personalDetails {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 28px;
+    margin-top: 18px;
+    padding: 4px 0;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    color: #fff;
+}
+
+.detailItem {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    font-size: 14px;
+}
+
+.detailItem span {
+    color: #9ca3af;
+    font-weight: 500;
+}
+
+.detailItem strong {
+    color: #fff;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.breakValue { overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+    .personalDetails {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        margin-top: 16px;
+    }
+}

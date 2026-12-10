@@ -61,7 +61,17 @@ export const Profile: React.FC = () => {
                 // 1. Fetch Profile
                 let profileData;
                 if (isOwnProfile && currentUser) {
-                    profileData = currentUser;
+                    // Always hydrate the profile from the authenticated API so registration
+                    // and Profile Setup values are not limited to stale AuthContext data.
+                    try {
+                        const response = await api.get('/users/me');
+                        const payload = response.data?.data?.data ?? response.data?.data ?? response.data;
+                        const savedUser = payload?.user ?? payload;
+                        profileData = { ...currentUser, ...savedUser };
+                    } catch (loadError) {
+                        console.error('Could not refresh own profile from /users/me:', loadError);
+                        profileData = currentUser;
+                    }
                 } else if (cleanUsername) {
                     profileData = await profileService.getProfile(cleanUsername);
                 }
@@ -351,14 +361,14 @@ export const Profile: React.FC = () => {
                         </div>
                     )}
                     {isOwnProfile && (
-                        <div className="mt-4 p-4 rounded-2xl bg-gray-50 dark:bg-gray-800/50 grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-                            <div><span className="text-gray-500">Femo ID</span><div className="font-semibold">{profile.femoId || '—'}</div></div>
-                            <div><span className="text-gray-500">Femo Mail</span><div className="font-semibold break-all">{profile.femoMail || '—'}</div></div>
-                            <div><span className="text-gray-500">Birthday</span><div className="font-semibold">{profile.profile?.birthday ? new Date(profile.profile.birthday).toLocaleDateString() : '—'}</div></div>
-                            <div><span className="text-gray-500">Gender</span><div className="font-semibold">{profile.profile?.gender || '—'}</div></div>
-                            <div><span className="text-gray-500">Country</span><div className="font-semibold">{profile.profile?.country || '—'}</div></div>
-                            <div><span className="text-gray-500">City</span><div className="font-semibold">{profile.profile?.city || '—'}</div></div>
-                        </div>
+                        <section className={styles.personalDetails} aria-label="Personal information">
+                            <div className={styles.detailItem}><span>Femo ID</span><strong>{profile.femoId ?? profile.profile?.femoId ?? '—'}</strong></div>
+                            <div className={styles.detailItem}><span>Femo Mail</span><strong className={styles.breakValue}>{profile.femoMail ?? profile.profile?.femoMail ?? '—'}</strong></div>
+                            <div className={styles.detailItem}><span>Birthday</span><strong>{(profile.profile?.birthday ?? profile.birthday) ? new Date(profile.profile?.birthday ?? profile.birthday).toLocaleDateString() : '—'}</strong></div>
+                            <div className={styles.detailItem}><span>Gender</span><strong>{profile.profile?.gender ?? profile.gender ?? '—'}</strong></div>
+                            <div className={styles.detailItem}><span>Country</span><strong>{profile.profile?.country ?? profile.country ?? profile.location ?? '—'}</strong></div>
+                            <div className={styles.detailItem}><span>City</span><strong>{profile.profile?.city ?? profile.city ?? '—'}</strong></div>
+                        </section>
                     )}
 
                     {/* CLICKABLE STATS SECTION */}
