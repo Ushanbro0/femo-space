@@ -42,6 +42,7 @@ export const ProfileSetup = () => {
     let active = true;
     const hydrateProfile = async () => {
       try {
+        await refreshUser();
         const { data } = await api.get('/users/me');
         const saved = data?.user || data?.data || data;
         if (!active || !saved) return;
