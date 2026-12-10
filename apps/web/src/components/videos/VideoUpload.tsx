@@ -141,7 +141,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                 handleClose();
             }, 2000);
 
-        } catch (error) {
+        } catch (error: any) {
             console.error('Upload failed:', error);
             setUploadError(error?.response?.data?.message || 'Upload failed. Check your connection and try again.');
             setStep('details');
