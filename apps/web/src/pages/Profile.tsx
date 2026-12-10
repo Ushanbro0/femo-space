@@ -360,16 +360,14 @@ export const Profile: React.FC = () => {
                             ))}
                         </div>
                     )}
-                    {isOwnProfile && (
-                        <section className={styles.personalDetails} aria-label="Personal information">
-                            <div className={styles.detailItem}><span>Femo ID</span><strong>{profile.femoId ?? profile.profile?.femoId ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Femo Mail</span><strong className={styles.breakValue}>{profile.femoMail ?? profile.profile?.femoMail ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Birthday</span><strong>{(profile.profile?.birthday ?? profile.birthday) ? new Date(profile.profile?.birthday ?? profile.birthday).toLocaleDateString() : '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Gender</span><strong>{profile.profile?.gender ?? profile.gender ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Country</span><strong>{profile.profile?.country ?? profile.country ?? profile.location ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>City</span><strong>{profile.profile?.city ?? profile.city ?? '—'}</strong></div>
-                        </section>
-                    )}
+                    <section className={styles.personalDetails} aria-label="Personal information">
+                        <div className={styles.detailItem}><span>Femo ID</span><strong>{profile.femoId ?? '—'}</strong></div>
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.femoMail !== false) && <div className={styles.detailItem}><span>Femo Mail</span><strong className={styles.breakValue}>{profile.femoMail ?? '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.birthday !== false) && <div className={styles.detailItem}><span>Birthday</span><strong>{profile.profile?.birthday ? new Date(profile.profile.birthday).toLocaleDateString() : '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.gender !== false) && <div className={styles.detailItem}><span>Gender</span><strong>{profile.profile?.gender ?? '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.country !== false) && <div className={styles.detailItem}><span>Country</span><strong>{profile.profile?.country ?? '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.city !== false) && <div className={styles.detailItem}><span>City</span><strong>{profile.profile?.city ?? '—'}</strong></div>}
+                    </section>
 
                     {/* CLICKABLE STATS SECTION */}
                     <div className={styles.statsRow}>
