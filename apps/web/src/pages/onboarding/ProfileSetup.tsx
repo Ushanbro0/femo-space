@@ -105,6 +105,29 @@ export const ProfileSetup = () => {
     else { setCoverFile(file); setCoverPreview(preview); }
   };
 
+  useEffect(() => {
+    const query = formData.city.trim();
+    const countryName = COUNTRIES.find(c => c.code === formData.country)?.name;
+    if (query.length < 2 || !countryName) { setCityOptions([]); return; }
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setCityLoading(true);
+      try {
+        const response = await fetch('https://countriesnow.space/api/v0.1/countries/cities', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ country: countryName }),
+        });
+        const json = await response.json();
+        const list = Array.isArray(json.data)
+          ? json.data.filter((name: string) => name.toLowerCase().includes(query.toLowerCase())).slice(0, 12)
+          : [];
+        if (active) setCityOptions(list);
+      } catch { if (active) setCityOptions([]); }
+      finally { if (active) setCityLoading(false); }
+    }, 350);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [formData.city, formData.country]);
+
   const addSkill = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter' && tagInput.trim()) {
       e.preventDefault();
@@ -217,7 +240,7 @@ export const ProfileSetup = () => {
                 </div>{usernameStatus==='available'&&<span style={{color:'#22c55e',fontSize:'.8rem'}}>Username available</span>}{usernameStatus==='taken'&&<span style={{color:'#ef4444',fontSize:'.8rem'}}>Username is already taken</span>}</div>
                 <div className={styles.inputGroup}><label className={styles.label}>Bio</label><textarea className={`${styles.input} ${styles.textarea}`} value={formData.bio} onChange={e=>setFormData(p=>({...p,bio:e.target.value.slice(0,120)}))} placeholder="Tell us a bit about yourself..." maxLength={120}/><div style={{textAlign:'right',fontSize:'.8rem',color:'#64748b'}}>{formData.bio.length}/120</div></div>
                 <div className={styles.inputGroup}><label className={styles.label}>Country</label><input className={styles.input} value={COUNTRIES.find(c=>c.code===formData.country)?.name || formData.country || 'Loading registered country…'} readOnly aria-readonly="true" /></div>
-                <div className={styles.inputGroup}><label className={styles.label}>City</label><div style={{position:'relative'}}><MapPin size={18} style={{position:'absolute',left:'1rem',top:'50%',transform:'translateY(-50%)',color:'#94a3b8'}}/><input className={styles.input} value={formData.city} onFocus={()=>setCityOpen(true)} onChange={async e=>{const value=e.target.value.slice(0,80);setFormData(p=>({...p,city:value}));setCityOpen(true);if(value.trim().length<2){setCityOptions([]);return;}const countryName=COUNTRIES.find(c=>c.code===formData.country)?.name;if(!countryName)return;setCityLoading(true);try{const response=await fetch('https://countriesnow.space/api/v0.1/countries/cities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({country:countryName})});const json=await response.json();const list=Array.isArray(json.data)?json.data.filter((name:string)=>name.toLowerCase().includes(value.toLowerCase())).slice(0,12):[];setCityOptions(list);}catch{setCityOptions([]);}finally{setCityLoading(false);}}} placeholder="Type to search cities worldwide" style={{paddingLeft:'3rem',width:'100%'}}/><div style={{fontSize:'.75rem',color:'#94a3b8',marginTop:4}}>{cityLoading?'Searching cities…':'Choose a city from the suggestions'}</div>{cityOpen&&cityOptions.length>0&&<div role="listbox" style={{position:'absolute',zIndex:30,top:'100%',left:0,right:0,maxHeight:220,overflowY:'auto',background:'#111827',border:'1px solid #475569',borderRadius:10}}>{cityOptions.map(city=><button type="button" key={city} onClick={()=>{setFormData(p=>({...p,city}));setCityOpen(false);setCityOptions([])}} style={{display:'block',width:'100%',textAlign:'left',padding:'10px 14px',color:'white'}}>{city}</button>)}</div>}</div></div>
+                <div className={styles.inputGroup}><label className={styles.label}>City</label><div style={{position:'relative'}}><MapPin size={18} style={{position:'absolute',left:'1rem',top:'50%',transform:'translateY(-50%)',color:'#94a3b8'}}/><input className={styles.input} value={formData.city} onFocus={()=>setCityOpen(true)} onChange={e=>{setFormData(p=>({...p,city:e.target.value.slice(0,80)}));setCityOpen(true);}} placeholder="Type to search cities worldwide" style={{paddingLeft:'3rem',width:'100%'}}/><div style={{fontSize:'.75rem',color:'#94a3b8',marginTop:4}}>{cityLoading?'Searching cities…':'Choose a city from the suggestions'}</div>{cityOpen&&cityOptions.length>0&&<div role="listbox" style={{position:'absolute',zIndex:30,top:'100%',left:0,right:0,maxHeight:220,overflowY:'auto',background:'#111827',border:'1px solid #475569',borderRadius:10}}>{cityOptions.map(city=><button type="button" key={city} onClick={()=>{setFormData(p=>({...p,city}));setCityOpen(false);setCityOptions([])}} style={{display:'block',width:'100%',textAlign:'left',padding:'10px 14px',color:'white'}}>{city}</button>)}</div>}</div></div>
               </div>}
               {step===3 && <div className={styles.stepContent}><h2 className={styles.sectionTitle}>Skills & Specialities</h2>
                 <div className={styles.inputGroup}><label className={styles.label}>Add Skills (Press Enter)</label><input className={styles.input} value={tagInput} onChange={e=>setTagInput(e.target.value)} onKeyDown={addSkill} placeholder="e.g. Photography, Coding, Design"/><div className={styles.tagContainer}>{formData.skills.map(skill=><motion.div key={skill} className={styles.tag} initial={{scale:0}} animate={{scale:1}}>{skill}<X size={14} className={styles.removeTag} role="button" onClick={()=>setFormData(p=>({...p,skills:p.skills.filter(s=>s!==skill)}))}/></motion.div>)}</div></div>
