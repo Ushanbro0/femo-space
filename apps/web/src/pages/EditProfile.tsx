@@ -58,9 +58,9 @@ export const EditProfile: React.FC = () => {
             formData.username !== (user?.username || '').replace(/^@/, '') ||
             formData.bio !== (user?.profile?.bio || user?.bio || '') ||
             formData.website !== (user?.website || '') ||
-            formData.location !== (user?.location || '') ||
-            formData.avatarUrl !== (user?.avatarUrl || '') ||
-            formData.coverUrl !== (user?.coverUrl || '') ||
+            formData.location !== (user?.profile?.city || user?.location || '') ||
+            formData.avatarUrl !== (user?.profile?.avatarUrl || user?.avatarUrl || '') ||
+            formData.coverUrl !== (user?.profile?.coverImage || user?.coverUrl || '') ||
             JSON.stringify(formData.fieldVisibility) !== JSON.stringify(user?.profile?.fieldVisibility || { femoMail: true, birthday: true, gender: true, country: true, city: true, bio: true, website: true, skills: true, socials: true });
         setHasChanges(changed);
     }, [formData, user]);
