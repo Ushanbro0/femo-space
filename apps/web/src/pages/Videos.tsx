@@ -23,8 +23,11 @@ import {
     UserPlus,
     CheckCircle2,
     Bookmark,
-    Eye
+    Eye,
+    X,
+    Send
 } from 'lucide-react';
+import { Room, RoomEvent, Track } from 'livekit-client';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config';
 import { VideoUpload } from '../components/videos/VideoUpload';
@@ -51,6 +54,7 @@ interface Video {
     views: number;
     musicName?: string;
     isLive?: boolean;
+    liveStreamId?: string;
     viewerCount?: number;
     createdAt: string;
 }
@@ -65,6 +69,7 @@ export const Videos = () => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [uploadOpen, setUploadOpen] = useState(false);
     const [goLiveOpen, setGoLiveOpen] = useState(false);
+    const [selectedLive, setSelectedLive] = useState<Video | null>(null);
 
     const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
@@ -210,7 +215,7 @@ export const Videos = () => {
                             ) : videos.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
-                                        <VideoCard key={video._id} video={video} />
+                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} />
                                     ))}
                                 </div>
                             ) : (
@@ -234,6 +239,7 @@ export const Videos = () => {
                 onSuccess={() => fetchVideos(activeTab)}
                 defaultType={activeTab === 'reels' ? 'reel' : 'video'}
             />
+            <LiveViewer video={selectedLive} token={token || ''} onClose={() => setSelectedLive(null)} />
             <GoLive
                 isOpen={goLiveOpen}
                 onClose={() => setGoLiveOpen(false)}
@@ -385,7 +391,105 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, isLiked }: any) => {
     );
 };
 
-const VideoCard = ({ video }: { video: Video }) => {
+const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: string; onClose: () => void }) => {
+    const [error, setError] = useState('');
+    const [chat, setChat] = useState<Array<{ id: string; user: string; message: string }>>([]);
+    const [message, setMessage] = useState('');
+    const [viewers, setViewers] = useState(0);
+    const mediaRef = useRef<HTMLDivElement>(null);
+    const roomRef = useRef<Room | null>(null);
+
+    useEffect(() => {
+        if (!video?.liveStreamId || !token) return;
+        let active = true;
+        const room = new Room({ adaptiveStream: true, dynacast: true });
+        roomRef.current = room;
+        const updateViewers = () => setViewers(Math.max(0, room.remoteParticipants.size - 1));
+        room.on(RoomEvent.ParticipantConnected, updateViewers);
+        room.on(RoomEvent.ParticipantDisconnected, updateViewers);
+        room.on(RoomEvent.TrackSubscribed, (track) => {
+            if (!mediaRef.current) return;
+            const element = track.attach();
+            if (track.kind === Track.Kind.Video) {
+                element.className = 'w-full h-full object-contain';
+                mediaRef.current.prepend(element);
+            } else {
+                (element as HTMLMediaElement).autoplay = true;
+                element.className = 'hidden';
+                mediaRef.current.append(element);
+            }
+        });
+        room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach(element => element.remove()));
+        room.on(RoomEvent.DataReceived, (payload, participant) => {
+            try {
+                const item = JSON.parse(new TextDecoder().decode(payload));
+                if (item?.type === 'chat' && typeof item.message === 'string') {
+                    setChat(prev => [...prev, { id: item.id || String(Date.now()), user: item.user || participant?.identity || 'Creator', message: item.message.slice(0, 500) }]);
+                }
+            } catch { /* Ignore unrelated data messages. */ }
+        });
+        (async () => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/videos/live/${video.liveStreamId}/token`, {
+                    method: 'POST', headers: { Authorization: `Bearer ${token}` }
+                });
+                if (!response.ok) throw new Error('This live stream is no longer available.');
+                const credentials = await response.json();
+                await room.connect(credentials.serverUrl, credentials.token);
+                if (!active) { await room.disconnect(); return; }
+                updateViewers();
+            } catch (err: any) {
+                if (active) setError(err?.message || 'Unable to join this live stream.');
+            }
+        })();
+        return () => {
+            active = false;
+            room.removeAllListeners();
+            void room.disconnect();
+            roomRef.current = null;
+            mediaRef.current?.replaceChildren();
+        };
+    }, [video?._id, video?.liveStreamId, token]);
+
+    const sendChat = async () => {
+        const text = message.trim();
+        if (!text || !roomRef.current) return;
+        const item = { id: crypto.randomUUID(), user: 'You', message: text };
+        try {
+            await roomRef.current.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: 'chat', ...item })), { reliable: true });
+            setChat(prev => [...prev, item]);
+            setMessage('');
+        } catch { setError('Could not send chat message.'); }
+    };
+
+    if (!video) return null;
+    return (
+        <div className="fixed inset-0 z-[70] bg-black/95 flex items-center justify-center p-2 sm:p-5">
+            <div className="w-full max-w-6xl max-h-[95dvh] bg-[#101827] rounded-2xl overflow-hidden flex flex-col md:flex-row border border-white/10">
+                <div className="flex-1 min-h-[240px] md:min-h-[65vh] bg-black relative">
+                    <div ref={mediaRef} className="w-full h-full min-h-[240px] flex items-center justify-center" />
+                    <div className="absolute top-3 left-3 flex items-center gap-2 bg-red-600 px-3 py-1.5 rounded-lg text-white text-xs font-black"><span className="w-2 h-2 rounded-full bg-white animate-pulse" /> LIVE</div>
+                    <div className="absolute top-3 right-3 flex items-center gap-2 bg-black/70 px-3 py-1.5 rounded-lg text-white text-xs"><Eye size={14} /> {viewers} watching</div>
+                    <button onClick={onClose} className="absolute bottom-3 right-3 p-3 rounded-full bg-black/70 text-white" aria-label="Leave live stream"><X size={20} /></button>
+                    {error && <div role="alert" className="absolute bottom-3 left-3 right-16 p-3 rounded-lg bg-red-950/90 text-red-200 text-sm">{error}</div>}
+                </div>
+                <aside className="w-full md:w-80 h-[38dvh] md:h-auto flex flex-col border-t md:border-t-0 md:border-l border-white/10">
+                    <div className="p-4 border-b border-white/10 text-white font-bold">{video.title}</div>
+                    <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                        {chat.map(item => <p key={item.id} className="text-sm break-words"><span className="text-blue-300 font-semibold">{item.user}: </span><span className="text-white">{item.message}</span></p>)}
+                        {chat.length === 0 && <p className="text-gray-500 text-sm text-center">Live chat is open</p>}
+                    </div>
+                    <div className="p-3 border-t border-white/10 flex gap-2">
+                        <input value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && void sendChat()} maxLength={500} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-white text-sm" />
+                        <button onClick={() => void sendChat()} className="p-2 rounded-lg bg-blue-600 text-white" aria-label="Send chat"><Send size={17} /></button>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    );
+};
+
+const VideoCard = ({ video, onJoin }: { video: Video; onJoin: () => void }) => {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -422,6 +526,7 @@ const VideoCard = ({ video }: { video: Video }) => {
             whileHover={{ y: -10 }}
             onHoverStart={() => setIsHovered(true)}
             onHoverEnd={() => setIsHovered(false)}
+            onClick={video.isLive ? onJoin : undefined}
             className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-[40px] overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
         >
             <div className="relative aspect-video">
