@@ -208,7 +208,7 @@ const RegisterStep3: React.FC = () => {
             <div className="relative">
               <input
                 type="text"
-                value={femoId || 'Generating...'}
+                value={femoId ?? 'Assigned after account creation'}
                 disabled
                 className="w-full px-4 py-3 border border-white/20 rounded-lg bg-white/5 text-blue-300 font-semibold focus:outline-none"
               />
