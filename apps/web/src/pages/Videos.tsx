@@ -70,6 +70,10 @@ export const Videos = () => {
     const [uploadOpen, setUploadOpen] = useState(false);
     const [goLiveOpen, setGoLiveOpen] = useState(false);
     const [selectedLive, setSelectedLive] = useState<Video | null>(null);
+    const [commentsVideo, setCommentsVideo] = useState<Video | null>(null);
+    const [comments, setComments] = useState<any[]>([]);
+    const [commentText, setCommentText] = useState('');
+    const [commentsLoading, setCommentsLoading] = useState(false);
 
     const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
@@ -117,6 +121,28 @@ export const Videos = () => {
         }
     };
 
+    const openComments = async (video: Video) => {
+        setCommentsVideo(video); setComments([]); setCommentsLoading(true);
+        try { const response = await fetch(API_BASE_URL + '/videos/' + video._id + '/comments', { headers: { Authorization: 'Bearer ' + token } }); if (response.ok) setComments(await response.json()); }
+        catch (error) { console.error('Load comments failed', error); } finally { setCommentsLoading(false); }
+    };
+    const sendComment = async () => {
+        if (!commentsVideo || !commentText.trim()) return;
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + commentsVideo._id + '/comments', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: commentText.trim() }) });
+            if (!response.ok) throw new Error('Comment could not be posted');
+            setCommentText(''); await openComments(commentsVideo);
+            setVideos(prev => prev.map(item => item._id === commentsVideo._id ? { ...item, commentsCount: item.commentsCount + 1 } : item));
+        } catch (error) { console.error(error); }
+    };
+    const shareVideo = async (video: Video) => {
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id + '/share', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+            if (!response.ok) throw new Error('Share failed');
+            setVideos(prev => prev.map(item => item._id === video._id ? { ...item, sharesCount: item.sharesCount + 1 } : item));
+            if (navigator.share) await navigator.share({ title: video.title, text: video.description || video.title, url: window.location.href });
+        } catch (error) { console.error(error); }
+    };
     const tabs = [
         { id: 'reels', label: t('video.reels', 'Reels'), icon: Play },
         { id: 'videos', label: t('video.videos', 'Videos'), icon: VideoIcon },
@@ -176,6 +202,8 @@ export const Videos = () => {
                                     isMuted={muted}
                                     onToggleMute={() => setMuted(!muted)}
                                     onLike={() => toggleLike(video._id)}
+                                    onComments={() => openComments(video)}
+                                    onShare={() => shareVideo(video)}
                                     isLiked={video.likes.includes(user?.id || '')}
                                 />
                             ))
@@ -240,6 +268,17 @@ export const Videos = () => {
                 defaultType={activeTab === 'reels' ? 'reel' : 'video'}
             />
             <LiveViewer video={selectedLive} token={token || ''} onClose={() => setSelectedLive(null)} />
+            {commentsVideo && <div className="fixed inset-0 z-[80] bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+                <div className="w-full sm:max-w-lg max-h-[85dvh] bg-[#111827] rounded-t-2xl sm:rounded-2xl border border-white/10 flex flex-col">
+                    <div className="p-4 border-b border-white/10 flex items-center justify-between text-white font-bold"><span>Comments · {commentsVideo.title}</span><button onClick={() => setCommentsVideo(null)} aria-label="Close comments"><X size={20} /></button></div>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-[180px]">
+                        {commentsLoading && <p className="text-gray-400 text-sm">Loading comments…</p>}
+                        {!commentsLoading && comments.length === 0 && <p className="text-gray-500 text-sm">No comments yet. Be the first.</p>}
+                        {comments.map((comment: any) => <div key={comment._id} className="text-sm"><p className="text-blue-300 font-semibold">{comment.userId?.username || 'User'}</p><p className="text-white break-words">{comment.content}</p></div>)}
+                    </div>
+                    <div className="p-3 border-t border-white/10 flex gap-2"><input value={commentText} onChange={e => setCommentText(e.target.value)} onKeyDown={e => e.key === 'Enter' && void sendComment()} maxLength={2000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-white text-sm" /><button onClick={() => void sendComment()} className="p-2 rounded-lg bg-blue-600 text-white" aria-label="Post comment"><Send size={17} /></button></div>
+                </div>
+            </div>}
             <GoLive
                 isOpen={goLiveOpen}
                 onClose={() => setGoLiveOpen(false)}
@@ -249,7 +288,7 @@ export const Videos = () => {
     );
 };
 
-const ReelItem = ({ video, isMuted, onToggleMute, onLike, isLiked }: any) => {
+const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, isLiked }: any) => {
     const { t } = useTranslation();
     const [playing, setPlaying] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -309,14 +348,14 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, isLiked }: any) => {
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                    <button className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
+                    <button onClick={onComments} className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
                         <MessageCircle size={28} />
                     </button>
                     <span className="text-xs font-bold text-white">{video.commentsCount}</span>
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                    <button className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
+                    <button onClick={onShare} className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
                         <Share2 size={28} />
                     </button>
                     <span className="text-xs font-bold text-white">{video.sharesCount}</span>
