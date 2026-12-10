@@ -34,6 +34,7 @@ interface User {
     skills?: string[];
     skillsPublic?: boolean;
     socials?: Record<string, string>;
+    fieldVisibility?: Record<string, boolean>;
   };
   isVip?: boolean;
   vipExpiresAt?: string;
