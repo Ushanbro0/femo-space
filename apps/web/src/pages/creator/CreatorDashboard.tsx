@@ -47,7 +47,7 @@ export const CreatorDashboard = () => {
     const renderSidebarItem = (id: string, icon: any, label: string) => (
         <button
             onClick={() => setActiveTab(id)}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeTab === id
+            className={`w-auto md:w-full min-w-max md:min-w-0 flex items-center gap-2 md:gap-3 px-3 md:px-4 py-2.5 md:py-3 rounded-lg transition-colors ${activeTab === id
                 ? 'bg-blue-600 text-white shadow-lg'
                 : `${isDark ? 'text-gray-400 hover:bg-gray-800 hover:text-white' : 'text-slate-500 hover:bg-blue-50 hover:text-blue-600'}`
                 }`}
@@ -58,16 +58,16 @@ export const CreatorDashboard = () => {
     );
 
     return (
-        <PageWrapper className="flex h-screen overflow-hidden">
+        <PageWrapper className="flex flex-col md:flex-row w-full h-[100dvh] min-h-0 overflow-hidden">
 
             {/* SIDEBAR */}
-            <div className={`w-64 ${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-200'} border-r flex flex-col shrink-0`}>
-                <div className="p-6 flex items-center gap-2 cursor-pointer" onClick={() => navigate('/home')}>
+            <div className={`w-full md:w-64 max-h-[42dvh] md:max-h-none md:h-full ${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-200'} border-b md:border-b-0 md:border-r flex flex-col shrink-0`}>
+                <div className="px-3 py-2 md:p-6 flex items-center gap-2 cursor-pointer" onClick={() => navigate('/home')}>
                     <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-xl text-white">F</div>
                     <span className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.studio', 'Creator Studio')}</span>
                 </div>
 
-                <nav className="flex-1 px-4 space-y-2 py-4">
+                <nav className="flex flex-row md:flex-col gap-2 px-2 md:px-4 py-2 md:py-4 overflow-x-auto md:overflow-x-visible overflow-y-hidden md:overflow-y-auto min-w-0">
                     {renderSidebarItem('overview', <LayoutDashboard size={20} />, t('creator.tabs.overview', 'Overview'))}
                     {renderSidebarItem('content', <Video size={20} />, t('creator.tabs.content', 'Content'))}
                     {renderSidebarItem('analytics', <BarChart2 size={20} />, t('creator.tabs.analytics', 'Analytics'))}
@@ -76,7 +76,7 @@ export const CreatorDashboard = () => {
                     {renderSidebarItem('settings', <Settings size={20} />, t('common.settings', 'Settings'))}
                 </nav>
 
-                <div className={`p-4 border-t ${isDark ? 'border-gray-800' : 'border-slate-200'}`}>
+                <div className={`hidden md:block p-4 border-t ${isDark ? 'border-gray-800' : 'border-slate-200'}`}>
                     <div className={`flex items-center gap-3 p-2 rounded-lg ${isDark ? 'bg-gray-800/50' : 'bg-slate-50'}`}>
                         <img src={user?.avatarUrl || 'https://i.pravatar.cc/150'} className="w-10 h-10 rounded-full bg-gray-700" alt="Avatar" />
                         <div className="overflow-hidden">
@@ -88,15 +88,15 @@ export const CreatorDashboard = () => {
             </div>
 
             {/* MAIN CONTENT */}
-            <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 min-w-0 min-h-0 w-full flex flex-col overflow-hidden">
 
                 {/* TOP HEADER */}
-                <header className={`h-16 border-b ${isDark ? 'border-gray-800 bg-[#1e293b]/50' : 'border-slate-200 bg-white/50'} backdrop-blur-md flex items-center justify-between px-8`}>
+                <header className={`min-h-16 shrink-0 border-b ${isDark ? 'border-gray-800 bg-[#1e293b]/50' : 'border-slate-200 bg-white/50'} backdrop-blur-md flex flex-wrap items-center justify-between gap-3 px-3 py-3 md:px-8`}>
                     <h1 className={`text-xl font-bold capitalize ${isDark ? 'text-white' : 'text-slate-900'}`}>{t(`creator.tabs.${activeTab}`, activeTab)}</h1>
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-wrap">
                         <div className="relative">
                             <input
-                                className={`${isDark ? 'bg-gray-800 text-white' : 'bg-slate-100 text-slate-900'} border-none rounded-full py-2 pl-10 pr-4 text-sm focus:ring-2 focus:ring-blue-500 w-64 transitioning-colors`}
+                                className={`${isDark ? 'bg-gray-800 text-white' : 'bg-slate-100 text-slate-900'} border-none rounded-full py-2 pl-10 pr-4 text-sm focus:ring-2 focus:ring-blue-500 w-40 sm:w-56 md:w-64 max-w-full transitioning-colors`}
                                 placeholder={t('common.searchContent', 'Search content...')}
                             />
                             <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
@@ -115,14 +115,14 @@ export const CreatorDashboard = () => {
                 </header>
 
                 {/* SCROLLABLE AREA */}
-                <main className="flex-1 overflow-auto p-8 remove-scrollbar">
+                <main className="flex-1 min-h-0 min-w-0 w-full overflow-auto overflow-x-hidden p-3 sm:p-4 md:p-8 remove-scrollbar">
 
                     {/* OVERVIEW TAB CONTENT */}
                     {activeTab === 'overview' && (
-                        <div className="space-y-8 max-w-7xl mx-auto">
+                        <div className="space-y-5 md:space-y-8 w-full max-w-7xl mx-auto min-w-0">
 
                             {/* Stats Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 min-w-0">
                                 {ANALYTICS_SUMMARY.map((stat, i) => (
                                     <div key={i} className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} p-6 rounded-2xl border hover:shadow-lg transition-all`}>
                                         <div className={`${isDark ? 'text-gray-400' : 'text-slate-500'} text-sm font-medium mb-1`}>{stat.label}</div>
@@ -136,7 +136,7 @@ export const CreatorDashboard = () => {
                             </div>
 
                             {/* Main Chart Section (Simulated) */}
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 md:gap-6 min-w-0">
                                 <div className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} lg:col-span-2 p-6 rounded-2xl border h-[300px] flex flex-col shadow-sm`}>
                                     <div className="flex items-center justify-between mb-6">
                                         <h3 className={`font-bold text-lg ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.perfOverTime', 'Performance Over Time')}</h3>
@@ -181,12 +181,12 @@ export const CreatorDashboard = () => {
                             </div>
 
                             {/* Recent Content Table */}
-                            <div className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} rounded-2xl border overflow-hidden shadow-sm`}>
+                            <div className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} rounded-2xl border overflow-x-auto shadow-sm`}>
                                 <div className={`p-6 border-b ${isDark ? 'border-gray-800' : 'border-slate-100'} flex justify-between items-center`}>
                                     <h3 className={`font-bold text-lg ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.recentContent', 'Recent Content')}</h3>
                                     <button className="text-blue-500 text-sm hover:underline font-bold">{t('creator.gotoContentMgr', 'Go to Content Manager')}</button>
                                 </div>
-                                <table className="w-full text-left text-sm">
+                                <table className="w-full min-w-[680px] text-left text-sm">
                                     <thead className={`${isDark ? 'bg-gray-800/50 text-gray-400' : 'bg-slate-50 text-slate-500'} uppercase text-xs font-black`}>
                                         <tr>
                                             <th className="px-6 py-4">{t('common.content', 'Content')}</th>
