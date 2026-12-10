@@ -26,6 +26,9 @@ class RegistrationAPI {
     gender: string;
   }): Promise<{ sessionToken: string }> {
     const response = await this.api.post('/auth/register/step1', data);
+    if (typeof response.data?.sessionToken !== 'string' || !response.data.sessionToken) {
+      throw new Error('Registration session was not created by the server.');
+    }
     return response.data;
   }
 
@@ -60,6 +63,7 @@ class RegistrationAPI {
 
   async resendEmailCode(sessionToken: string): Promise<{ success: boolean; message: string }> {
     const response = await this.api.post('/auth/register/resend-email-code', { sessionToken });
+    if (response.data?.success !== true) throw new Error(response.data?.message || 'The server did not confirm the new verification code.');
     return response.data;
   }
 
@@ -81,6 +85,9 @@ class RegistrationAPI {
     message: string;
   }> {
     const response = await this.api.post('/auth/register/step3', { sessionToken, data });
+    if (response.data?.success !== true || !response.data?.userId || !response.data?.femoId || !response.data?.femoMail) {
+      throw new Error(response.data?.message || 'The server did not confirm account creation.');
+    }
     return response.data;
   }
 
