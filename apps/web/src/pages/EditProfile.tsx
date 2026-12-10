@@ -33,9 +33,9 @@ export const EditProfile: React.FC = () => {
         firstName: user?.firstName || '',
         lastName: user?.lastName || '',
         username: user?.username || '',
-        bio: user?.bio || '',
+        bio: user?.profile?.bio || user?.bio || '',
         website: user?.website || '',
-        location: user?.location || '',
+        location: user?.profile?.city || user?.location || '',
         birthday: user?.birthday || '',
         gender: user?.gender || '',
         privacy: {
@@ -45,9 +45,9 @@ export const EditProfile: React.FC = () => {
         },
         publicEmail: '',
         phone: '',
-        avatarUrl: user?.avatarUrl || '',
-        coverUrl: user?.coverUrl || '',
-        fieldVisibility: { femoMail: true, birthday: true, gender: true, country: true, city: true },
+        avatarUrl: user?.profile?.avatarUrl || user?.avatarUrl || '',
+        coverUrl: user?.profile?.coverImage || user?.coverUrl || '',
+        fieldVisibility: user?.profile?.fieldVisibility || { femoMail: true, birthday: true, gender: true, country: true, city: true, bio: true, website: true, skills: true, socials: true },
     });
 
     const [hasChanges, setHasChanges] = useState(false);
@@ -63,7 +63,7 @@ export const EditProfile: React.FC = () => {
             formData.location !== (user?.location || '') ||
             formData.avatarUrl !== (user?.avatarUrl || '') ||
             formData.coverUrl !== (user?.coverUrl || '') ||
-            JSON.stringify(formData.fieldVisibility) !== JSON.stringify({ femoMail: true, birthday: true, gender: true, country: true, city: true });
+            JSON.stringify(formData.fieldVisibility) !== JSON.stringify(user?.profile?.fieldVisibility || { femoMail: true, birthday: true, gender: true, country: true, city: true, bio: true, website: true, skills: true, socials: true });
         setHasChanges(changed);
     }, [formData, user]);
 
@@ -291,7 +291,7 @@ export const EditProfile: React.FC = () => {
                         <h2 className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Profile field visibility</h2>
                         <p className="text-xs text-gray-400 mt-1">Choose which details other people can see. Femo ID is always visible.</p>
                     </div>
-                    {([['femoMail','Femo Mail'],['birthday','Birthday'],['gender','Gender'],['country','Country'],['city','City']] as const).map(([key,label]) => (
+                    {([['femoMail','Femo Mail'],['birthday','Birthday'],['gender','Gender'],['country','Country'],['city','City'],['bio','Bio'],['website','Website'],['skills','Skills & Interests'],['socials','Social Links']] as const).map(([key,label]) => (
                         <div key={key} className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 flex items-center justify-between">
                             <span className="font-semibold text-gray-800 dark:text-gray-100">{label}</span>
                             <button type="button" role="switch" aria-checked={formData.fieldVisibility?.[key] !== false}
