@@ -17,6 +17,11 @@ export interface UpdateProfileData {
     phone?: string;
     avatarUrl?: string;
     coverUrl?: string;
+    city?: string;
+    skills?: string[];
+    socials?: Record<string, string>;
+    skillsPublic?: boolean;
+    fieldVisibility?: Record<string, boolean>;
 }
 
 export const profileService = {
@@ -26,8 +31,18 @@ export const profileService = {
     },
 
     updateProfile: async (profileData: UpdateProfileData) => {
-        const { data } = await api.patch('/users/me', profileData);
-        return data;
+        const payload: Record<string, any> = {};
+        if (profileData.username !== undefined) payload.username = profileData.username;
+        if (profileData.bio !== undefined) payload['profile.bio'] = profileData.bio;
+        if (profileData.city !== undefined) payload['profile.city'] = profileData.city;
+        if (profileData.avatarUrl !== undefined) payload['profile.avatarUrl'] = profileData.avatarUrl;
+        if (profileData.coverUrl !== undefined) payload['profile.coverImage'] = profileData.coverUrl;
+        if (profileData.skills !== undefined) payload['profile.skills'] = profileData.skills;
+        if (profileData.socials !== undefined) payload['profile.socials'] = profileData.socials;
+        if (profileData.skillsPublic !== undefined) payload['profile.skillsPublic'] = profileData.skillsPublic;
+        if (profileData.fieldVisibility !== undefined) payload['profile.fieldVisibility'] = profileData.fieldVisibility;
+        const { data } = await api.patch('/users/me/profile', payload);
+        return data?.data ?? data;
     },
 
     uploadAvatar: async (file: File) => {
