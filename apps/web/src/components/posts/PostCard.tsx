@@ -159,6 +159,7 @@ const ShareMenu: React.FC<{
             return;
         }
         if (urls[platform]) {
+            api.post(`/posts/${postId}/share`).catch(() => {});
             window.open(urls[platform], '_blank', 'width=600,height=400');
             onClose();
         }
@@ -284,7 +285,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const [comment, setComment] = useState('');
     const [comments, setComments] = useState<any[]>([]);
     const [commentsLoading, setCommentsLoading] = useState(false);
-    const [isSaved, setIsSaved] = useState(false);
+    const [isSaved, setIsSaved] = useState(Boolean(post.isSaved));
+    useEffect(() => { setIsSaved(Boolean(post.isSaved)); }, [post._id, post.isSaved]);
     const [userVoteOption, setUserVoteOption] = useState<number | null>(null);
     const [showShareMenu, setShowShareMenu] = useState(false);
     const [lightboxImages, setLightboxImages] = useState<string[] | null>(null);
@@ -297,6 +299,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
             if (data.removed) {
                 setIsLiked(false);
                 setLikesCount((prev: number) => Math.max(0, prev - 1));
+            } else if (data.updated) {
+                setIsLiked(true);
             } else {
                 setIsLiked(true);
                 setLikesCount((prev: number) => prev + 1);
@@ -308,8 +312,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
 
     const handleSave = async () => {
         try {
-            await api.post(`/posts/${post._id}/save`);
-            setIsSaved(!isSaved);
+            const { data } = await api.post(`/posts/${post._id}/save`);
+            setIsSaved(Boolean(data.saved));
         } catch (err) {
             console.error('Failed to save post', err);
         }
