@@ -7,6 +7,7 @@ export const LiveStreamPlayer: React.FC<{ streamId: string; title?: string }> = 
     const [open, setOpen] = useState(false);
     const [error, setError] = useState('');
     const [viewers, setViewers] = useState(0);
+    const [videoId, setVideoId] = useState('');
     const [chat, setChat] = useState<Array<{ id: string; user: string; message: string }>>([]);
     const [message, setMessage] = useState('');
     const mediaRef = useRef<HTMLDivElement>(null);
@@ -36,6 +37,7 @@ export const LiveStreamPlayer: React.FC<{ streamId: string; title?: string }> = 
         (async () => {
             try {
                 const { data } = await api.post('/videos/live/' + streamId + '/token');
+                setVideoId(data.videoId || '');
                 await room.connect(data.serverUrl, data.token);
                 if (!active) { await room.disconnect(); return; }
                 updateViewers();
@@ -48,6 +50,7 @@ export const LiveStreamPlayer: React.FC<{ streamId: string; title?: string }> = 
         const text = message.trim(); if (!text || !roomRef.current) return;
         const item = { id: crypto.randomUUID(), user: 'You', message: text };
         try {
+            if (videoId) await api.post('/videos/' + videoId + '/comments', { content: text });
             await roomRef.current.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: 'chat', ...item })), { reliable: true });
             setChat(prev => [...prev, item]); setMessage('');
         } catch { setError('Unable to send chat message.'); }
