@@ -39,6 +39,31 @@ export const ProfileSetup = () => {
   const coverInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let active = true;
+    const hydrateProfile = async () => {
+      try {
+        const { data } = await api.get('/users/me');
+        const saved = data?.user || data?.data || data;
+        if (!active || !saved) return;
+        const profile = saved.profile || {};
+        setFormData(current => ({
+          ...current,
+          username: (saved.username || current.username || '').replace(/^@/, ''),
+          bio: profile.bio ?? saved.bio ?? current.bio,
+          country: profile.country ?? saved.country ?? current.country,
+          city: profile.city ?? saved.city ?? current.city,
+        }));
+        setAvatarPreview(profile.avatarUrl || saved.avatarUrl || null);
+        setCoverPreview(profile.coverImage || saved.coverUrl || null);
+      } catch (e) {
+        console.error('Could not load saved registration profile data', e);
+      }
+    };
+    void hydrateProfile();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     const username = formData.username.trim().toLowerCase();
     if (username.length < 3) { setUsernameStatus('idle'); return; }
     const currentUsername = (user?.username || '').replace(/^@/, '').toLowerCase();
@@ -168,6 +193,11 @@ export const ProfileSetup = () => {
               </div>}
               {step===2 && <div className={styles.stepContent}>
                 <h2 className={styles.sectionTitle}>Basic Information</h2>
+                <div className={styles.inputGroup}><label className={styles.label}>Registered Name</label><input className={styles.input} value={[`${user?.profile?.firstName || user?.firstName || ''}`, `${user?.profile?.lastName || user?.lastName || ''}`].filter(Boolean).join(' ')} readOnly /></div>
+                <div className={styles.inputGroup}><label className={styles.label}>Birthday</label><input className={styles.input} value={user?.profile?.birthday || user?.birthday ? new Date(user?.profile?.birthday || user?.birthday || '').toLocaleDateString() : 'Not available'} readOnly /></div>
+                <div className={styles.inputGroup}><label className={styles.label}>Gender</label><input className={styles.input} value={user?.profile?.gender || user?.gender || 'Not available'} readOnly /></div>
+                <div className={styles.inputGroup}><label className={styles.label}>Femo ID</label><input className={styles.input} value={user?.femoId ? String(user.femoId) : 'Loading from account'} readOnly /></div>
+                <div className={styles.inputGroup}><label className={styles.label}>Femo Mail</label><input className={styles.input} value={user?.femoMail || 'Loading from account'} readOnly /></div>
                 <div className={styles.inputGroup}><label className={styles.label}>Username</label><div style={{position:'relative'}}>
                   <input className={styles.input} value={formData.username} onChange={e=>setFormData(p=>({...p,username:e.target.value.replace(/[^a-zA-Z0-9_]/g,'').slice(0,30)}))} placeholder="@username" style={{width:'100%'}}/>
                   <div style={{position:'absolute',right:'1rem',top:'50%',transform:'translateY(-50%)'}}>{usernameStatus==='checking'?<span>…</span>:usernameStatus==='available'?<CheckCircle size={18} color="#22c55e"/>:usernameStatus==='taken'?<AlertCircle size={18} color="#ef4444"/>:null}</div>
