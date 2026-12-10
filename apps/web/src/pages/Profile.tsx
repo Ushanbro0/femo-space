@@ -328,13 +328,13 @@ export const Profile: React.FC = () => {
                         </div>
                     )}
 
-                    {(profile.profile?.bio || profile.bio) && <p className={styles.bio}>{profile.profile?.bio || profile.bio}</p>}
+                    {(profile.profile?.bio || profile.bio) && (isOwnProfile || profile.profile?.fieldVisibility?.bio !== false) && <p className={styles.bio}>{profile.profile?.bio || profile.bio}</p>}
 
                     <div className="flex flex-wrap gap-4 mt-4 text-sm text-gray-500 dark:text-gray-400">
-                        {(profile.profile?.country || profile.location) && (
+                        {(profile.profile?.country || profile.location) && (isOwnProfile || profile.profile?.fieldVisibility?.country !== false) && (
                             <span className="flex items-center gap-1"><MapPin size={16} /> {profile.profile?.country || profile.location}</span>
                         )}
-                        {profile.website && (
+                        {profile.website && (isOwnProfile || profile.profile?.fieldVisibility?.website !== false) && (
                             <a href={profile.website} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-blue-500 hover:underline">
                                 <Globe size={16} /> {profile.website.replace(/^https?:\/\//, '')}
                             </a>
@@ -346,30 +346,28 @@ export const Profile: React.FC = () => {
                         )}
                     </div>
 
-                    {(isOwnProfile || profile.profile?.skillsPublic !== false) && (profile.profile?.skills || []).length > 0 && (
+                    {(isOwnProfile || (profile.profile?.skillsPublic !== false && profile.profile?.fieldVisibility?.skills !== false)) && (profile.profile?.skills || []).length > 0 && (
                         <div className="flex flex-wrap gap-2 mt-4" aria-label="Skills">
                             {profile.profile.skills.map((skill: string) => (
                                 <span key={skill} className="px-3 py-1 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-300 text-xs font-semibold">{skill}</span>
                             ))}
                         </div>
                     )}
-                    {profile.profile?.socials && Object.entries(profile.profile.socials).some(([, value]) => Boolean(value)) && (
+                    {profile.profile?.socials && (isOwnProfile || profile.profile?.fieldVisibility?.socials !== false) && Object.entries(profile.profile.socials).some(([, value]) => Boolean(value)) && (
                         <div className="flex flex-wrap gap-3 mt-3 text-sm">
                             {Object.entries(profile.profile.socials).filter(([, value]) => Boolean(value)).map(([network, value]) => (
                                 <a key={network} href={String(value).startsWith('http') ? String(value) : `https://${String(value)}`} target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline capitalize">{network}</a>
                             ))}
                         </div>
                     )}
-                    {isOwnProfile && (
-                        <section className={styles.personalDetails} aria-label="Personal information">
-                            <div className={styles.detailItem}><span>Femo ID</span><strong>{profile.femoId ?? profile.profile?.femoId ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Femo Mail</span><strong className={styles.breakValue}>{profile.femoMail ?? profile.profile?.femoMail ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Birthday</span><strong>{(profile.profile?.birthday ?? profile.birthday) ? new Date(profile.profile?.birthday ?? profile.birthday).toLocaleDateString() : '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Gender</span><strong>{profile.profile?.gender ?? profile.gender ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>Country</span><strong>{profile.profile?.country ?? profile.country ?? profile.location ?? '—'}</strong></div>
-                            <div className={styles.detailItem}><span>City</span><strong>{profile.profile?.city ?? profile.city ?? '—'}</strong></div>
-                        </section>
-                    )}
+                    <section className={styles.personalDetails} aria-label="Personal information">
+                        <div className={styles.detailItem}><span>Femo ID</span><strong>{profile.femoId ?? '—'}</strong></div>
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.femoMail !== false) && <div className={styles.detailItem}><span>Femo Mail</span><strong className={styles.breakValue}>{profile.femoMail ?? '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.birthday !== false) && <div className={styles.detailItem}><span>Birthday</span><strong>{profile.profile?.birthday ? new Date(profile.profile.birthday).toLocaleDateString() : '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.gender !== false) && <div className={styles.detailItem}><span>Gender</span><strong>{profile.profile?.gender ?? '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.country !== false) && <div className={styles.detailItem}><span>Country</span><strong>{profile.profile?.country ?? '—'}</strong></div>}
+                        {(isOwnProfile || profile.profile?.fieldVisibility?.city !== false) && <div className={styles.detailItem}><span>City</span><strong>{profile.profile?.city ?? '—'}</strong></div>}
+                    </section>
 
                     {/* CLICKABLE STATS SECTION */}
                     <div className={styles.statsRow}>
