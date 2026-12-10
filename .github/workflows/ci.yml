@@ -2,23 +2,45 @@ name: Frontend CI
 on:
   push:
     branches: [main]
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/ci.yml'
   pull_request:
     branches: [main]
+    paths:
+      - 'apps/web/**'
+      - '.github/workflows/ci.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   web:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-        with:
-          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
-      - name: Install web app dependencies
+      - name: Apply compatible web dependency fixes
         working-directory: apps/web
-        run: npm install --workspaces=false
-      - name: Build web app
+        run: npm audit fix --package-lock-only --workspaces=false || true
+      - name: Install exact web dependencies
+        working-directory: apps/web
+        run: npm ci --workspaces=false
+      - name: Report web dependency vulnerabilities
+        working-directory: apps/web
+        run: |
+          npm audit --json --workspaces=false > web-audit.json || true
+          node -e "const a=require('./web-audit.json'); console.log('Web dependency audit:', JSON.stringify(a.metadata?.vulnerabilities || {})); for (const [name,v] of Object.entries(a.vulnerabilities || {})) console.log(name + ': ' + v.severity + '; direct=' + v.isDirect + '; fix=' + JSON.stringify(v.fixAvailable));"
+      - name: Build production web app
         working-directory: apps/web
         run: npm run build
+      - name: Commit verified web lockfile updates
+        if: github.event_name == 'push'
+        run: |
+          if ! git diff --quiet -- apps/web/package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add apps/web/package-lock.json
+            git commit -m "chore(security): update compatible web dependencies"
+            git push
+          fi
