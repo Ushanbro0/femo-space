@@ -1,15 +1,28 @@
 .profileContainer {
+    --profile-bg: #ffffff;
+    --profile-surface: #f3f4f6;
+    --profile-text: #111827;
+    --profile-muted: #6b7280;
+    --profile-border: #e5e7eb;
     min-height: 100vh;
-    background-color: #000;
-    color: #fff;
+    background-color: var(--profile-bg);
+    color: var(--profile-text);
     padding-bottom: 80px;
+}
+
+:global(.dark) .profileContainer {
+    --profile-bg: #000000;
+    --profile-surface: #171717;
+    --profile-text: #ffffff;
+    --profile-muted: #a0a0a0;
+    --profile-border: #303030;
 }
 
 .coverSection {
     position: relative;
     height: 250px;
     width: 100%;
-    background: linear-gradient(135deg, #1a1a1a 0%, #0a0a0a 100%);
+    background: linear-gradient(135deg, var(--profile-surface), var(--profile-bg));
     overflow: hidden;
 }
 
@@ -22,7 +35,7 @@
 .coverPlaceholder {
     width: 100%;
     height: 100%;
-    background: linear-gradient(45deg, #1a1a1a, #2a2a2a);
+    background: linear-gradient(45deg, var(--profile-surface), var(--profile-bg));
 }
 
 .profileHeader {
@@ -40,9 +53,9 @@
     width: 120px;
     height: 120px;
     border-radius: 50%;
-    border: 4px solid #000;
+    border: 4px solid var(--profile-bg);
     object-fit: cover;
-    background-color: #333;
+    background-color: var(--profile-surface);
 }
 
 .editCoverBtn,
@@ -102,7 +115,7 @@
     margin-top: 15px;
     font-size: 15px;
     line-height: 1.6;
-    color: #e0e0e0;
+    color: var(--profile-muted);
     max-width: 600px;
 }
 
@@ -204,10 +217,10 @@
 
 .tabsContainer {
     margin-top: 40px;
-    border-bottom: 1px solid #222;
+    border-bottom: 1px solid var(--profile-border);
     position: sticky;
     top: 0;
-    background: rgba(0, 0, 0, 0.8);
+    background: color-mix(in srgb, var(--profile-bg) 88%, transparent);
     backdrop-filter: blur(10px);
     z-index: 10;
 }
@@ -238,7 +251,7 @@
 }
 
 .activeTab {
-    color: #fff;
+    color: var(--profile-text);
 }
 
 .activeTab::after {
@@ -319,12 +332,12 @@
 }
 
 .detailItem span {
-    color: #9ca3af;
+    color: var(--profile-muted);
     font-weight: 500;
 }
 
 .detailItem strong {
-    color: #fff;
+    color: var(--profile-text);
     font-weight: 600;
     overflow-wrap: anywhere;
 }
