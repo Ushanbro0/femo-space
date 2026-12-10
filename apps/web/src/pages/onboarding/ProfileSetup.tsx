@@ -85,6 +85,7 @@ export const ProfileSetup = () => {
     if (!/^[a-z0-9_]{3,30}$/.test(username)) {
       setStep(2); setError('Username must be 3–30 characters and contain only letters, numbers or underscores.'); return;
     }
+    if (!formData.country) { setStep(2); setError('Please select your country.'); return; }
     if (usernameStatus === 'taken' || usernameStatus === 'checking' || usernameStatus === 'idle') {
       setStep(2); setError('Please choose a username and wait for the availability check.'); return;
     }
