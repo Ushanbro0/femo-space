@@ -45,8 +45,8 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             return;
         }
 
-        // Check size (max 500MB for videos, 100MB for reels)
-        const maxSize = type === 'reel' ? 100 * 1024 * 1024 : 500 * 1024 * 1024;
+        // Match the backend's current 25MB upload limit; never advertise a larger size than the API accepts.
+        const maxSize = 25 * 1024 * 1024;
         if (file.size > maxSize) {
             alert(`File too large. Max size: ${maxSize / (1024 * 1024)}MB`);
             return;
@@ -80,7 +80,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             const videoFormData = new FormData();
             videoFormData.append('file', videoFile);
 
-            const { data: videoUpload } = await api.post('/chat/upload', videoFormData, {
+            const { data: videoUpload } = await api.post('/videos/upload', videoFormData, {
                 onUploadProgress: (progressEvent) => {
                     const progress = progressEvent.total
                         ? Math.round((progressEvent.loaded * 100) / progressEvent.total)
@@ -95,7 +95,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                 const thumbnailFormData = new FormData();
                 thumbnailFormData.append('file', thumbnailFile);
 
-                const { data: thumbnailUpload } = await api.post('/chat/upload', thumbnailFormData);
+                const { data: thumbnailUpload } = await api.post('/videos/upload', thumbnailFormData);
                 thumbnailUrl = thumbnailUpload.url;
             }
 
@@ -114,15 +114,6 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             };
 
             await api.post('/videos', videoData);
-
-            // Also create a post for this video so it shows in the feed
-            await api.post('/posts', {
-                type: type === 'reel' ? 'reel' : 'video',
-                content: formData.description || formData.title,
-                visibility: formData.visibility,
-                media: [{ url: videoUpload.url, type: 'video', thumbnailUrl: thumbnailUrl || videoUpload.url }],
-                status: 'published'
-            });
 
             setUploadProgress(100);
             setStep('success');
@@ -207,7 +198,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                                         >
                                             <Film size={32} className="mx-auto mb-2 text-white" />
                                             <div className="text-white font-bold">Video</div>
-                                            <div className="text-gray-400 text-sm">Up to 500MB</div>
+                                            <div className="text-gray-400 text-sm">Up to 25MB</div>
                                         </button>
                                         <button
                                             onClick={() => setType('reel')}
@@ -232,7 +223,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                                             Click to upload or drag and drop
                                         </p>
                                         <p className="text-gray-400 text-sm">
-                                            MP4, WebM, or MOV (max {type === 'reel' ? '100MB' : '500MB'})
+                                            MP4, WebM, or MOV (max 25MB)
                                         </p>
                                     </div>
 
