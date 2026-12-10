@@ -224,11 +224,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         localStorage.setItem('profileCompleted', updatedUser.isOnboardingCompleted ? 'true' : 'false');
       }
 
-      // 2. Persist to Backend
-      try {
-        await api.patch('/users/me/profile', updates);
-      } catch (error) {
-        console.error('Failed to sync profile update to backend:', error);
+      // 2. Persist only editable profile metadata. Avatar and cover files are
+      // saved by their multipart endpoints; never send base64 image data here.
+      const payload: Record<string, any> = {};
+      if (updates.username !== undefined) payload.username = updates.username;
+      if (updates.website !== undefined) payload.website = updates.website;
+      if (updates.publicEmail !== undefined) payload.publicEmail = updates.publicEmail;
+      if (updates.phoneNumber !== undefined) payload.phoneNumber = updates.phoneNumber;
+      if (updates.bio !== undefined) payload['profile.bio'] = updates.bio;
+      if (updates.city !== undefined) payload['profile.city'] = updates.city;
+      if (updates.location !== undefined) payload['profile.city'] = updates.location;
+      if (updates.profile) {
+        for (const key of ['bio', 'city', 'skills', 'socials', 'skillsPublic', 'fieldVisibility']) {
+          if (updates.profile[key] !== undefined) payload[`profile.${key}`] = updates.profile[key];
+        }
+      }
+      if (Object.keys(payload).length > 0) {
+        try {
+          await api.patch('/users/me/profile', payload);
+        } catch (error) {
+          console.error('Failed to sync profile update to backend:', error);
+        }
       }
     }
   };
