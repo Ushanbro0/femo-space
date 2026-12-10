@@ -38,8 +38,8 @@ export const profileService = {
         if (profileData.website !== undefined) payload.website = profileData.website;
         if (profileData.publicEmail !== undefined) payload.publicEmail = profileData.publicEmail;
         if (profileData.phone !== undefined) payload.phoneNumber = profileData.phone;
-        if (profileData.avatarUrl !== undefined) payload['profile.avatarUrl'] = profileData.avatarUrl;
-        if (profileData.coverUrl !== undefined) payload['profile.coverImage'] = profileData.coverUrl;
+        // Avatar and cover endpoints persist files directly. Never include their
+        // base64 data URIs in this JSON update request.
         if (profileData.skills !== undefined) payload['profile.skills'] = profileData.skills;
         if (profileData.socials !== undefined) payload['profile.socials'] = profileData.socials;
         if (profileData.skillsPublic !== undefined) payload['profile.skillsPublic'] = profileData.skillsPublic;
