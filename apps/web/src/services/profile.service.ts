@@ -22,8 +22,6 @@ export interface UpdateProfileData {
     socials?: Record<string, string>;
     skillsPublic?: boolean;
     fieldVisibility?: Record<string, boolean>;
-    publicEmail?: string;
-    phoneNumber?: string;
 }
 
 export const profileService = {
@@ -53,22 +51,22 @@ export const profileService = {
     uploadAvatar: async (file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        const { data } = await api.post('/users/upload-avatar', formData, {
+        const { data } = await api.post('/users/avatar', formData, {
             headers: {
                 'Content-Type': 'multipart/form-data',
             },
         });
-        return data.url;
+        return data?.data?.avatarUrl || data?.avatarUrl || data.url;
     },
 
     uploadCover: async (file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        const { data } = await api.post('/users/upload-cover', formData, {
+        const { data } = await api.post('/users/cover', formData, {
             headers: {
                 'Content-Type': 'multipart/form-data',
             },
         });
-        return data.url;
+        return data?.data?.coverUrl || data?.coverUrl || data.url;
     }
 };
