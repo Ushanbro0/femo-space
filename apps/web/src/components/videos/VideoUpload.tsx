@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { X, Upload, Film, Image as ImageIcon, Check, Loader, ShoppingBag } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../lib/api';
@@ -32,6 +32,8 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
         category: 'entertainment',
         visibility: 'public'
     });
+
+    useEffect(() => { if (isOpen) setType(defaultType); }, [isOpen, defaultType]);
 
     const videoInputRef = useRef<HTMLInputElement>(null);
     const thumbnailInputRef = useRef<HTMLInputElement>(null);
