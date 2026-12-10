@@ -528,6 +528,7 @@ const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: str
     }, [video?._id, video?.liveStreamId, token]);
 
     const sendChat = async () => {
+        if (!video) return;
         const text = message.trim();
         if (!text || !roomRef.current) return;
         const item = { id: crypto.randomUUID(), user: 'You', message: text };
