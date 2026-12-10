@@ -532,6 +532,8 @@ const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: str
         if (!text || !roomRef.current) return;
         const item = { id: crypto.randomUUID(), user: 'You', message: text };
         try {
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id + '/comments', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: text }) });
+            if (!response.ok) setError('Message sent, but chat history could not be saved.');
             await roomRef.current.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: 'chat', ...item })), { reliable: true });
             setChat(prev => [...prev, item]);
             setMessage('');
