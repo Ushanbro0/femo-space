@@ -14,6 +14,8 @@ interface User {
   bio?: string;
   location?: string;
   website?: string;
+  publicEmail?: string;
+  phoneNumber?: string;
   birthday?: string;
   gender?: string;
   country?: string;
@@ -235,8 +237,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (updates.city !== undefined) payload['profile.city'] = updates.city;
       if (updates.location !== undefined) payload['profile.city'] = updates.location;
       if (updates.profile) {
+        const profileUpdates = updates.profile as Record<string, any>;
         for (const key of ['bio', 'city', 'skills', 'socials', 'skillsPublic', 'fieldVisibility']) {
-          if (updates.profile[key] !== undefined) payload[`profile.${key}`] = updates.profile[key];
+          if (profileUpdates[key] !== undefined) payload[`profile.${key}`] = profileUpdates[key];
         }
       }
       if (Object.keys(payload).length > 0) {
