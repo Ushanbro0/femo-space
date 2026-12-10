@@ -23,8 +23,13 @@ import {
     UserPlus,
     CheckCircle2,
     Bookmark,
-    Eye
+    Eye,
+    X,
+    Send,
+    Pencil,
+    Trash2
 } from 'lucide-react';
+import { Room, RoomEvent, Track } from 'livekit-client';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config';
 import { VideoUpload } from '../components/videos/VideoUpload';
@@ -51,7 +56,9 @@ interface Video {
     views: number;
     musicName?: string;
     isLive?: boolean;
+    liveStreamId?: string;
     viewerCount?: number;
+    isSaved?: boolean;
     createdAt: string;
 }
 
@@ -65,6 +72,11 @@ export const Videos = () => {
     const [currentIndex, setCurrentIndex] = useState(0);
     const [uploadOpen, setUploadOpen] = useState(false);
     const [goLiveOpen, setGoLiveOpen] = useState(false);
+    const [selectedLive, setSelectedLive] = useState<Video | null>(null);
+    const [commentsVideo, setCommentsVideo] = useState<Video | null>(null);
+    const [comments, setComments] = useState<any[]>([]);
+    const [commentText, setCommentText] = useState('');
+    const [commentsLoading, setCommentsLoading] = useState(false);
 
     const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
@@ -75,7 +87,8 @@ export const Videos = () => {
     const fetchVideos = async (type: string) => {
         setLoading(true);
         try {
-            const response = await fetch(`${API_BASE_URL}/videos?type=${type}`, {
+            const apiType = type === 'reels' ? 'reel' : type === 'videos' ? 'video' : type;
+            const response = await fetch(`${API_BASE_URL}/videos?type=${apiType}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             if (response.ok) {
@@ -112,6 +125,57 @@ export const Videos = () => {
         }
     };
 
+    const openComments = async (video: Video) => {
+        setCommentsVideo(video); setComments([]); setCommentsLoading(true);
+        try { const response = await fetch(API_BASE_URL + '/videos/' + video._id + '/comments', { headers: { Authorization: 'Bearer ' + token } }); if (response.ok) setComments(await response.json()); }
+        catch (error) { console.error('Load comments failed', error); } finally { setCommentsLoading(false); }
+    };
+    const sendComment = async () => {
+        if (!commentsVideo || !commentText.trim()) return;
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + commentsVideo._id + '/comments', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ content: commentText.trim() }) });
+            if (!response.ok) throw new Error('Comment could not be posted');
+            setCommentText(''); await openComments(commentsVideo);
+            setVideos(prev => prev.map(item => item._id === commentsVideo._id ? { ...item, commentsCount: item.commentsCount + 1 } : item));
+        } catch (error) { console.error(error); }
+    };
+    const editVideo = async (video: Video) => {
+        const title = window.prompt('Edit video title', video.title);
+        if (title === null || !title.trim()) return;
+        const description = window.prompt('Edit video description', video.description || '');
+        if (description === null) return;
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: title.trim(), description }) });
+            if (!response.ok) throw new Error('Update failed');
+            await fetchVideos(activeTab);
+        } catch (error) { console.error(error); alert('Unable to update this video.'); }
+    };
+
+    const deleteVideo = async (video: Video) => {
+        if (!window.confirm('Delete this video permanently?')) return;
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + token } });
+            if (!response.ok) throw new Error('Delete failed');
+            setVideos(prev => prev.filter(item => item._id !== video._id));
+        } catch (error) { console.error(error); alert('Unable to delete this video.'); }
+    };
+    const saveVideo = async (videoId: string) => {
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + videoId + '/save', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+            if (!response.ok) throw new Error('Save action failed');
+            const result = await response.json();
+            setVideos(prev => prev.map(item => item._id === videoId ? { ...item, isSaved: Boolean(result.saved) } : item));
+        } catch (error) { console.error(error); }
+    };
+
+    const shareVideo = async (video: Video) => {
+        try {
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id + '/share', { method: 'POST', headers: { Authorization: 'Bearer ' + token } });
+            if (!response.ok) throw new Error('Share failed');
+            setVideos(prev => prev.map(item => item._id === video._id ? { ...item, sharesCount: item.sharesCount + 1 } : item));
+            if (navigator.share) await navigator.share({ title: video.title, text: video.description || video.title, url: window.location.href });
+        } catch (error) { console.error(error); }
+    };
     const tabs = [
         { id: 'reels', label: t('video.reels', 'Reels'), icon: Play },
         { id: 'videos', label: t('video.videos', 'Videos'), icon: VideoIcon },
@@ -171,6 +235,9 @@ export const Videos = () => {
                                     isMuted={muted}
                                     onToggleMute={() => setMuted(!muted)}
                                     onLike={() => toggleLike(video._id)}
+                                    onComments={() => openComments(video)}
+                                    onShare={() => shareVideo(video)}
+                                    onSave={() => saveVideo(video._id)}
                                     isLiked={video.likes.includes(user?.id || '')}
                                 />
                             ))
@@ -210,7 +277,7 @@ export const Videos = () => {
                             ) : videos.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
-                                        <VideoCard key={video._id} video={video} />
+                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
                                     ))}
                                 </div>
                             ) : (
@@ -234,16 +301,28 @@ export const Videos = () => {
                 onSuccess={() => fetchVideos(activeTab)}
                 defaultType={activeTab === 'reels' ? 'reel' : 'video'}
             />
+            <LiveViewer video={selectedLive} token={token || ''} onClose={() => setSelectedLive(null)} />
+            {commentsVideo && <div className="fixed inset-0 z-[80] bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
+                <div className="w-full sm:max-w-lg max-h-[85dvh] bg-[#111827] rounded-t-2xl sm:rounded-2xl border border-white/10 flex flex-col">
+                    <div className="p-4 border-b border-white/10 flex items-center justify-between text-white font-bold"><span>Comments · {commentsVideo.title}</span><button onClick={() => setCommentsVideo(null)} aria-label="Close comments"><X size={20} /></button></div>
+                    <div className="flex-1 overflow-y-auto p-4 space-y-4 min-h-[180px]">
+                        {commentsLoading && <p className="text-gray-400 text-sm">Loading comments…</p>}
+                        {!commentsLoading && comments.length === 0 && <p className="text-gray-500 text-sm">No comments yet. Be the first.</p>}
+                        {comments.map((comment: any) => <div key={comment._id} className="text-sm"><p className="text-blue-300 font-semibold">{comment.userId?.username || 'User'}</p><p className="text-white break-words">{comment.content}</p></div>)}
+                    </div>
+                    <div className="p-3 border-t border-white/10 flex gap-2"><input value={commentText} onChange={e => setCommentText(e.target.value)} onKeyDown={e => e.key === 'Enter' && void sendComment()} maxLength={2000} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-white text-sm" /><button onClick={() => void sendComment()} className="p-2 rounded-lg bg-blue-600 text-white" aria-label="Post comment"><Send size={17} /></button></div>
+                </div>
+            </div>}
             <GoLive
                 isOpen={goLiveOpen}
                 onClose={() => setGoLiveOpen(false)}
-                onSuccess={() => fetchVideos('live')}
+                onSuccess={() => { setActiveTab('live'); fetchVideos('live'); }}
             />
         </div>
     );
 };
 
-const ReelItem = ({ video, isMuted, onToggleMute, onLike, isLiked }: any) => {
+const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, onSave, isLiked }: any) => {
     const { t } = useTranslation();
     const [playing, setPlaying] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -303,19 +382,22 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, isLiked }: any) => {
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                    <button className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
+                    <button onClick={onComments} className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
                         <MessageCircle size={28} />
                     </button>
                     <span className="text-xs font-bold text-white">{video.commentsCount}</span>
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                    <button className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
+                    <button onClick={onShare} className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
                         <Share2 size={28} />
                     </button>
                     <span className="text-xs font-bold text-white">{video.sharesCount}</span>
                 </div>
 
+                <button onClick={onSave} className={'w-14 h-14 rounded-full flex items-center justify-center transition-all ' + (video.isSaved ? 'bg-blue-600 text-white' : 'bg-white/10 backdrop-blur-xl text-white hover:bg-white/20')} aria-label="Save reel">
+                    <Bookmark size={24} className={video.isSaved ? 'fill-white' : ''} />
+                </button>
                 <button
                     onClick={onToggleMute}
                     className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all"
@@ -385,7 +467,105 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, isLiked }: any) => {
     );
 };
 
-const VideoCard = ({ video }: { video: Video }) => {
+const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: string; onClose: () => void }) => {
+    const [error, setError] = useState('');
+    const [chat, setChat] = useState<Array<{ id: string; user: string; message: string }>>([]);
+    const [message, setMessage] = useState('');
+    const [viewers, setViewers] = useState(0);
+    const mediaRef = useRef<HTMLDivElement>(null);
+    const roomRef = useRef<Room | null>(null);
+
+    useEffect(() => {
+        if (!video?.liveStreamId || !token) return;
+        let active = true;
+        const room = new Room({ adaptiveStream: true, dynacast: true });
+        roomRef.current = room;
+        const updateViewers = () => setViewers(Math.max(0, room.remoteParticipants.size - 1));
+        room.on(RoomEvent.ParticipantConnected, updateViewers);
+        room.on(RoomEvent.ParticipantDisconnected, updateViewers);
+        room.on(RoomEvent.TrackSubscribed, (track) => {
+            if (!mediaRef.current) return;
+            const element = track.attach();
+            if (track.kind === Track.Kind.Video) {
+                element.className = 'w-full h-full object-contain';
+                mediaRef.current.prepend(element);
+            } else {
+                (element as HTMLMediaElement).autoplay = true;
+                element.className = 'hidden';
+                mediaRef.current.append(element);
+            }
+        });
+        room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach(element => element.remove()));
+        room.on(RoomEvent.DataReceived, (payload, participant) => {
+            try {
+                const item = JSON.parse(new TextDecoder().decode(payload));
+                if (item?.type === 'chat' && typeof item.message === 'string') {
+                    setChat(prev => [...prev, { id: item.id || String(Date.now()), user: item.user || participant?.identity || 'Creator', message: item.message.slice(0, 500) }]);
+                }
+            } catch { /* Ignore unrelated data messages. */ }
+        });
+        (async () => {
+            try {
+                const response = await fetch(`${API_BASE_URL}/videos/live/${video.liveStreamId}/token`, {
+                    method: 'POST', headers: { Authorization: `Bearer ${token}` }
+                });
+                if (!response.ok) throw new Error('This live stream is no longer available.');
+                const credentials = await response.json();
+                await room.connect(credentials.serverUrl, credentials.token);
+                if (!active) { await room.disconnect(); return; }
+                updateViewers();
+            } catch (err: any) {
+                if (active) setError(err?.message || 'Unable to join this live stream.');
+            }
+        })();
+        return () => {
+            active = false;
+            room.removeAllListeners();
+            void room.disconnect();
+            roomRef.current = null;
+            mediaRef.current?.replaceChildren();
+        };
+    }, [video?._id, video?.liveStreamId, token]);
+
+    const sendChat = async () => {
+        const text = message.trim();
+        if (!text || !roomRef.current) return;
+        const item = { id: crypto.randomUUID(), user: 'You', message: text };
+        try {
+            await roomRef.current.localParticipant.publishData(new TextEncoder().encode(JSON.stringify({ type: 'chat', ...item })), { reliable: true });
+            setChat(prev => [...prev, item]);
+            setMessage('');
+        } catch { setError('Could not send chat message.'); }
+    };
+
+    if (!video) return null;
+    return (
+        <div className="fixed inset-0 z-[70] bg-black/95 flex items-center justify-center p-2 sm:p-5">
+            <div className="w-full max-w-6xl max-h-[95dvh] bg-[#101827] rounded-2xl overflow-hidden flex flex-col md:flex-row border border-white/10">
+                <div className="flex-1 min-h-[240px] md:min-h-[65vh] bg-black relative">
+                    <div ref={mediaRef} className="w-full h-full min-h-[240px] flex items-center justify-center" />
+                    <div className="absolute top-3 left-3 flex items-center gap-2 bg-red-600 px-3 py-1.5 rounded-lg text-white text-xs font-black"><span className="w-2 h-2 rounded-full bg-white animate-pulse" /> LIVE</div>
+                    <div className="absolute top-3 right-3 flex items-center gap-2 bg-black/70 px-3 py-1.5 rounded-lg text-white text-xs"><Eye size={14} /> {viewers} watching</div>
+                    <button onClick={onClose} className="absolute bottom-3 right-3 p-3 rounded-full bg-black/70 text-white" aria-label="Leave live stream"><X size={20} /></button>
+                    {error && <div role="alert" className="absolute bottom-3 left-3 right-16 p-3 rounded-lg bg-red-950/90 text-red-200 text-sm">{error}</div>}
+                </div>
+                <aside className="w-full md:w-80 h-[38dvh] md:h-auto flex flex-col border-t md:border-t-0 md:border-l border-white/10">
+                    <div className="p-4 border-b border-white/10 text-white font-bold">{video.title}</div>
+                    <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+                        {chat.map(item => <p key={item.id} className="text-sm break-words"><span className="text-blue-300 font-semibold">{item.user}: </span><span className="text-white">{item.message}</span></p>)}
+                        {chat.length === 0 && <p className="text-gray-500 text-sm text-center">Live chat is open</p>}
+                    </div>
+                    <div className="p-3 border-t border-white/10 flex gap-2">
+                        <input value={message} onChange={e => setMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && void sendChat()} maxLength={500} placeholder="Write a comment…" className="min-w-0 flex-1 rounded-lg bg-white/10 px-3 py-2 text-white text-sm" />
+                        <button onClick={() => void sendChat()} className="p-2 rounded-lg bg-blue-600 text-white" aria-label="Send chat"><Send size={17} /></button>
+                    </div>
+                </aside>
+            </div>
+        </div>
+    );
+};
+
+const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, isOwner, isLiked }: { video: Video; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; isOwner: boolean; isLiked: boolean }) => {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -422,6 +602,7 @@ const VideoCard = ({ video }: { video: Video }) => {
             whileHover={{ y: -10 }}
             onHoverStart={() => setIsHovered(true)}
             onHoverEnd={() => setIsHovered(false)}
+            onClick={video.isLive ? onJoin : undefined}
             className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-[40px] overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
         >
             <div className="relative aspect-video">
@@ -432,14 +613,14 @@ const VideoCard = ({ video }: { video: Video }) => {
                     className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${isHovered ? 'opacity-0 scale-105' : 'grayscale-[20%] group-hover:grayscale-0'}`}
                 />
                 {/* Autoplay video preview on hover */}
-                <video
+                {!video.isLive && <video
                     ref={videoRef}
                     src={video.videoUrl}
                     className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${isHovered ? 'opacity-100' : 'opacity-0'}`}
                     muted
                     loop
                     playsInline
-                />
+                />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
 
                 {/* Badge Overlay */}
@@ -504,6 +685,18 @@ const VideoCard = ({ video }: { video: Video }) => {
                             {t('video.joinStream', 'Join Stream')}
                         </button>
                     )}
+                </div>
+                <div className="flex items-center justify-between border-t border-white/5 pt-3" onClick={event => event.stopPropagation()}>
+                    <div className="flex items-center gap-4">
+                        <button onClick={onLike} className={'flex items-center gap-1.5 text-xs font-bold ' + (isLiked ? 'text-red-400' : 'text-gray-400 hover:text-red-400')} aria-label="Like video"><Heart size={17} className={isLiked ? 'fill-current' : ''} /> {video.likes.length}</button>
+                        <button onClick={onComments} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Video comments"><MessageCircle size={17} /> {video.commentsCount}</button>
+                        <button onClick={onShare} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Share video"><Share2 size={17} /> {video.sharesCount}</button>
+                    </div>
+                    <div className="flex items-center gap-1">
+                        <button onClick={onSave} className={'p-2 rounded-lg ' + (video.isSaved ? 'text-blue-400' : 'text-gray-400 hover:text-blue-400')} aria-label="Save video"><Bookmark size={17} className={video.isSaved ? 'fill-current' : ''} /></button>
+                        {isOwner && <button onClick={onEdit} className="p-2 rounded-lg text-gray-400 hover:text-blue-400" aria-label="Edit video"><Pencil size={17} /></button>}
+                        {isOwner && <button onClick={onDelete} className="p-2 rounded-lg text-gray-400 hover:text-red-400" aria-label="Delete video"><Trash2 size={17} /></button>}
+                    </div>
                 </div>
             </div>
         </motion.div>

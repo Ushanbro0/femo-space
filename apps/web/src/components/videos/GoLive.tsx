@@ -1,6 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { X, Radio, Copy, Check, Settings, Users, MessageCircle, Send } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { X, Radio, Users, MessageCircle, Send, Mic, MicOff, Video, VideoOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { Room, RoomEvent, Track, createLocalTracks, LocalTrack } from 'livekit-client';
 import api from '../../lib/api';
 
 interface GoLiveProps {
@@ -9,141 +10,170 @@ interface GoLiveProps {
     onSuccess?: (streamId: string) => void;
 }
 
+type ChatMessage = { id: string; user: string; message: string };
+
 export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) => {
     const [step, setStep] = useState<'setup' | 'streaming' | 'ended'>('setup');
-    const [streamKey, setStreamKey] = useState('');
     const [streamId, setStreamId] = useState('');
-    const [copied, setCopied] = useState(false);
     const [viewers, setViewers] = useState(0);
-    const [chatMessages, setChatMessages] = useState<Array<{ id: string; user: string; message: string }>>([]);
+    const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
     const [newMessage, setNewMessage] = useState('');
-
-    const [formData, setFormData] = useState({
-        title: '',
-        description: '',
-        visibility: 'public',
-        saveAsVideo: true
-    });
-
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [micEnabled, setMicEnabled] = useState(true);
+    const [cameraEnabled, setCameraEnabled] = useState(true);
+    const [recordingSaved, setRecordingSaved] = useState(false);
+    const [formData, setFormData] = useState({ title: '', description: '', visibility: 'public', saveAsVideo: true });
+    const roomRef = useRef<Room | null>(null);
+    const localTracksRef = useRef<LocalTrack[]>([]);
+    const recorderRef = useRef<MediaRecorder | null>(null);
+    const recordedChunksRef = useRef<Blob[]>([]);
+    const recordingStartedRef = useRef(false);
     const videoRef = useRef<HTMLVideoElement>(null);
-    const [localStream, setLocalStream] = useState<MediaStream | null>(null);
 
     useEffect(() => {
-        if (step === 'streaming' && videoRef.current && !localStream) {
-            // Start preview camera
-            navigator.mediaDevices.getUserMedia({ video: true, audio: true })
-                .then(stream => {
-                    setLocalStream(stream);
-                    if (videoRef.current) {
-                        videoRef.current.srcObject = stream;
-                    }
-                })
-                .catch(err => console.error('Camera access error:', err));
-        }
-
-        return () => {
-            if (localStream) {
-                localStream.getTracks().forEach(track => track.stop());
-            }
-        };
+        if (step !== 'streaming' || !videoRef.current) return;
+        const camera = localTracksRef.current.find(track => track.kind === Track.Kind.Video);
+        if (camera) camera.attach(videoRef.current);
     }, [step]);
-
-    // Simulate viewer count updates
-    useEffect(() => {
-        if (step === 'streaming') {
-            const interval = setInterval(() => {
-                setViewers(prev => Math.max(0, prev + Math.floor(Math.random() * 10) - 4));
-            }, 5000);
-            return () => clearInterval(interval);
+    const finishRecording = async () => {
+        const recorder = recorderRef.current;
+        if (!recordingStartedRef.current || !recorder) return;
+        if (recorder.state !== 'inactive') {
+            await new Promise<void>(resolve => { recorder.addEventListener('stop', () => resolve(), { once: true }); recorder.stop(); });
         }
-    }, [step]);
-
-    const generateStreamKey = async () => {
+        recorderRef.current = null; recordingStartedRef.current = false;
+        const chunks = recordedChunksRef.current; recordedChunksRef.current = [];
+        if (!formData.saveAsVideo || chunks.length === 0) return;
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+        if (blob.size > 25 * 1024 * 1024) { setError('The recording is larger than the current 25 MB upload limit, so it was not saved.'); return; }
         try {
-            const { data } = await api.post('/videos/live/start', {
-                title: formData.title,
-                description: formData.description,
-                visibility: formData.visibility,
-                saveAsVideo: formData.saveAsVideo
-            });
+            const form = new FormData();
+            form.append('file', blob, 'femo-live-' + Date.now() + '.webm');
+            const uploaded = await api.post('/videos/upload', form);
+            await api.post('/videos', { title: formData.title, description: formData.description, url: uploaded.data.url, type: 'video', visibility: formData.visibility });
+            setRecordingSaved(true);
+        } catch (err: any) { setError(err?.response?.data?.message || 'The live stream ended, but its recording could not be saved.'); }
+    };
+    useEffect(() => {
+        if (step !== 'streaming' || !streamId) return;
+        const refreshMetrics = async () => {
+            try { const { data } = await api.get('/videos/live/' + streamId + '/metrics'); setViewers(Number(data.currentViewers) || 0); }
+            catch { /* LiveKit room events still provide a local count if analytics are briefly unavailable. */ }
+        };
+        void refreshMetrics();
+        const timer = window.setInterval(() => void refreshMetrics(), 5000);
+        return () => window.clearInterval(timer);
+    }, [step, streamId]);
+    const stopMedia = async () => {
+        await finishRecording();
+        roomRef.current?.removeAllListeners();
+        await roomRef.current?.disconnect();
+        roomRef.current = null;
+        localTracksRef.current.forEach(track => track.stop());
+        localTracksRef.current = [];
+        if (videoRef.current) videoRef.current.srcObject = null;
+    };
 
-            setStreamKey(data.streamKey);
-            setStreamId(data.streamId);
-            return data.streamKey;
-        } catch (error) {
-            console.error('Failed to generate stream key:', error);
-            throw error;
-        }
+    useEffect(() => () => { void stopMedia(); }, []);
+
+    const connectAndPublish = async (serverUrl: string, token: string) => {
+        const room = new Room({ adaptiveStream: true, dynacast: true });
+        roomRef.current = room;
+        room.on(RoomEvent.ParticipantConnected, () => setViewers(room.remoteParticipants.size));
+        room.on(RoomEvent.ParticipantDisconnected, () => setViewers(room.remoteParticipants.size));
+        room.on(RoomEvent.DataReceived, (payload, participant) => {
+            try {
+                const item = JSON.parse(new TextDecoder().decode(payload));
+                if (item?.type === 'chat' && typeof item.message === 'string') {
+                    setChatMessages(prev => [...prev, { id: item.id || String(Date.now()), user: item.user || participant?.identity || 'Viewer', message: item.message.slice(0, 500) }]);
+                }
+            } catch { /* Ignore non-chat room data. */ }
+        });
+        await room.connect(serverUrl, token);
+        const tracks = await createLocalTracks({ audio: true, video: { facingMode: 'user' } });
+        localTracksRef.current = tracks;
+        for (const track of tracks) await room.localParticipant.publishTrack(track);
+        if (formData.saveAsVideo && typeof MediaRecorder !== 'undefined') {
+            const recordingStream = new MediaStream(tracks.map(track => track.mediaStreamTrack));
+            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
+            const recorder = new MediaRecorder(recordingStream, { mimeType });
+            recorder.ondataavailable = event => { if (event.data.size > 0) recordedChunksRef.current.push(event.data); };
+            recorder.start(1000); recorderRef.current = recorder; recordingStartedRef.current = true;
+        } else if (formData.saveAsVideo) { setError('This browser cannot record the live stream.'); }
+        const cameraTrack = tracks.find(track => track.kind === Track.Kind.Video);
+        if (cameraTrack && videoRef.current) cameraTrack.attach(videoRef.current);
+        setViewers(room.remoteParticipants.size);
     };
 
     const handleGoLive = async () => {
+        if (!formData.title.trim()) return;
+        setBusy(true);
+        setError('');
+        let createdStreamId = '';
         try {
-            await generateStreamKey();
+            const { data } = await api.post('/videos/live/start', {
+                title: formData.title.trim(),
+                description: formData.description,
+                visibility: formData.visibility,
+                saveAsVideo: formData.saveAsVideo,
+            });
+            createdStreamId = data.streamId;
+            setStreamId(data.streamId);
+            await connectAndPublish(data.serverUrl, data.token);
             setStep('streaming');
-            setViewers(1);
-            onSuccess?.(streamId);
-        } catch (error: any) {
-            const message = error?.response?.data?.message || 'Live streaming is not configured yet. Please try again later.';
-            alert(Array.isArray(message) ? message.join(' ') : message);
+            onSuccess?.(data.streamId);
+        } catch (err: any) {
+            if (createdStreamId) await api.post('/videos/live/' + createdStreamId + '/end').catch(() => undefined);
+            await stopMedia();
+            const message = err?.response?.data?.message || err?.message || 'Unable to start the live broadcast. Check camera/microphone permission and try again.';
+            setError(Array.isArray(message) ? message.join(' ') : String(message));
+        } finally {
+            setBusy(false);
         }
     };
 
     const handleEndStream = async () => {
+        if (busy) return;
+        setBusy(true);
         try {
-            await api.post(`/videos/live/${streamId}/end`);
-
-            if (localStream) {
-                localStream.getTracks().forEach(track => track.stop());
-                setLocalStream(null);
-            }
-
+            if (streamId) await api.post(`/videos/live/${streamId}/end`);
+            await stopMedia();
             setStep('ended');
-
-            setTimeout(() => {
-                handleClose();
-            }, 3000);
-        } catch (error) {
-            console.error('Failed to end stream:', error);
+        } catch (err: any) {
+            setError(err?.response?.data?.message || 'Could not end the broadcast. Please retry.');
+        } finally {
+            setBusy(false);
         }
     };
 
-    const handleCopyStreamKey = () => {
-        navigator.clipboard.writeText(streamKey);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-    };
-
-    const handleSendMessage = () => {
-        if (!newMessage.trim()) return;
-
-        const message = {
-            id: Date.now().toString(),
-            user: 'You',
-            message: newMessage
-        };
-
-        setChatMessages(prev => [...prev, message]);
-        setNewMessage('');
-    };
-
-    const handleClose = () => {
-        if (step === 'streaming') {
-            if (!confirm('Are you sure you want to end the stream?')) {
-                return;
-            }
-            handleEndStream();
+    const sendMessage = async () => {
+        const message = newMessage.trim();
+        if (!message || !roomRef.current) return;
+        const item = { id: crypto.randomUUID(), user: 'You', message };
+        try {
+            await roomRef.current.localParticipant.publishData(
+                new TextEncoder().encode(JSON.stringify({ type: 'chat', ...item })),
+                { reliable: true },
+            );
+            setChatMessages(prev => [...prev, item]);
+            setNewMessage('');
+        } catch {
+            setError('Chat message could not be sent.');
         }
+    };
 
+    const handleClose = async () => {
+        if (step === 'streaming' && !window.confirm('End this live broadcast?')) return;
+        if (step === 'streaming') await handleEndStream();
+        else await stopMedia();
         setStep('setup');
-        setStreamKey('');
+        setRecordingSaved(false);
         setStreamId('');
         setChatMessages([]);
-        setFormData({
-            title: '',
-            description: '',
-            visibility: 'public',
-            saveAsVideo: true
-        });
+        setNewMessage('');
+        setError('');
+        setFormData({ title: '', description: '', visibility: 'public', saveAsVideo: true });
         onClose();
     };
 
@@ -151,238 +181,86 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
 
     return (
         <AnimatePresence>
-            {isOpen && (
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    className="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-                    onClick={step !== 'streaming' ? handleClose : undefined}
-                >
-                    <motion.div
-                        initial={{ scale: 0.9, opacity: 0 }}
-                        animate={{ scale: 1, opacity: 1 }}
-                        exit={{ scale: 0.9, opacity: 0 }}
-                        className={`bg-neutral-900 rounded-2xl w-full max-h-[90vh] overflow-y-auto ${step === 'streaming' ? 'max-w-6xl' : 'max-w-2xl'
-                            }`}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Header */}
-                        <div className="flex items-center justify-between p-6 border-b border-white/10">
-                            <div className="flex items-center gap-3">
-                                <div className={`w-3 h-3 rounded-full ${step === 'streaming' ? 'bg-red-500 animate-pulse' : 'bg-gray-500'}`} />
-                                <h2 className="text-2xl font-bold text-white">
-                                    {step === 'setup' && 'Go Live'}
-                                    {step === 'streaming' && 'Live Streaming'}
-                                    {step === 'ended' && 'Stream Ended'}
-                                </h2>
-                                {step === 'streaming' && (
-                                    <div className="flex items-center gap-2 bg-red-600 text-white px-3 py-1 rounded-full text-sm font-bold">
-                                        <Radio size={14} />
-                                        LIVE
-                                    </div>
-                                )}
-                            </div>
-                            <button
-                                onClick={handleClose}
-                                className="p-2 hover:bg-white/10 rounded-full transition-all text-white"
-                            >
-                                <X size={24} />
-                            </button>
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+                <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}
+                    className={`bg-neutral-900 rounded-2xl w-full max-h-[94dvh] overflow-y-auto ${step === 'streaming' ? 'max-w-6xl' : 'max-w-2xl'}`}>
+                    <div className="flex items-center justify-between p-4 sm:p-6 border-b border-white/10">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <span className={`w-3 h-3 rounded-full shrink-0 ${step === 'streaming' ? 'bg-red-500 animate-pulse' : 'bg-gray-500'}`} />
+                            <h2 className="text-xl sm:text-2xl font-bold text-white">{step === 'setup' ? 'Go Live' : step === 'streaming' ? 'Live Broadcast' : 'Stream Ended'}</h2>
+                            {step === 'streaming' && <span className="bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">LIVE</span>}
                         </div>
+                        <button onClick={handleClose} className="p-2 hover:bg-white/10 rounded-full text-white" aria-label="Close"><X size={22} /></button>
+                    </div>
 
-                        {/* Setup Step */}
-                        {step === 'setup' && (
-                            <div className="p-6 space-y-4">
-                                <div>
-                                    <label className="text-white text-sm font-semibold mb-2 block">
-                                        Stream Title *
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={formData.title}
-                                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:border-red-500"
-                                        placeholder="What's your stream about?"
-                                    />
+                    {step === 'setup' && <div className="p-4 sm:p-6 space-y-4">
+                        <label className="block text-sm font-semibold text-white">Stream title *
+                            <input value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} maxLength={120}
+                                className="mt-2 w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white" placeholder="What's your stream about?" />
+                        </label>
+                        <label className="block text-sm font-semibold text-white">Description
+                            <textarea value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} maxLength={2000} rows={3}
+                                className="mt-2 w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white resize-y" placeholder="Tell viewers what to expect" />
+                        </label>
+                        <label className="block text-sm font-semibold text-white">Privacy
+                            <select value={formData.visibility} onChange={e => setFormData({ ...formData, visibility: e.target.value })} className="mt-2 w-full bg-neutral-800 border border-white/20 rounded-lg px-4 py-3 text-white">
+                                <option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option>
+                            </select>
+                        </label>
+                        <label className="flex items-center gap-3 bg-white/5 p-4 rounded-lg text-white text-sm">
+                            <input type="checkbox" checked={formData.saveAsVideo} onChange={e => setFormData({ ...formData, saveAsVideo: e.target.checked })} className="accent-red-600 w-5 h-5" />
+                            Save stream as video after ending (recording requires LiveKit Egress setup)
+                        </label>
+                        <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 text-sm text-gray-300">
+                            Your camera and microphone will be published through LiveKit. Allow browser permissions when prompted. Viewer chat and participant counts use the LiveKit room.
+                        </div>
+                        {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
+                        <button onClick={handleGoLive} disabled={!formData.title.trim() || busy}
+                            className="w-full px-6 py-4 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-bold flex items-center justify-center gap-2">
+                            <Radio size={22} />{busy ? 'Connecting…' : 'Go Live'}
+                        </button>
+                    </div>}
+
+                    {step === 'streaming' && <div className="flex flex-col md:flex-row min-h-[60dvh]">
+                        <div className="flex-1 bg-black relative min-h-[260px]">
+                            <video ref={videoRef} autoPlay muted playsInline className="w-full h-full min-h-[260px] object-contain" />
+                            <div className="absolute top-3 left-3 right-3 flex justify-between gap-2 items-start">
+                                <div className="bg-black/70 px-3 py-2 rounded-lg text-white min-w-0">
+                                    <div className="font-bold truncate">{formData.title}</div>
+                                    <div className="flex items-center gap-2 text-xs text-gray-300 mt-1"><Users size={13} /> {viewers} watching</div>
                                 </div>
-
-                                <div>
-                                    <label className="text-white text-sm font-semibold mb-2 block">
-                                        Description
-                                    </label>
-                                    <textarea
-                                        value={formData.description}
-                                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                        rows={3}
-                                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:border-red-500 resize-none"
-                                        placeholder="Tell viewers what to expect"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="text-white text-sm font-semibold mb-2 block">
-                                        Privacy
-                                    </label>
-                                    <select
-                                        value={formData.visibility}
-                                        onChange={(e) => setFormData({ ...formData, visibility: e.target.value })}
-                                        className="w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-red-500"
-                                    >
-                                        <option value="public">Public - Anyone can watch</option>
-                                        <option value="unlisted">Unlisted - Only with link</option>
-                                        <option value="private">Private - Only you</option>
-                                    </select>
-                                </div>
-
-                                <div className="flex items-center gap-3 bg-white/5 p-4 rounded-lg">
-                                    <input
-                                        type="checkbox"
-                                        id="saveAsVideo"
-                                        checked={formData.saveAsVideo}
-                                        onChange={(e) => setFormData({ ...formData, saveAsVideo: e.target.checked })}
-                                        className="w-5 h-5 accent-red-600"
-                                    />
-                                    <label htmlFor="saveAsVideo" className="text-white text-sm flex-1">
-                                        Save stream as video after ending (recommended)
-                                    </label>
-                                </div>
-
-                                <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4">
-                                    <h4 className="text-blue-400 font-semibold mb-2 flex items-center gap-2">
-                                        <Settings size={18} />
-                                        Streaming Software Setup
-                                    </h4>
-                                    <p className="text-gray-300 text-sm mb-2">
-                                        Use OBS Studio or similar software to stream:
-                                    </p>
-                                    <ul className="text-gray-400 text-xs space-y-1 list-disc list-inside">
-                                        <li>Server: rtmp://stream.femospace.com/live</li>
-                                        <li>Stream key will be generated after you start</li>
-                                        <li>Recommended: 1080p @ 30fps, 4500 kbps</li>
-                                    </ul>
-                                </div>
-
-                                <button
-                                    onClick={handleGoLive}
-                                    disabled={!formData.title}
-                                    className="w-full px-6 py-4 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 disabled:cursor-not-allowed text-white rounded-lg font-bold text-lg transition-all flex items-center justify-center gap-2"
-                                >
-                                    <Radio size={24} />
-                                    Go Live
-                                </button>
+                                <button onClick={handleEndStream} disabled={busy} className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold disabled:opacity-50">{busy ? 'Ending…' : 'End Stream'}</button>
                             </div>
-                        )}
-
-                        {/* Streaming Step */}
-                        {step === 'streaming' && (
-                            <div className="flex flex-col md:flex-row h-[600px]">
-                                {/* Video Preview */}
-                                <div className="flex-1 bg-black relative">
-                                    <video
-                                        ref={videoRef}
-                                        autoPlay
-                                        muted
-                                        playsInline
-                                        className="w-full h-full object-contain"
-                                    />
-
-                                    {/* Stream Info Overlay */}
-                                    <div className="absolute top-4 left-4 right-4 flex justify-between items-start">
-                                        <div className="bg-black/60 backdrop-blur-md px-4 py-2 rounded-lg">
-                                            <div className="text-white font-bold">{formData.title}</div>
-                                            <div className="flex items-center gap-3 text-sm text-gray-300 mt-1">
-                                                <span className="flex items-center gap-1">
-                                                    <Users size={14} />
-                                                    {viewers} watching
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <button
-                                            onClick={handleEndStream}
-                                            className="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-lg font-semibold transition-all"
-                                        >
-                                            End Stream
-                                        </button>
-                                    </div>
-
-                                    {/* Stream Key */}
-                                    <div className="absolute bottom-4 left-4 right-4 bg-black/80 backdrop-blur-md p-4 rounded-lg">
-                                        <div className="text-white text-sm font-semibold mb-2">Stream Key (Keep Private)</div>
-                                        <div className="flex items-center gap-2">
-                                            <code className="flex-1 bg-white/10 px-3 py-2 rounded text-white font-mono text-xs">
-                                                {streamKey}
-                                            </code>
-                                            <button
-                                                onClick={handleCopyStreamKey}
-                                                className="p-2 bg-white/10 hover:bg-white/20 rounded transition-all text-white"
-                                            >
-                                                {copied ? <Check size={18} /> : <Copy size={18} />}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Chat Panel */}
-                                <div className="w-full md:w-80 flex flex-col border-l border-white/10">
-                                    <div className="p-4 border-b border-white/10">
-                                        <h3 className="text-white font-bold flex items-center gap-2">
-                                            <MessageCircle size={18} />
-                                            Live Chat
-                                        </h3>
-                                    </div>
-
-                                    <div className="flex-1 overflow-y-auto p-4 space-y-3">
-                                        {chatMessages.map(msg => (
-                                            <div key={msg.id} className="text-sm">
-                                                <span className="font-semibold text-blue-400">{msg.user}: </span>
-                                                <span className="text-white">{msg.message}</span>
-                                            </div>
-                                        ))}
-                                        {chatMessages.length === 0 && (
-                                            <p className="text-gray-500 text-center text-sm">No messages yet</p>
-                                        )}
-                                    </div>
-
-                                    <div className="p-4 border-t border-white/10">
-                                        <div className="flex gap-2">
-                                            <input
-                                                type="text"
-                                                value={newMessage}
-                                                onChange={(e) => setNewMessage(e.target.value)}
-                                                onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-                                                placeholder="Send a message..."
-                                                className="flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white text-sm placeholder-white/40 focus:outline-none focus:border-red-500"
-                                            />
-                                            <button
-                                                onClick={handleSendMessage}
-                                                className="p-2 bg-red-600 hover:bg-red-700 rounded-lg text-white transition-all"
-                                            >
-                                                <Send size={18} />
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
+                            <div className="absolute bottom-3 left-3 flex gap-2">
+                                <button onClick={() => { const t = localTracksRef.current.find(x => x.kind === Track.Kind.Audio); if (t) { if (micEnabled) t.mute(); else t.unmute(); setMicEnabled(!micEnabled); } }} className="p-3 bg-black/70 text-white rounded-full" aria-label="Mute microphone">{micEnabled ? <Mic size={18} /> : <MicOff size={18} />}</button>
+                                <button onClick={() => { const t = localTracksRef.current.find(x => x.kind === Track.Kind.Video); if (t) { if (cameraEnabled) t.mute(); else t.unmute(); setCameraEnabled(!cameraEnabled); } }} className="p-3 bg-black/70 text-white rounded-full" aria-label="Turn off camera">{cameraEnabled ? <Video size={18} /> : <VideoOff size={18} />}</button>
                             </div>
-                        )}
-
-                        {/* Ended Step */}
-                        {step === 'ended' && (
-                            <div className="p-12 text-center">
-                                <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-6">
-                                    <Check size={48} className="text-white" />
-                                </div>
-                                <h3 className="text-2xl font-bold text-white mb-2">Stream Ended</h3>
-                                <p className="text-gray-400 mb-4">Total viewers: {viewers}</p>
-                                {formData.saveAsVideo && (
-                                    <p className="text-gray-400 text-sm">Your stream has been saved as a video</p>
-                                )}
+                        </div>
+                        <div className="w-full md:w-80 min-h-[260px] flex flex-col border-t md:border-t-0 md:border-l border-white/10">
+                            <div className="p-4 border-b border-white/10 text-white font-bold flex items-center gap-2"><MessageCircle size={18} /> Live Chat</div>
+                            <div className="flex-1 min-h-[150px] max-h-[38dvh] overflow-y-auto p-4 space-y-3">
+                                {chatMessages.map(msg => <div key={msg.id} className="text-sm break-words"><span className="font-semibold text-blue-400">{msg.user}: </span><span className="text-white">{msg.message}</span></div>)}
+                                {chatMessages.length === 0 && <p className="text-gray-500 text-center text-sm">No messages yet</p>}
                             </div>
-                        )}
-                    </motion.div>
+                            <div className="p-3 border-t border-white/10 flex gap-2">
+                                <input value={newMessage} onChange={e => setNewMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && void sendMessage()} maxLength={500}
+                                    placeholder="Send a message…" className="min-w-0 flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white text-sm" />
+                                <button onClick={() => void sendMessage()} className="p-2 bg-red-600 rounded-lg text-white" aria-label="Send message"><Send size={18} /></button>
+                            </div>
+                            {error && <p className="px-4 pb-3 text-red-400 text-xs">{error}</p>}
+                        </div>
+                    </div>}
+
+                    {step === 'ended' && <div className="p-10 text-center">
+                        <div className="w-20 h-20 bg-green-600 rounded-full flex items-center justify-center mx-auto mb-5 text-white"><Radio size={36} /></div>
+                        <h3 className="text-2xl font-bold text-white mb-2">Stream Ended</h3>
+                        <p className="text-gray-400">{viewers} concurrent viewers at the end of the broadcast.</p>
+                        {recordingSaved && <p className="mt-2 text-green-400 text-sm font-semibold">Recording saved to your Videos and main feed.</p>}
+                        <button onClick={handleClose} className="mt-6 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold">Close</button>
+                    </div>}
                 </motion.div>
-            )}
+            </motion.div>
         </AnimatePresence>
     );
 };

@@ -13,6 +13,7 @@ import api from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { FollowButton } from '../FollowButton';
 import { UserBadge } from '../common/UserBadge';
+import { LiveStreamPlayer } from '../videos/LiveStreamPlayer';
 
 interface PostCardProps {
     post: any;
@@ -423,13 +424,18 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
 
         const imageMedia = post.media.filter((m: any) => m.type === 'image');
         const videoMedia = post.media.filter((m: any) => m.type === 'video');
+        const liveMedia = videoMedia.filter((m: any) => m.metadata?.liveStreamId);
+        const regularVideoMedia = videoMedia.filter((m: any) => !m.metadata?.liveStreamId);
         const imageUrls = imageMedia.map((m: any) => m.url);
 
         return (
             <div className="mt-3 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-black/20">
                 {/* Videos */}
-                {videoMedia.map((m: any, i: number) => (
-                    <InlineVideo key={`v-${i}`} src={m.url} />
+                {liveMedia.map((m: any, i: number) => (
+                    <LiveStreamPlayer key={'live-' + i} streamId={m.metadata.liveStreamId} title={post.content || 'Live Stream'} />
+                ))}
+                {regularVideoMedia.map((m: any, i: number) => (
+                    <InlineVideo key={'v-' + i} src={m.url} />
                 ))}
 
                 {/* Images — clickable for lightbox */}

@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { X, Upload, Film, Image as ImageIcon, Check, Loader, ShoppingBag } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../lib/api';
@@ -22,6 +22,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
     const [videoPreview, setVideoPreview] = useState<string | null>(null);
     const [thumbnailPreview, setThumbnailPreview] = useState<string | null>(null);
     const [uploadProgress, setUploadProgress] = useState(0);
+    const [uploadError, setUploadError] = useState('');
     const [type, setType] = useState<'reel' | 'video'>(defaultType);
 
     const [formData, setFormData] = useState({
@@ -32,6 +33,8 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
         visibility: 'public'
     });
 
+    useEffect(() => { if (isOpen) setType(defaultType); }, [isOpen, defaultType]);
+
     const videoInputRef = useRef<HTMLInputElement>(null);
     const thumbnailInputRef = useRef<HTMLInputElement>(null);
 
@@ -40,7 +43,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
         if (!file) return;
 
         // Validate video
-        if (!file.type.startsWith('video/')) {
+        if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type)) {
             alert('Please select a video file');
             return;
         }
@@ -52,6 +55,19 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             return;
         }
 
+        if (type === 'reel') {
+            const probeUrl = URL.createObjectURL(file);
+            const probe = document.createElement('video');
+            probe.preload = 'metadata';
+            probe.onloadedmetadata = () => {
+                URL.revokeObjectURL(probeUrl);
+                if (probe.duration > 90) { alert('Reels must be 90 seconds or shorter.'); return; }
+                setVideoFile(file); setVideoPreview(URL.createObjectURL(file)); setStep('details');
+            };
+            probe.onerror = () => { URL.revokeObjectURL(probeUrl); alert('Unable to read this video file.'); };
+            probe.src = probeUrl;
+            return;
+        }
         setVideoFile(file);
         setVideoPreview(URL.createObjectURL(file));
         setStep('details');
@@ -61,11 +77,12 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
         const file = e.target.files?.[0];
         if (!file) return;
 
-        if (!file.type.startsWith('image/')) {
+        if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
             alert('Please select an image file');
             return;
         }
 
+        if (file.size > 5 * 1024 * 1024) { alert('Thumbnail must be 5MB or smaller.'); return; }
         setThumbnailFile(file);
         setThumbnailPreview(URL.createObjectURL(file));
     };
@@ -73,6 +90,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
     const handleUpload = async () => {
         if (!videoFile) return;
 
+        setUploadError('');
         setStep('uploading');
 
         try {
@@ -123,9 +141,9 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                 handleClose();
             }, 2000);
 
-        } catch (error) {
+        } catch (error: any) {
             console.error('Upload failed:', error);
-            alert('Upload failed. Please try again.');
+            setUploadError(error?.response?.data?.message || 'Upload failed. Check your connection and try again.');
             setStep('details');
         }
     };
@@ -137,6 +155,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
         setVideoPreview(null);
         setThumbnailPreview(null);
         setUploadProgress(0);
+        setUploadError('');
         setFormData({
             title: '',
             description: '',
@@ -274,7 +293,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                                             <input
                                                 ref={thumbnailInputRef}
                                                 type="file"
-                                                accept="image/*"
+                                                accept="image/jpeg,image/png,image/webp"
                                                 onChange={handleThumbnailSelect}
                                                 className="hidden"
                                             />
@@ -362,6 +381,8 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                                         <p className="text-[10px] text-gray-500 mt-1 uppercase font-bold tracking-tight">Tagging products allows you to earn commission from sales.</p>
                                     </div>
 
+                                    {uploadError && <p role="alert" className="text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg p-3">{uploadError}</p>}
+
                                     {/* Actions */}
                                     <div className="flex gap-3 pt-4">
                                         <button
@@ -410,7 +431,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                                         <Check size={48} className="text-white" />
                                     </div>
                                     <h3 className="text-2xl font-bold text-white mb-2">Upload Successful!</h3>
-                                    <p className="text-gray-400">Your video is now being processed</p>
+                                    <p className="text-gray-400">Your video has been uploaded and published to FemoSpace.</p>
                                 </div>
                             )}
                         </div>
