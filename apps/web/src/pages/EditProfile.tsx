@@ -30,8 +30,8 @@ export const EditProfile: React.FC = () => {
     const [errors, setErrors] = useState<Record<string, string>>({});
 
     const [formData, setFormData] = useState<UpdateProfileData & { firstName: string, lastName: string, username: string }>({
-        firstName: user?.firstName || '',
-        lastName: user?.lastName || '',
+        firstName: user?.profile?.firstName || user?.firstName || '',
+        lastName: user?.profile?.lastName || user?.lastName || '',
         username: (user?.username || '').replace(/^@/, ''),
         bio: user?.profile?.bio || user?.bio || '',
         website: user?.website || '',
@@ -69,8 +69,6 @@ export const EditProfile: React.FC = () => {
 
     const validate = () => {
         const newErrors: Record<string, string> = {};
-        if (formData.firstName.length < 2) newErrors.firstName = 'First name must be at least 2 characters';
-        if (formData.lastName.length < 2) newErrors.lastName = 'Last name must be at least 2 characters';
         if (!/^[a-zA-Z0-9_]{3,30}$/.test(formData.username.replace(/^@/, ''))) {
             newErrors.username = 'Username must be 3-30 characters (letters, numbers, underscores only)';
         }
