@@ -78,9 +78,9 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const image = selectedChat.avatar || other?.avatarUrl || defaultAvatar;
 
     return (
-        <div className="flex-1 flex flex-col h-full bg-gray-50/30 dark:bg-[#080d1a] relative">
+        <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full w-full overflow-hidden bg-gray-50/30 dark:bg-[#080d1a] relative">
             {/* Header */}
-            <div className="p-4 border-b border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-[#0f172a]/80 backdrop-blur-md flex justify-between items-center z-10 shadow-sm">
+            <div className="shrink-0 min-w-0 p-2 sm:p-4 border-b border-gray-100 dark:border-gray-800 bg-white/80 dark:bg-[#0f172a]/80 backdrop-blur-md flex justify-between items-center gap-2 z-10 shadow-sm">
                 <div className="flex items-center gap-3">
                     <button onClick={onBack} className="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-full">
                         <ArrowLeft size={20} />
@@ -110,7 +110,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
             </div>
 
             {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-4 md:p-6 flex flex-col gap-2 scroll-smooth">
+            <div className="flex-1 min-h-0 min-w-0 overflow-y-auto overflow-x-hidden p-2 sm:p-4 md:p-6 flex flex-col gap-2 scroll-smooth">
                 {messages.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center text-center opacity-50">
                         <p className="text-sm">No messages yet. Say hello!</p>
@@ -128,8 +128,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
             </div>
 
             {/* Input Area */}
-            <div className="p-4 bg-white dark:bg-[#0f172a] border-t border-gray-100 dark:border-gray-800">
-                <form onSubmit={handleSend} className="flex items-center gap-3 md:gap-4 max-w-5xl mx-auto">
+            <div className="shrink-0 p-2 sm:p-4 bg-white dark:bg-[#0f172a] border-t border-gray-100 dark:border-gray-800">
+                <form onSubmit={handleSend} className="flex items-center gap-1.5 sm:gap-3 md:gap-4 w-full min-w-0 max-w-5xl mx-auto">
                     <button type="button" className="p-2 text-gray-400 hover:text-blue-500 transition-colors">
                         <Paperclip size={22} />
                     </button>
@@ -140,7 +140,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                             onChange={handleTyping}
                             onBlur={() => onTyping(false)}
                             placeholder="Type a message..."
-                            className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-2xl px-5 py-3.5 focus:ring-2 focus:ring-blue-500/50 dark:text-white transition-all text-sm outline-none"
+                            className="w-full min-w-0 bg-gray-50 dark:bg-gray-800 border-none rounded-xl sm:rounded-2xl px-3 sm:px-5 py-3 sm:py-3.5 focus:ring-2 focus:ring-blue-500/50 dark:text-white transition-all text-sm outline-none"
                         />
                         <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500">
                             <Smile size={20} />
