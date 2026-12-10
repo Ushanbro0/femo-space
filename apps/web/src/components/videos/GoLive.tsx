@@ -22,9 +22,13 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
     const [error, setError] = useState('');
     const [micEnabled, setMicEnabled] = useState(true);
     const [cameraEnabled, setCameraEnabled] = useState(true);
+    const [recordingSaved, setRecordingSaved] = useState(false);
     const [formData, setFormData] = useState({ title: '', description: '', visibility: 'public', saveAsVideo: true });
     const roomRef = useRef<Room | null>(null);
     const localTracksRef = useRef<LocalTrack[]>([]);
+    const recorderRef = useRef<MediaRecorder | null>(null);
+    const recordedChunksRef = useRef<Blob[]>([]);
+    const recordingStartedRef = useRef(false);
     const videoRef = useRef<HTMLVideoElement>(null);
 
     useEffect(() => {
@@ -32,7 +36,27 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         const camera = localTracksRef.current.find(track => track.kind === Track.Kind.Video);
         if (camera) camera.attach(videoRef.current);
     }, [step]);
+    const finishRecording = async () => {
+        const recorder = recorderRef.current;
+        if (!recordingStartedRef.current || !recorder) return;
+        if (recorder.state !== 'inactive') {
+            await new Promise<void>(resolve => { recorder.addEventListener('stop', () => resolve(), { once: true }); recorder.stop(); });
+        }
+        recorderRef.current = null; recordingStartedRef.current = false;
+        const chunks = recordedChunksRef.current; recordedChunksRef.current = [];
+        if (!formData.saveAsVideo || chunks.length === 0) return;
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+        if (blob.size > 25 * 1024 * 1024) { setError('The recording is larger than the current 25 MB upload limit, so it was not saved.'); return; }
+        try {
+            const form = new FormData();
+            form.append('file', blob, 'femo-live-' + Date.now() + '.webm');
+            const uploaded = await api.post('/videos/upload', form);
+            await api.post('/videos', { title: formData.title, description: formData.description, url: uploaded.data.url, type: 'video', visibility: formData.visibility });
+            setRecordingSaved(true);
+        } catch (err: any) { setError(err?.response?.data?.message || 'The live stream ended, but its recording could not be saved.'); }
+    };
     const stopMedia = async () => {
+        await finishRecording();
         roomRef.current?.removeAllListeners();
         await roomRef.current?.disconnect();
         roomRef.current = null;
@@ -60,6 +84,13 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         const tracks = await createLocalTracks({ audio: true, video: { facingMode: 'user' } });
         localTracksRef.current = tracks;
         for (const track of tracks) await room.localParticipant.publishTrack(track);
+        if (formData.saveAsVideo && typeof MediaRecorder !== 'undefined') {
+            const recordingStream = new MediaStream(tracks.map(track => track.mediaStreamTrack));
+            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
+            const recorder = new MediaRecorder(recordingStream, { mimeType });
+            recorder.ondataavailable = event => { if (event.data.size > 0) recordedChunksRef.current.push(event.data); };
+            recorder.start(1000); recorderRef.current = recorder; recordingStartedRef.current = true;
+        } else if (formData.saveAsVideo) { setError('This browser cannot record the live stream.'); }
         const cameraTrack = tracks.find(track => track.kind === Track.Kind.Video);
         if (cameraTrack && videoRef.current) cameraTrack.attach(videoRef.current);
         setViewers(room.remoteParticipants.size);
@@ -127,6 +158,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         if (step === 'streaming') await handleEndStream();
         else await stopMedia();
         setStep('setup');
+        setRecordingSaved(false);
         setStreamId('');
         setChatMessages([]);
         setNewMessage('');
@@ -214,6 +246,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
                         <div className="w-20 h-20 bg-green-600 rounded-full flex items-center justify-center mx-auto mb-5 text-white"><Radio size={36} /></div>
                         <h3 className="text-2xl font-bold text-white mb-2">Stream Ended</h3>
                         <p className="text-gray-400">{viewers} concurrent viewers at the end of the broadcast.</p>
+                        {recordingSaved && <p className="mt-2 text-green-400 text-sm font-semibold">Recording saved to your Videos and main feed.</p>}
                         <button onClick={handleClose} className="mt-6 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold">Close</button>
                     </div>}
                 </motion.div>
