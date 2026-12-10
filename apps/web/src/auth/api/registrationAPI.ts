@@ -53,10 +53,10 @@ class RegistrationAPI {
     return response.data;
   }
 
-  async verifyEmail(sessionToken: string, code: string): Promise<{ success: boolean; message: string }> {
+  async verifyEmail(sessionToken: string, code: string): Promise<{ success: boolean; emailVerified: boolean; message: string }> {
     const response = await this.api.post('/auth/register/verify-email', { sessionToken, code });
-    if (response.data?.success !== true) {
-      throw new Error(response.data?.message || 'Email verification was not confirmed by the server.');
+    if (response.data?.success !== true || response.data?.emailVerified !== true) {
+      throw new Error(response.data?.message || 'The server did not confirm that email verification was saved.');
     }
     return response.data;
   }
