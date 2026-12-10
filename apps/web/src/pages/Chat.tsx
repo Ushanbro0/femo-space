@@ -370,7 +370,7 @@ export const Chat = () => {
                             }`}
                     >
                         <MessageSquare size={16} />
-                        <span className="hidden md:inline">{t('chat.messages', 'Messages')}</span>
+                        <span className="inline text-[10px] sm:text-xs md:text-sm">{t('chat.messages', 'Messages')}</span>
                     </button>
                     <button
                         onClick={() => handleTabChange('ai')}
@@ -378,7 +378,7 @@ export const Chat = () => {
                             }`}
                     >
                         <Bot size={16} />
-                        <span className="hidden md:inline">{t('chat.aiAssistant', 'AI Assistant')}</span>
+                        <span className="inline text-[10px] sm:text-xs md:text-sm">{t('chat.aiAssistant', 'AI Assistant')}</span>
                     </button>
                     <button
                         onClick={() => handleTabChange('camera')}
@@ -386,7 +386,7 @@ export const Chat = () => {
                             }`}
                     >
                         <Camera size={16} />
-                        <span className="hidden md:inline">{t('chat.camera', 'Camera')}</span>
+                        <span className="inline text-[10px] sm:text-xs md:text-sm">{t('chat.camera', 'Camera')}</span>
                     </button>
                 </div>
             </div>
