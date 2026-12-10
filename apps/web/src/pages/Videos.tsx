@@ -255,7 +255,7 @@ export const Videos = () => {
                             ) : videos.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
-                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} />
+                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} isLiked={video.likes.includes(user?.id || '')} />
                                     ))}
                                 </div>
                             ) : (
@@ -543,7 +543,7 @@ const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: str
     );
 };
 
-const VideoCard = ({ video, onJoin }: { video: Video; onJoin: () => void }) => {
+const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, isLiked }: { video: Video; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; isLiked: boolean }) => {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -663,6 +663,14 @@ const VideoCard = ({ video, onJoin }: { video: Video; onJoin: () => void }) => {
                             {t('video.joinStream', 'Join Stream')}
                         </button>
                     )}
+                </div>
+                <div className="flex items-center justify-between border-t border-white/5 pt-3" onClick={event => event.stopPropagation()}>
+                    <div className="flex items-center gap-4">
+                        <button onClick={onLike} className={'flex items-center gap-1.5 text-xs font-bold ' + (isLiked ? 'text-red-400' : 'text-gray-400 hover:text-red-400')} aria-label="Like video"><Heart size={17} className={isLiked ? 'fill-current' : ''} /> {video.likes.length}</button>
+                        <button onClick={onComments} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Video comments"><MessageCircle size={17} /> {video.commentsCount}</button>
+                        <button onClick={onShare} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Share video"><Share2 size={17} /> {video.sharesCount}</button>
+                    </div>
+                    <button onClick={onSave} className={'p-2 rounded-lg ' + (video.isSaved ? 'text-blue-400' : 'text-gray-400 hover:text-blue-400')} aria-label="Save video"><Bookmark size={17} className={video.isSaved ? 'fill-current' : ''} /></button>
                 </div>
             </div>
         </motion.div>
