@@ -1,4 +1,4 @@
-import { Injectable, ConflictException } from '@nestjs/common';
+import { Injectable, ConflictException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { User, UserDocument } from './schemas/user.schema';
@@ -14,10 +14,7 @@ export class UsersService {
 
     async create(createUserDto: CreateUserDto, passwordHash: string): Promise<UserDocument> {
         const existingUser = await this.userModel.findOne({ email: createUserDto.email });
-        if (existingUser) {
-            throw new ConflictException('Email already exists');
-        }
-
+        if (existingUser) throw new ConflictException('Email already exists');
         const createdUser = new this.userModel({
             email: createUserDto.email,
             passwordHash,
@@ -28,18 +25,14 @@ export class UsersService {
                 gender: createUserDto.gender,
                 country: createUserDto.country,
             },
-            security: {
-                loginAttempts: 0,
-            },
+            security: { loginAttempts: 0 },
             termsAccepted: createUserDto.termsAccepted,
             privacyAccepted: createUserDto.privacyAccepted,
             username: this.generateHandle(createUserDto),
             roles: ['user'],
             isUnder18: this.calculateIsUnder18(new Date(createUserDto.birthday)),
         });
-
         const user = await createdUser.save();
-
         await this.legalService.acceptLegal({
             userId: user._id.toString(),
             termsVersion: '1.0.0',
@@ -48,7 +41,6 @@ export class UsersService {
             ip: 'unknown',
             device: 'unknown',
         });
-
         return user;
     }
 
@@ -62,17 +54,28 @@ export class UsersService {
 
     async findByUsername(username: string): Promise<UserDocument | null> {
         const normalized = username.trim().replace(/^@/, '').toLowerCase();
-        return this.userModel.findOne({ username: normalized }).exec();
+        return this.userModel.findOne({ username: { $in: [normalized, `@${normalized}`] } }).exec();
     }
 
-    async findByIdentifier(
-        filter: { femoId: number } | { femoMail: string },
-    ): Promise<UserDocument | null> {
+    async findByIdentifier(filter: { femoId: number } | { femoMail: string }): Promise<UserDocument | null> {
         return this.userModel.findOne(filter).exec();
     }
 
     async update(id: string, updateData: Partial<User>): Promise<UserDocument | null> {
-        return this.userModel.findByIdAndUpdate(id, updateData, { new: true }).exec();
+        const updates: Record<string, any> = { ...(updateData as Record<string, any>) };
+        if (typeof updates.username === 'string') {
+            const username = updates.username.trim().replace(/^@/, '').toLowerCase();
+            if (!/^[a-z0-9_]{3,30}$/.test(username)) {
+                throw new BadRequestException('Username must be 3–30 characters and contain only letters, numbers or underscores');
+            }
+            const existing = await this.userModel.findOne({
+                _id: { $ne: id },
+                username: { $in: [username, `@${username}`] },
+            }).select('_id').lean().exec();
+            if (existing) throw new ConflictException('Username is already taken');
+            updates.username = username;
+        }
+        return this.userModel.findByIdAndUpdate(id, { $set: updates }, { new: true, runValidators: true }).exec();
     }
 
     private generateHandle(dto: CreateUserDto): string {
