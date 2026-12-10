@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +10,8 @@ import {
     ChevronRight,
     Sparkles,
     Trophy,
+    RefreshCw,
+    AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 // import { LanguageSelector } from '../components/LanguageSelector'; // Already imported from standard components if needed
@@ -48,9 +50,9 @@ export const Home = () => {
     ];
 
     return (
-        <div className="flex min-h-screen bg-[#f8fafc] dark:bg-[#0f172a]">
+        <div className="flex min-h-screen w-full min-w-0 overflow-x-hidden bg-[#f8fafc] dark:bg-[#0f172a]">
             {/* Main Content */}
-            <main className="flex-1 max-w-2xl mx-auto px-4 py-6 pb-32 space-y-6">
+            <main className="flex-1 w-full min-w-0 max-w-2xl mx-auto px-3 sm:px-4 py-4 sm:py-6 pb-32 space-y-5">
                 
                 {/* Modern Tab Switcher */}
                 <div className="sticky top-0 z-30 bg-[#f8fafc]/80 dark:bg-[#0f172a]/80 backdrop-blur-xl py-2 mb-4">
@@ -127,42 +129,7 @@ export const Home = () => {
                 </div>
             </main>
 
-            {/* Right Sidebar - Desktop Only */}
-            <aside className="hidden lg:block w-80 p-6 space-y-6 sticky top-0 h-screen overflow-y-auto no-scrollbar border-l border-gray-100 dark:border-gray-800 bg-white/50 dark:bg-[#0f172a]/50 backdrop-blur-md">
-                <div className="relative group">
-                    <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-blue-500 transition-colors" size={18} />
-                    <input 
-                        type="text" 
-                        placeholder={t('selector.searchPlaceholder', 'Search...')}
-                        className="w-full pl-12 pr-4 py-3 bg-gray-100 dark:bg-gray-800 border-none rounded-2xl text-sm focus:ring-2 focus:ring-blue-500 transition-all outline-none dark:text-white"
-                    />
-                </div>
 
-                <div className="bg-white dark:bg-gray-800/50 rounded-3xl p-5 border border-gray-100 dark:border-gray-700 shadow-sm space-y-4">
-                    <h3 className="font-black text-gray-900 dark:text-white flex items-center gap-2 uppercase tracking-tighter">
-                         {t('home.whoToFollow', 'Who to follow')}
-                    </h3>
-                    <div className="space-y-4">
-                        {[1, 2, 3].map((i) => (
-                            <div key={i} className="flex items-center justify-between group cursor-pointer">
-                                <div className="flex items-center gap-3">
-                                    <div className="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-xl" />
-                                    <div>
-                                        <p className="text-xs font-bold dark:text-white">TrendSetter_{i}</p>
-                                        <p className="text-[10px] text-gray-500 font-medium">@creator_{i}</p>
-                                    </div>
-                                </div>
-                                <button className="p-2 bg-blue-50 dark:bg-blue-900/20 text-blue-600 rounded-xl group-hover:bg-blue-600 group-hover:text-white transition-all">
-                                    <Plus size={16} />
-                                </button>
-                            </div>
-                        ))}
-                    </div>
-                    <button className="w-full py-2 text-xs font-bold text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-colors">
-                        Show more
-                    </button>
-                </div>
-            </aside>
         </div>
     );
 };
