@@ -79,7 +79,7 @@ export const EditProfile: React.FC = () => {
         if (formData.website && !/^https?:\/\/.*/.test(formData.website)) {
             newErrors.website = 'Website must be a valid URL starting with http:// or https://';
         }
-        if (formData.bio && formData.bio.length > 120) newErrors.bio = 'Bio cannot exceed 120 characters';
+        if ((formData.bio || '').trim() && (formData.bio || '').trim().split(/\s+/).length > 120) newErrors.bio = 'Bio cannot exceed 120 words';
 
         setErrors(newErrors);
         return Object.keys(newErrors).length === 0;
@@ -250,8 +250,8 @@ export const EditProfile: React.FC = () => {
                     <div className="px-6 py-4 border-b border-gray-50 dark:border-gray-800/50 space-y-1.5">
                         <div className="flex justify-between items-center">
                             <label className="text-[13px] font-bold text-gray-400 uppercase tracking-widest">Bio</label>
-                            <span className={clsx("text-xs font-medium", (formData.bio?.length || 0) > 120 ? "text-red-500" : "text-gray-400")}>
-                                {formData.bio?.length || 0}/120
+                            <span className={clsx("text-xs font-medium", ((formData.bio || '').trim() ? (formData.bio || '').trim().split(/\s+/).length : 0) > 120 ? "text-red-500" : "text-gray-400")}>
+                                {(formData.bio || '').trim() ? (formData.bio || '').trim().split(/\s+/).length : 0}/120 words
                             </span>
                         </div>
                         <div className="relative group">
@@ -260,7 +260,7 @@ export const EditProfile: React.FC = () => {
                             </div>
                             <textarea
                                 value={formData.bio}
-                                onChange={(e) => setFormData(p => ({ ...p, bio: e.target.value.slice(0, 120) }))}
+                                onChange={(e) => { const value = e.target.value; if ((value.trim() ? value.trim().split(/\s+/).length : 0) <= 120) setFormData(p => ({ ...p, bio: value })); }}
                                 placeholder="Tell us something about yourself..."
                                 rows={3}
                                 className={clsx(
