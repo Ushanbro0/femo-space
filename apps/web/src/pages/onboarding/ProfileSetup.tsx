@@ -116,7 +116,7 @@ export const ProfileSetup = () => {
     }
   };
 
-  const finish = async (skipOptional = false) => {
+  const finish = async () => {
     if (saving) return;
     const username = formData.username.trim().toLowerCase();
     if (!/^[a-z0-9_]{3,30}$/.test(username)) {
@@ -229,7 +229,7 @@ export const ProfileSetup = () => {
             </motion.div>
           </AnimatePresence>
           <div className={styles.buttonRow}>
-            {step>1?<button className={`${styles.button} ${styles.secondaryButton}`} disabled={saving} onClick={()=>{setError('');setStep(s=>s-1)}}>Back</button>:<button className={`${styles.button} ${styles.secondaryButton}`} disabled={saving} onClick={()=>{setError('A profile picture is required.');setStep(1)}}>Profile photo required</button>}
+            {step>1?<button className={`${styles.button} ${styles.secondaryButton}`} disabled={saving} onClick={()=>{setError('');setStep(s=>s-1)}}>Back</button>:<span />}
             <button className={`${styles.button} ${styles.primaryButton}`} disabled={saving} onClick={next}>{saving?'Saving…':step===4?'Finish Profile':'Continue'}</button>
           </div>
         </motion.div>
