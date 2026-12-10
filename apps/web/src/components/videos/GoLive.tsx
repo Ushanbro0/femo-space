@@ -183,8 +183,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
                                 <button onClick={handleEndStream} disabled={busy} className="bg-red-600 text-white px-4 py-2 rounded-lg font-semibold disabled:opacity-50">{busy ? 'Ending…' : 'End Stream'}</button>
                             </div>
                             <div className="absolute bottom-3 left-3 flex gap-2">
-                                <button onClick={() => { const t = localTracksRef.current.find(x => x.kind === Track.Kind.Audio); if (t) { t.mute(); setMicEnabled(false); } }} className="p-3 bg-black/70 text-white rounded-full" aria-label="Mute microphone">{micEnabled ? <Mic size={18} /> : <MicOff size={18} />}</button>
-                                <button onClick={() => { const t = localTracksRef.current.find(x => x.kind === Track.Kind.Video); if (t) { t.mute(); setCameraEnabled(false); } }} className="p-3 bg-black/70 text-white rounded-full" aria-label="Turn off camera">{cameraEnabled ? <Video size={18} /> : <VideoOff size={18} />}</button>
+                                <button onClick={() => { const t = localTracksRef.current.find(x => x.kind === Track.Kind.Audio); if (t) { if (micEnabled) t.mute(); else t.unmute(); setMicEnabled(!micEnabled); } }} className="p-3 bg-black/70 text-white rounded-full" aria-label="Mute microphone">{micEnabled ? <Mic size={18} /> : <MicOff size={18} />}</button>
+                                <button onClick={() => { const t = localTracksRef.current.find(x => x.kind === Track.Kind.Video); if (t) { if (cameraEnabled) t.mute(); else t.unmute(); setCameraEnabled(!cameraEnabled); } }} className="p-3 bg-black/70 text-white rounded-full" aria-label="Turn off camera">{cameraEnabled ? <Video size={18} /> : <VideoOff size={18} />}</button>
                             </div>
                         </div>
                         <div className="w-full md:w-80 min-h-[260px] flex flex-col border-t md:border-t-0 md:border-l border-white/10">
