@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,7 +10,6 @@ import {
     ChevronRight,
     Sparkles,
     Trophy,
-    RefreshCw,
     AlertCircle,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
