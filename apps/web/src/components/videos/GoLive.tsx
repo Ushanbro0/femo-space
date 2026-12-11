@@ -40,34 +40,37 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         if (camera) camera.attach(videoRef.current);
     }, [step]);
     const finishRecording = async () => {
+        if (!formData.saveAsVideo) return;
         const recorder = recorderRef.current;
-        if (!recordingStartedRef.current || !recorder) return;
+        if (!recordingStartedRef.current || !recorder) {
+            throw new Error('Recording did not start in this browser. The live was not recorded.');
+        }
         if (recorder.state !== 'inactive') {
-            await new Promise<void>(resolve => {
-                recorder.addEventListener('stop', () => resolve(), { once: true });
-                try { recorder.requestData(); } catch { /* The final dataavailable event is still emitted by stop(). */ }
-                recorder.stop();
+            await new Promise<void>((resolve, reject) => {
+                const timeout = window.setTimeout(() => reject(new Error('Timed out while finalizing the live recording.')), 15000);
+                recorder.addEventListener('stop', () => { window.clearTimeout(timeout); resolve(); }, { once: true });
+                recorder.addEventListener('error', () => { window.clearTimeout(timeout); reject(new Error('The browser recording failed.')); }, { once: true });
+                try { recorder.requestData(); } catch { /* stop() emits the final dataavailable event */ }
+                try { recorder.stop(); } catch (error) { window.clearTimeout(timeout); reject(error); }
             });
         }
-        recorderRef.current = null; recordingStartedRef.current = false;
-        const chunks = recordedChunksRef.current; recordedChunksRef.current = [];
-        if (!formData.saveAsVideo || chunks.length === 0) return;
+        recorderRef.current = null;
+        recordingStartedRef.current = false;
+        const chunks = recordedChunksRef.current;
+        recordedChunksRef.current = [];
         const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
-        if (blob.size > 100 * 1024 * 1024) { setError('The recording is larger than the current 100 MB upload limit, so it was not saved.'); return; }
-        try {
-            const form = new FormData();
-            const extension = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('quicktime') ? 'mov' : 'webm';
-            form.append('file', blob, 'femo-live-' + Date.now() + '.' + extension);
-            // Use the Videos GridFS endpoint so recordings are stored durably, not on Render's
-            // ephemeral local filesystem. This is the same endpoint used by VideoUpload.
-            const uploaded = await api.post('/videos/upload', form);
-            const recordingUrl = uploaded.data?.url;
-            if (!recordingUrl) throw new Error('Upload completed without a media URL.');
-            const duration = recordingStartedAtRef.current ? Math.max(1, Math.round((Date.now() - recordingStartedAtRef.current) / 1000)) : 0;
-            await api.post('/videos/live/' + streamId + '/recording', { url: recordingUrl, duration });
-            setRecordingSaved(true);
-            onRecordingSaved?.();
-        } catch (err: any) { setError(err?.response?.data?.message || 'The live stream ended, but its recording could not be saved.'); }
+        if (!blob.size) throw new Error('The browser produced an empty recording. Please use an updated Chrome browser and try again.');
+        if (blob.size > 100 * 1024 * 1024) throw new Error('The recording is larger than the current 100 MB upload limit and could not be saved.');
+        const form = new FormData();
+        const extension = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('quicktime') ? 'mov' : 'webm';
+        form.append('file', blob, 'femo-live-' + Date.now() + '.' + extension);
+        const uploaded = await api.post('/videos/upload', form);
+        const recordingUrl = uploaded.data?.url;
+        if (!recordingUrl) throw new Error('The upload completed without returning a playable media URL.');
+        const duration = recordingStartedAtRef.current ? Math.max(1, Math.round((Date.now() - recordingStartedAtRef.current) / 1000)) : 1;
+        await api.post('/videos/live/' + streamId + '/recording', { url: recordingUrl, duration });
+        setRecordingSaved(true);
+        onRecordingSaved?.();
     };
     useEffect(() => {
         if (step !== 'streaming' || !streamId) return;
@@ -108,18 +111,24 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         const tracks = await createLocalTracks({ audio: true, video: { facingMode: 'user' } });
         localTracksRef.current = tracks;
         for (const track of tracks) await room.localParticipant.publishTrack(track);
-        if (formData.saveAsVideo && typeof MediaRecorder !== 'undefined') {
-            const recordingStream = new MediaStream(tracks.map(track => track.mediaStreamTrack));
-            const supportedMimeType = ['video/mp4;codecs=h264,aac', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']
+        if (formData.saveAsVideo) {
+            if (typeof MediaRecorder === 'undefined') throw new Error('This browser does not support live recording. Update Chrome before starting a stream.');
+            const mediaTracks = tracks.map(track => track.mediaStreamTrack).filter(track => track.readyState === 'live');
+            if (!mediaTracks.some(track => track.kind === 'video')) throw new Error('Camera track is unavailable; recording cannot start.');
+            const recordingStream = new MediaStream(mediaTracks);
+            const supportedMimeType = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=h264,aac', 'video/mp4']
                 .find(type => MediaRecorder.isTypeSupported(type));
-            if (!supportedMimeType) {
-                setError('This browser does not support a recording format accepted by FemoSpace.');
-                return;
-            }
+            if (!supportedMimeType) throw new Error('This browser has no supported MP4/WebM recording format. Update Chrome and try again.');
             const recorder = new MediaRecorder(recordingStream, { mimeType: supportedMimeType });
-            recorder.ondataavailable = event => { if (event.data.size > 0) recordedChunksRef.current.push(event.data); };
-            recorder.start(1000); recorderRef.current = recorder; recordingStartedRef.current = true; recordingStartedAtRef.current = Date.now();
-        } else if (formData.saveAsVideo) { setError('This browser cannot record the live stream.'); }
+            recordedChunksRef.current = [];
+            recorder.onerror = () => setError('Browser recording error: the live may not be saved as a video.');
+            recorder.ondataavailable = event => { if (event.data && event.data.size > 0) recordedChunksRef.current.push(event.data); };
+            recorder.start(1000);
+            if (recorder.state !== 'recording') throw new Error('The browser did not start recording this live stream.');
+            recorderRef.current = recorder;
+            recordingStartedRef.current = true;
+            recordingStartedAtRef.current = Date.now();
+        }
         const cameraTrack = tracks.find(track => track.kind === Track.Kind.Video);
         if (cameraTrack && videoRef.current) cameraTrack.attach(videoRef.current);
         setViewers(room.remoteParticipants.size);
@@ -156,21 +165,23 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
     const handleEndStream = async () => {
         if (busy) return;
         setBusy(true);
+        let recordingError = '';
+        let endError = '';
         try {
-            // Finalize and upload the local MediaRecorder while its camera/microphone
-            // tracks are still alive. Ending the LiveKit room first can stop those
-            // tracks before the browser emits the final recording chunks.
+            // Upload the completed recording before disconnecting the camera/microphone.
             await finishRecording();
-            if (streamId) await api.post(`/videos/live/${streamId}/end`);
-            await stopMedia();
-            setStep('ended');
         } catch (err: any) {
-            // Always release local media even if the server-side end request fails.
-            await stopMedia();
-            setError(err?.response?.data?.message || 'Could not end the broadcast. Please retry.');
-        } finally {
-            setBusy(false);
+            recordingError = err?.response?.data?.message || err?.message || 'The live recording could not be saved.';
         }
+        try {
+            if (streamId) await api.post(`/videos/live/${streamId}/end`);
+        } catch (err: any) {
+            endError = err?.response?.data?.message || 'The broadcast could not be marked as ended on the server.';
+        }
+        await stopMedia();
+        setStep('ended');
+        if (recordingError || endError) setError([recordingError, endError].filter(Boolean).join(' '));
+        setBusy(false);
     };
 
     const sendMessage = async () => {
