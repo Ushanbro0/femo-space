@@ -749,10 +749,15 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                         <h3 className="text-white font-black text-lg truncate group-hover:text-blue-400 transition-colors uppercase tracking-tight">
                             {video.title}
                         </h3>
-                        <p className="text-gray-400 text-sm font-bold flex items-center gap-1">
-                            {video.creator.firstName} {video.creator.lastName}
-                            {video.creator.isVerified && <CheckCircle2 size={12} className="text-blue-500" />}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-gray-400 text-sm font-bold flex items-center gap-1">
+                                {video.creator.firstName} {video.creator.lastName}
+                                {video.creator.isVerified && <CheckCircle2 size={12} className="text-blue-500" />}
+                            </p>
+                            <span onClick={event => event.stopPropagation()}>
+                                <FollowButton userId={video.creator._id} size="sm" variant="outline" />
+                            </span>
+                        </div>
                     </div>
                 </div>
 
