@@ -157,10 +157,16 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         if (busy) return;
         setBusy(true);
         try {
+            // Finalize and upload the local MediaRecorder while its camera/microphone
+            // tracks are still alive. Ending the LiveKit room first can stop those
+            // tracks before the browser emits the final recording chunks.
+            await finishRecording();
             if (streamId) await api.post(`/videos/live/${streamId}/end`);
             await stopMedia();
             setStep('ended');
         } catch (err: any) {
+            // Always release local media even if the server-side end request fails.
+            await stopMedia();
             setError(err?.response?.data?.message || 'Could not end the broadcast. Please retry.');
         } finally {
             setBusy(false);
