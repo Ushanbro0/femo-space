@@ -56,7 +56,45 @@ export const Profile: React.FC = () => {
 
     // Clean username - remove @ if present
     const cleanUsername = urlUsername?.replace(/^@/, '');
-    const isOwnProfile = !cleanUsername || cleanUsername === currentUser?.username;
+    const isOwnProfile = !cleanUsername
+        || cleanUsername === currentUser?.username
+        || cleanUsername === String((currentUser as any)?._id || '')
+        || cleanUsername === String((currentUser as any)?.id || '')
+        || cleanUsername === String((currentUser as any)?.femoId || '');
+
+    const loadSavedItems = async () => {
+        setSavedLoading(true);
+        try {
+            const [postsResponse, videosResponse] = await Promise.all([
+                api.get('/posts/saved?page=1&limit=100'),
+                api.get('/videos/saved?page=1&limit=100'),
+            ]);
+            const extractList = (input: any): any[] => {
+                let value = input;
+                for (let depth = 0; depth < 8 && value != null; depth++) {
+                    if (Array.isArray(value)) return value;
+                    if (Array.isArray(value.posts)) return value.posts;
+                    if (Array.isArray(value.videos)) return value.videos;
+                    if (Array.isArray(value.items)) return value.items;
+                    if (Array.isArray(value.results)) return value.results;
+                    if (Array.isArray(value.data)) return value.data;
+                    if (value.data && typeof value.data === 'object') { value = value.data; continue; }
+                    if (value.result && typeof value.result === 'object') { value = value.result; continue; }
+                    if (value.payload && typeof value.payload === 'object') { value = value.payload; continue; }
+                    break;
+                }
+                return [];
+            };
+            setSavedPosts(extractList(postsResponse?.data));
+            setSavedVideos(extractList(videosResponse?.data));
+        } catch (error) {
+            console.error('Could not load saved items:', error);
+            setSavedPosts([]);
+            setSavedVideos([]);
+        } finally {
+            setSavedLoading(false);
+        }
+    };
 
     useEffect(() => {
         const fetchProfileData = async () => {
@@ -127,36 +165,6 @@ export const Profile: React.FC = () => {
                 } catch (videoError) {
                     console.error('Failed to load profile Reels/Videos:', videoError);
                     setProfileVideos([]);
-                }
-
-                // Load every saved item type for the private Saved profile tab.
-                if (isOwnProfile) {
-                    setSavedLoading(true);
-                    try {
-                        const [savedPostsResponse, savedVideosResponse] = await Promise.all([
-                            api.get('/posts/saved?limit=100'),
-                            api.get('/videos/saved?limit=100'),
-                        ]);
-                        const unwrapSaved = (value: any, depth = 0): any[] => {
-                            if (depth > 5 || value == null) return [];
-                            if (Array.isArray(value)) return value;
-                            if (Array.isArray(value.data)) return value.data;
-                            if (Array.isArray(value.videos)) return value.videos;
-                            if (Array.isArray(value.posts)) return value.posts;
-                            if (Array.isArray(value.items)) return value.items;
-                            if (value.data && typeof value.data === 'object') return unwrapSaved(value.data, depth + 1);
-                            if (value.result && typeof value.result === 'object') return unwrapSaved(value.result, depth + 1);
-                            return [];
-                        };
-                        setSavedPosts(unwrapSaved(savedPostsResponse?.data));
-                        setSavedVideos(unwrapSaved(savedVideosResponse?.data));
-                    } catch (savedError) {
-                        console.error('Failed to load saved items:', savedError);
-                        setSavedPosts([]);
-                        setSavedVideos([]);
-                    } finally {
-                        setSavedLoading(false);
-                    }
                 }
 
                 // Fetch stories
@@ -479,7 +487,10 @@ export const Profile: React.FC = () => {
                         <div
                             key={tab.id}
                             className={`${styles.tab} ${activeTab === tab.id ? styles.activeTab : ''}`}
-                            onClick={() => setActiveTab(tab.id)}
+                            onClick={() => {
+                                setActiveTab(tab.id);
+                                if (tab.id === 'saved' && isOwnProfile) void loadSavedItems();
+                            }}
                         >
                             <span className="flex items-center gap-2">{tab.icon} {tab.label}</span>
                         </div>
