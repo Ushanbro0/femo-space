@@ -22,6 +22,7 @@ export const Profile: React.FC = () => {
     const [activeTab, setActiveTab] = useState('posts');
     const [profile, setProfile] = useState<any>(null);
     const [posts, setPosts] = useState<any[]>([]);
+    const [profileVideos, setProfileVideos] = useState<any[]>([]);
     const [stories, setStories] = useState<any[]>([]);
     const [followStats, setFollowStats] = useState({ followersCount: 0, followingCount: 0 });
 
@@ -88,10 +89,28 @@ export const Profile: React.FC = () => {
                 if (statsLookupKey) await loadFollowStats(String(statsLookupKey));
                 try {
                     const { data: postsData } = await api.get(`/posts/by/user/${ownerId}`);
-                    setPosts(postsData);
+                    const hiddenIds = new Set<string>(JSON.parse(localStorage.getItem(`femo:hidden-posts:${String(ownerId)}`) || '[]'));
+                    setPosts((Array.isArray(postsData) ? postsData : []).filter((post: any) => !hiddenIds.has(String(post._id))));
                 } catch (err) {
                     console.error('Failed to fetch posts:', err);
                     setPosts([]);
+                }
+
+                // Fetch this profile owner's published Reels and Videos, independently of the all-posts feed.
+                try {
+                    const [reelsResponse, videosResponse] = await Promise.all([
+                        api.get(`/videos/reels?creatorId=${encodeURIComponent(String(ownerId))}&limit=100`),
+                        api.get(`/videos?creatorId=${encodeURIComponent(String(ownerId))}&limit=100`),
+                    ]);
+                    const unwrap = (response: any) => {
+                        const payload = response?.data;
+                        const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.data) ? payload.data.data : [];
+                        return rows;
+                    };
+                    setProfileVideos([...unwrap(reelsResponse), ...unwrap(videosResponse)].filter((item: any) => String(item.creatorId?._id || item.creatorId || item.creator?._id || '') === String(ownerId)));
+                } catch (videoError) {
+                    console.error('Failed to load profile Reels/Videos:', videoError);
+                    setProfileVideos([]);
                 }
 
                 // Fetch stories
@@ -426,7 +445,7 @@ export const Profile: React.FC = () => {
                             <div className="space-y-6">
                                 {posts.length > 0 ? (
                                     posts.map(post => (
-                                        <PostCard key={post._id} post={post} onUpdate={() => { }} />
+                                        <PostCard key={post._id} post={post} onUpdate={() => setPosts(current => current.filter(item => String(item._id) !== String(post._id)))} />
                                     ))
                                 ) : (
                                     <div className={styles.gridPlaceholder}>
@@ -459,13 +478,23 @@ export const Profile: React.FC = () => {
                             </div>
                         )}
                         {activeTab === 'videos' && (
-                            <div className={styles.gridPlaceholder}>
-                                <p>No videos yet</p>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                                {profileVideos.filter((item: any) => item.type === 'video' && !item.isLive && (item.videoUrl || item.url)).length ? profileVideos.filter((item: any) => item.type === 'video' && !item.isLive && (item.videoUrl || item.url)).map((item: any) => (
+                                    <button key={item._id} onClick={() => navigate(`/videos?video=${encodeURIComponent(item._id)}&tab=videos`)} className="relative aspect-video rounded-xl overflow-hidden bg-black text-left">
+                                        <video src={item.videoUrl || item.url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                                        <span className="absolute bottom-2 left-2 right-2 text-white text-xs font-bold drop-shadow truncate">{item.title || 'Video'}</span>
+                                    </button>
+                                )) : <div className={styles.gridPlaceholder + ' col-span-full'}><p>No videos yet</p></div>}
                             </div>
                         )}
                         {activeTab === 'reels' && (
-                            <div className={styles.gridPlaceholder}>
-                                <p>No reels yet</p>
+                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                                {profileVideos.filter((item: any) => item.type === 'reel' && !item.isLive && (item.videoUrl || item.url)).length ? profileVideos.filter((item: any) => item.type === 'reel' && !item.isLive && (item.videoUrl || item.url)).map((item: any) => (
+                                    <button key={item._id} onClick={() => navigate(`/videos?video=${encodeURIComponent(item._id)}&tab=reels`)} className="relative aspect-[9/16] rounded-xl overflow-hidden bg-black text-left">
+                                        <video src={item.videoUrl || item.url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                                        <span className="absolute bottom-2 left-2 right-2 text-white text-xs font-bold drop-shadow truncate">{item.title || 'Reel'}</span>
+                                    </button>
+                                )) : <div className={styles.gridPlaceholder + ' col-span-full'}><p>No reels yet</p></div>}
                             </div>
                         )}
                         {activeTab === 'saved' && (
