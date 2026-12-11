@@ -79,6 +79,10 @@ export class VideoQueryDto {
     category?: string;
 
     @IsOptional()
+    @IsString()
+    creatorId?: string;
+
+    @IsOptional()
     @IsNumber()
     page?: number;
 
