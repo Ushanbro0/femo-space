@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Heart, MessageCircle, Share2, Bookmark,
@@ -212,10 +212,24 @@ const ShareMenu: React.FC<{
 };
 
 // ─── Video Player (inline, click to play/pause) ──────────────────────────────
-const InlineVideo: React.FC<{ src: string }> = ({ src }) => {
+const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void }> = ({ src, onOpen }) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const [playing, setPlaying] = useState(false);
     const [muted, setMuted] = useState(true);
+
+    useEffect(() => {
+        const el = videoRef.current;
+        if (!el) return;
+        const observer = new IntersectionObserver(entries => {
+            const entry = entries[0];
+            if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+                el.muted = true;
+                void el.play().catch(() => setPlaying(false));
+            } else el.pause();
+        }, { threshold: [0, 0.6, 1] });
+        observer.observe(el);
+        return () => observer.disconnect();
+    }, [src]);
 
     const toggle = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -237,7 +251,7 @@ const InlineVideo: React.FC<{ src: string }> = ({ src }) => {
     };
 
     return (
-        <div className="relative aspect-video group cursor-pointer" onClick={toggle}>
+        <div className="relative aspect-video group cursor-pointer" onClick={onOpen}>
             <video
                 ref={videoRef}
                 src={src}
@@ -279,6 +293,7 @@ const InlineVideo: React.FC<{ src: string }> = ({ src }) => {
 // ─── Main PostCard ────────────────────────────────────────────────────────────
 export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const { user: currentUser } = useAuth();
+    const navigate = useNavigate();
     const [isLiked, setIsLiked] = useState(Boolean(post.isLiked || post.viewerReaction === 'like'));
     const [likesCount, setLikesCount] = useState(post.stats?.likes || 0);
     useEffect(() => { setIsLiked(Boolean(post.isLiked || post.viewerReaction === 'like')); setLikesCount(post.stats?.likes || 0); }, [post._id, post.isLiked, post.viewerReaction, post.stats?.likes]);
@@ -455,7 +470,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                     <LiveStreamPlayer key={'live-' + i} streamId={m.metadata.liveStreamId} title={post.content || 'Live Stream'} />
                 ))}
                 {regularVideoMedia.map((m: any, i: number) => (
-                    <InlineVideo key={'v-' + i} src={m.url} />
+                    <InlineVideo key={'v-' + i} src={m.url} videoId={m.videoId || m.metadata?.videoId} onOpen={() => navigate('/videos?video=' + encodeURIComponent(m.videoId || m.metadata?.videoId || '') + '&tab=' + (m.type === 'reel' ? 'reels' : 'videos'))} />
                 ))}
 
                 {/* Images — clickable for lightbox */}
