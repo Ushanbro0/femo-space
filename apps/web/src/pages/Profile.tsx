@@ -104,7 +104,7 @@ export const Profile: React.FC = () => {
         const failures: string[] = [];
         const [postsResult, videosResult] = await Promise.allSettled([
             api.get('/posts/saved?page=1&limit=100'),
-            api.get('/videos/saved?page=1&limit=100'),
+            api.get('/videos/saved'),
         ]);
 
         if (postsResult.status === 'fulfilled') {
