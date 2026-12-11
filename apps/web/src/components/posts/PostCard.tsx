@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import api from '../../lib/api';
+import { API_BASE_URL } from '../../config';
 import { useAuth } from '../../contexts/AuthContext';
 import { FollowButton } from '../FollowButton';
 import { UserBadge } from '../common/UserBadge';
@@ -427,8 +428,17 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const renderMedia = () => {
         if (!post.media || post.media.length === 0) return null;
 
-        const imageMedia = post.media.filter((m: any) => m.type === 'image');
-        const videoMedia = post.media.filter((m: any) => m.type === 'video');
+        // Normalize legacy and current media records so older uploads render too.
+        const normalizedMedia = post.media.map((item: any) => {
+            const rawUrl = typeof item === 'string' ? item : (item?.url || item?.src || item?.fileUrl || item?.mediaUrl || '');
+            const rawType = typeof item === 'string' ? '' : String(item?.type || item?.mediaType || '').toLowerCase();
+            const url = rawUrl && rawUrl.startsWith('/') ? API_BASE_URL.replace(/\\/$/, '') + rawUrl : rawUrl;
+            const type = ['image', 'photo', 'picture'].includes(rawType) ? 'image'
+                : ['video', 'reel'].includes(rawType) ? 'video' : rawType;
+            return { ...((typeof item === 'object' && item) || {}), url, type };
+        }).filter((item: any) => Boolean(item.url));
+        const imageMedia = normalizedMedia.filter((m: any) => m.type === 'image' || (!m.type && /\\.(jpe?g|png|gif|webp|avif)(\\?|$)/i.test(m.url)));
+        const videoMedia = normalizedMedia.filter((m: any) => m.type === 'video' || (!m.type && /\\.(mp4|webm|mov|m4v)(\\?|$)/i.test(m.url)));
         const liveMedia = videoMedia.filter((m: any) => m.metadata?.liveStreamId);
         const regularVideoMedia = videoMedia.filter((m: any) => !m.metadata?.liveStreamId);
         const imageUrls = imageMedia.map((m: any) => m.url);
