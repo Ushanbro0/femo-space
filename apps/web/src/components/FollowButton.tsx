@@ -33,6 +33,17 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
     };
 
     useEffect(() => {
+        const syncFollowState = (event: Event) => {
+            const detail = (event as CustomEvent<{ userId: string; isFollowing: boolean }>).detail;
+            if (detail?.userId === targetUserId && typeof detail.isFollowing === 'boolean') {
+                setIsFollowing(detail.isFollowing);
+            }
+        };
+        window.addEventListener('femo:follow-state', syncFollowState);
+        return () => window.removeEventListener('femo:follow-state', syncFollowState);
+    }, [targetUserId]);
+
+    useEffect(() => {
         const version = ++requestVersion.current;
         let cancelled = false;
         setHasResolvedStatus(false);
