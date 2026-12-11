@@ -29,22 +29,22 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
 
     const getOtherParticipant = (chat: Chat) => {
         if (!chat.participants) return null;
-        // Logic to find other participant in 1:1 chat
-        // Assuming current user is in participants, find the one that isn't me
-        const currentUserId = user?.id || (user as any)._id;
-        return chat.participants.find(p => p._id !== currentUserId) || chat.participants[0];
+        const currentUserId = String(user?.id || (user as any)?._id || '');
+        const normalized = chat.participants.map((entry: any) => entry?.user || entry?.profile || entry).filter(Boolean);
+        return normalized.find((p: any) => String(p._id || p.id || p.userId || '') !== currentUserId) || normalized[0] || null;
     };
 
     const getChatName = (chat: Chat) => {
         if (chat.name) return chat.name;
         const other = getOtherParticipant(chat);
-        return other ? `${other.firstName} ${other.lastName}` : 'Unknown Chat';
+        if (!other) return 'FemoSpace chat';
+        return [other.firstName, other.lastName].filter(Boolean).join(' ').trim() || other.displayName || other.fullName || other.username || other.name || other.femoId || 'FemoSpace user';
     };
 
     const getChatImage = (chat: Chat) => {
         if (chat.avatar) return chat.avatar;
         const other = getOtherParticipant(chat);
-        return other?.avatarUrl || `https://i.pravatar.cc/150?u=${other?._id}`;
+        return other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';
     };
 
     const filteredChats = chats.filter(chat => {
@@ -139,7 +139,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                     }`}
                             >
                                 <div className="relative">
-                                    <img src={getChatImage(chat)} className="w-12 h-12 rounded-full object-cover border border-gray-100 dark:border-gray-700" />
+                                    <img src={getChatImage(chat)} alt={getChatName(chat)} onError={(event) => { event.currentTarget.src = '/icons/Favicon.png'; }} className="w-12 h-12 rounded-full object-cover border border-gray-100 dark:border-gray-700" />
                                     {chat.type === 'direct' && isOnline && (
                                         <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full" />
                                     )}
