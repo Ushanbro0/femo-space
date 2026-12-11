@@ -55,22 +55,22 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             return;
         }
 
-        if (type === 'reel') {
-            const probeUrl = URL.createObjectURL(file);
-            const probe = document.createElement('video');
-            probe.preload = 'metadata';
-            probe.onloadedmetadata = () => {
-                URL.revokeObjectURL(probeUrl);
-                if (probe.duration > 90) { alert('Reels must be 90 seconds or shorter.'); return; }
-                setVideoFile(file); setVideoPreview(URL.createObjectURL(file)); setStep('details');
-            };
-            probe.onerror = () => { URL.revokeObjectURL(probeUrl); alert('Unable to read this video file.'); };
-            probe.src = probeUrl;
-            return;
-        }
-        setVideoFile(file);
-        setVideoPreview(URL.createObjectURL(file));
-        setStep('details');
+        // Classification is automatic from the actual media duration: <=90s is a Reel.
+        const probeUrl = URL.createObjectURL(file);
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.onloadedmetadata = () => {
+            const duration = Number.isFinite(probe.duration) ? probe.duration : 0;
+            URL.revokeObjectURL(probeUrl);
+            if (!duration) { alert('Unable to read this video duration.'); return; }
+            const detectedType: 'reel' | 'video' = duration <= 90 ? 'reel' : 'video';
+            setType(detectedType);
+            setVideoFile(file);
+            setVideoPreview(URL.createObjectURL(file));
+            setStep('details');
+        };
+        probe.onerror = () => { URL.revokeObjectURL(probeUrl); alert('Unable to read this video file.'); };
+        probe.src = probeUrl;
     };
 
     const handleThumbnailSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -114,7 +114,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                 thumbnailFormData.append('file', thumbnailFile);
 
                 const { data: thumbnailUpload } = await api.post('/videos/upload', thumbnailFormData);
-                thumbnailUrl = thumbnailUpload.url;
+                thumbnailUrl = thumbnailUpload?.url || thumbnailUpload?.fileUrl || thumbnailUpload?.path || thumbnailUpload?.location || '';\n                if (!thumbnailUrl) throw new Error('Thumbnail upload completed without a usable URL.');
             }
 
             setUploadProgress(80);
