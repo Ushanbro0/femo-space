@@ -87,13 +87,36 @@ export const Videos = () => {
     const fetchVideos = async (type: string) => {
         setLoading(true);
         try {
-            const apiType = type === 'reels' ? 'reel' : type === 'videos' ? 'video' : type;
-            const response = await fetch(`${API_BASE_URL}/videos?type=${apiType}`, {
+            const endpoint = type === 'reels' ? '/videos/reels' : type === 'videos' ? '/videos' : '/videos/live';
+            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
             if (response.ok) {
                 const payload = await response.json();
-                setVideos(Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : []));
+                const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : []);
+                setVideos(rows.map((row: any) => {
+                    const creatorRow = row.creator || (row.creatorId && typeof row.creatorId === 'object' ? row.creatorId : {});
+                    const profile = creatorRow.profile || {};
+                    const mediaUrl = row.videoUrl || row.url || row.mediaUrl || '';
+                    const metrics = row.metrics || {};
+                    return {
+                        ...row,
+                        videoUrl: mediaUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + mediaUrl : mediaUrl,
+                        creator: {
+                            _id: creatorRow._id || row.creatorId || '',
+                            username: creatorRow.username || 'femo-user',
+                            firstName: creatorRow.firstName || profile.firstName || '',
+                            lastName: creatorRow.lastName || profile.lastName || '',
+                            avatarUrl: creatorRow.avatarUrl || profile.avatarUrl || '',
+                            isVerified: creatorRow.isVerified || creatorRow.verified || false,
+                        },
+                        likes: Array.isArray(row.likes) ? row.likes : [],
+                        commentsCount: Number(row.commentsCount ?? metrics.comments ?? 0),
+                        sharesCount: Number(row.sharesCount ?? metrics.shares ?? 0),
+                        views: Number(row.views ?? metrics.views ?? 0),
+                        isLive: Boolean(row.isLive),
+                    };
+                }).filter((row: Video) => Boolean(row.videoUrl) || row.isLive));
             }
         } catch (err) {
             console.error('Fetch videos error:', err);
@@ -361,7 +384,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
         <div ref={containerRef} className="h-full min-h-full w-full max-w-full snap-start snap-always relative bg-black flex items-center justify-center overflow-hidden">
             <video
                 ref={videoRef}
-                src={video.videoUrl}
+                src={video.videoUrl || (video as any).url}
                 className="h-full w-full object-contain"
                 loop
                 muted={isMuted}
