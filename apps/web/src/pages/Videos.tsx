@@ -35,6 +35,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config';
 import api from '../lib/api';
 import { VideoUpload } from '../components/videos/VideoUpload';
+import { FollowButton } from '../components/FollowButton';
 import { GoLive } from '../components/videos/GoLive';
 
 interface Video {
@@ -514,9 +515,9 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                     <div>
                         <h3 className="text-white font-black text-lg flex items-center gap-1">
                             @{video.creator.username}
-                            <button className="ml-2 px-4 py-1.5 bg-white/10 hover:bg-white text-white hover:text-black rounded-lg text-xs font-black transition-all border border-white/20">
-                                {t('video.follow', 'Follow')}
-                            </button>
+                            <span className="ml-2 inline-flex" onClick={event => event.stopPropagation()}>
+                                <FollowButton userId={video.creator._id} size="sm" variant="outline" />
+                            </span>
                         </h3>
                     </div>
                 </div>
