@@ -144,7 +144,7 @@ export const Videos = () => {
                         views: Number(row.views ?? metrics.views ?? 0),
                         isLive: Boolean(row.isLive),
                     };
-                }).filter((row: Video) => row.type === type.slice(0, -1) && (Boolean(row.videoUrl) || row.isLive)));
+                }).filter((row: Video) => row.type === (type === 'reels' ? 'reel' : type === 'videos' ? 'video' : 'live') && (Boolean(row.videoUrl) || row.isLive)));
             }
         } catch (err) {
             console.error('Fetch videos error:', err);
