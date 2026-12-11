@@ -190,7 +190,15 @@ export const Chat = () => {
     const fetchChats = async () => {
         try {
             const data = await chatService.getChats();
-            setChats(data || []);
+            const loadedChats = data || [];
+            setChats(loadedChats);
+            const requestedChatId = new URLSearchParams(window.location.search).get('chatId');
+            if (requestedChatId) {
+                const requestedChat = loadedChats.find(chat => String(chat._id) === requestedChatId);
+                if (requestedChat) setSelectedChat(requestedChat);
+                else console.warn('Requested direct chat is not present in the current user chat list:', requestedChatId);
+                window.history.replaceState({}, '', '/chat');
+            }
         } catch (err) {
             console.error('Fetch Chats Error:', err);
         }
