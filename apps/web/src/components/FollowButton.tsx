@@ -24,7 +24,9 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
     const [isLoading, setIsLoading] = useState(false);
     const currentUserId = String(currentUser?.id || (currentUser as any)?._id || '');
     const targetUserId = String(userId || '');
-    useEffect(() => { setIsFollowing(initialFollowing); }, [initialFollowing, targetUserId]);
+    // Only seed state when the target profile changes. Do not resync from a possibly stale
+    // parent prop on every render; the server follow-status endpoint is authoritative.
+    useEffect(() => { setIsFollowing(initialFollowing); }, [targetUserId]);
 
     const readFollowState = (payload: any): boolean | null => {
         const candidates = [
