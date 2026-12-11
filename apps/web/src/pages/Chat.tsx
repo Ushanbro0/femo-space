@@ -190,7 +190,7 @@ export const Chat = () => {
     const fetchChats = async () => {
         try {
             const data = await chatService.getChats();
-            const loadedChats = Array.isArray(data) ? data : ((data as any)?.chats || (data as any)?.items || (data as any)?.data || []);
+            const loadedChats: ChatType[] = (Array.isArray(data) ? data : ((data as any)?.chats || (data as any)?.items || (data as any)?.data || [])) as ChatType[];
             setChats(loadedChats);
             const requestedChatId = new URLSearchParams(window.location.search).get('chatId');
             if (requestedChatId) {
