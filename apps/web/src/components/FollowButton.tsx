@@ -21,10 +21,10 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
 }) => {
     const { user: currentUser } = useAuth();
     const [isFollowing, setIsFollowing] = useState(initialFollowing);
-    useEffect(() => { setIsFollowing(initialFollowing); }, [initialFollowing, targetUserId]);
     const [isLoading, setIsLoading] = useState(false);
     const currentUserId = String(currentUser?.id || (currentUser as any)?._id || '');
     const targetUserId = String(userId || '');
+    useEffect(() => { setIsFollowing(initialFollowing); }, [initialFollowing, targetUserId]);
 
     const readFollowState = (payload: any): boolean | null => {
         const candidates = [
