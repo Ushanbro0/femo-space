@@ -87,7 +87,7 @@ export class VideosService implements OnModuleInit {
     }
 
     async findAll(requesterId: string, queryDto: VideoQueryDto) {
-        const { type, page = 1, limit = 10, search, tags, trending } = queryDto;
+        const { type, page = 1, limit = 10, search, tags, trending, creatorId } = queryDto;
         // Some legacy/demo sessions use non-ObjectId identifiers (for example `sys-admin`).
         // Do not let those identifiers cause a CastError and fail every Videos Hub request.
         const requesterIsObjectId = typeof requesterId === 'string' && Types.ObjectId.isValid(requesterId);
@@ -96,6 +96,7 @@ export class VideosService implements OnModuleInit {
 
         const query: any = {};
         if (type) query.type = type;
+        if (creatorId && Types.ObjectId.isValid(creatorId)) query.creatorId = new Types.ObjectId(creatorId);
         if (isMinor) query.contentSafetyLevel = 'safe';
         if (search) {
             query.$or = [
