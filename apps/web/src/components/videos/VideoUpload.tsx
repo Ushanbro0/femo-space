@@ -114,7 +114,8 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                 thumbnailFormData.append('file', thumbnailFile);
 
                 const { data: thumbnailUpload } = await api.post('/videos/upload', thumbnailFormData);
-                thumbnailUrl = thumbnailUpload?.url || thumbnailUpload?.fileUrl || thumbnailUpload?.path || thumbnailUpload?.location || '';\n                if (!thumbnailUrl) throw new Error('Thumbnail upload completed without a usable URL.');
+                thumbnailUrl = thumbnailUpload?.url || thumbnailUpload?.fileUrl || thumbnailUpload?.path || thumbnailUpload?.location || '';
+                if (!thumbnailUrl) throw new Error('Thumbnail upload completed without a usable URL.');
             }
 
             setUploadProgress(80);
