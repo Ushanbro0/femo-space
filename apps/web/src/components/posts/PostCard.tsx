@@ -443,7 +443,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
         const owner = post.ownerId;
         const avatar = owner?.profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${owner?.username}`;
         const name = owner?.profile ? `${owner.profile.firstName} ${owner.profile.lastName}` : owner?.username || 'Femo User';
-        const isOwner = Boolean(currentUser && (currentUser.username === owner?.username || String(currentUser.id || currentUser._id) === String(owner?._id)));
+        const isOwner = Boolean(currentUser && (currentUser.username === owner?.username || String((currentUser as any).id || (currentUser as any)._id) === String(owner?._id)));
 
         return (
             <div className="flex items-center justify-between w-full">
