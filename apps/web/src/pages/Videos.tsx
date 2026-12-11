@@ -369,6 +369,7 @@ export const Videos = () => {
                 isOpen={goLiveOpen}
                 onClose={() => setGoLiveOpen(false)}
                 onSuccess={() => { setActiveTab('live'); fetchVideos('live'); }}
+                onRecordingSaved={() => { setActiveTab('videos'); fetchVideos('videos'); }}
             />
         </div>
     );
