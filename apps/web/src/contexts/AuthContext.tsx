@@ -255,9 +255,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const refreshUser = async () => {
     try {
       const { data } = await api.get('/users/me');
-      const userData = data.user || data;
-      setUser(userData);
-      localStorage.setItem('femo_user', JSON.stringify(userData));
+      const serverUser = data.user || data;
+      setUser((currentUser) => {
+        // Never let a partial /users/me response replace a known profile image
+        // with an empty value during a hard refresh. Prefer the canonical
+        // top-level avatarUrl, then the nested profile avatarUrl.
+        const sameAccount = !!currentUser && String(currentUser.id) === String(serverUser.id);
+        const currentAvatar = sameAccount
+          ? (currentUser.avatarUrl || currentUser.profile?.avatarUrl)
+          : undefined;
+        const serverAvatar = serverUser.avatarUrl || serverUser.profile?.avatarUrl;
+        const mergedUser = {
+          ...(sameAccount ? currentUser : {}),
+          ...serverUser,
+          avatarUrl: serverAvatar || currentAvatar,
+          profile: {
+            ...(sameAccount ? currentUser?.profile : {}),
+            ...(serverUser.profile || {}),
+            avatarUrl: serverUser.profile?.avatarUrl || serverUser.avatarUrl || currentUser?.profile?.avatarUrl,
+          },
+        };
+        localStorage.setItem('femo_user', JSON.stringify(mergedUser));
+        return mergedUser;
+      });
     } catch (error) {
       console.error('Refresh user error:', error);
     }
