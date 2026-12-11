@@ -56,11 +56,24 @@ export const Profile: React.FC = () => {
 
     // Clean username - remove @ if present
     const cleanUsername = urlUsername?.replace(/^@/, '');
+    const normalizedProfileKey = String(cleanUsername || '').replace(/^@/, '').trim().toLowerCase();
+    const currentUserKeys = [
+        (currentUser as any)?.username,
+        (currentUser as any)?._id,
+        (currentUser as any)?.id,
+        (currentUser as any)?.userId,
+        (currentUser as any)?.femoId,
+    ].filter(Boolean).map((value: any) => String(value).replace(/^@/, '').trim().toLowerCase());
+    const loadedProfileKeys = [
+        profile?.username,
+        profile?._id,
+        profile?.id,
+        profile?.userId,
+        profile?.femoId,
+    ].filter(Boolean).map((value: any) => String(value).replace(/^@/, '').trim().toLowerCase());
     const isOwnProfile = !cleanUsername
-        || cleanUsername === currentUser?.username
-        || cleanUsername === String((currentUser as any)?._id || '')
-        || cleanUsername === String((currentUser as any)?.id || '')
-        || cleanUsername === String((currentUser as any)?.femoId || '');
+        || (Boolean(normalizedProfileKey) && currentUserKeys.includes(normalizedProfileKey))
+        || (currentUserKeys.length > 0 && loadedProfileKeys.some((key: string) => currentUserKeys.includes(key)));
 
     const loadSavedItems = async () => {
         setSavedLoading(true);
