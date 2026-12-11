@@ -8,11 +8,12 @@ interface GoLiveProps {
     isOpen: boolean;
     onClose: () => void;
     onSuccess?: (streamId: string) => void;
+    onRecordingSaved?: () => void;
 }
 
 type ChatMessage = { id: string; user: string; message: string };
 
-export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) => {
+export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRecordingSaved }) => {
     const [step, setStep] = useState<'setup' | 'streaming' | 'ended'>('setup');
     const [streamId, setStreamId] = useState('');
     const [liveVideoId, setLiveVideoId] = useState('');
@@ -65,7 +66,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
             const duration = recordingStartedAtRef.current ? Math.max(1, Math.round((Date.now() - recordingStartedAtRef.current) / 1000)) : 0;
             await api.post('/videos/live/' + streamId + '/recording', { url: recordingUrl, duration });
             setRecordingSaved(true);
-            onSuccess?.(streamId);
+            onRecordingSaved?.();
         } catch (err: any) { setError(err?.response?.data?.message || 'The live stream ended, but its recording could not be saved.'); }
     };
     useEffect(() => {
