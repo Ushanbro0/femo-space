@@ -50,9 +50,12 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         if (blob.size > 25 * 1024 * 1024) { setError('The recording is larger than the current 25 MB upload limit, so it was not saved.'); return; }
         try {
             const form = new FormData();
-            form.append('file', blob, 'femo-live-' + Date.now() + '.webm');
-            const uploaded = await api.post('/upload/file', form, { headers: { 'Content-Type': 'multipart/form-data' } });
-            const recordingUrl = uploaded.data?.url || uploaded.data?.fileUrl || uploaded.data?.path || uploaded.data?.location;
+            const extension = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('quicktime') ? 'mov' : 'webm';
+            form.append('file', blob, 'femo-live-' + Date.now() + '.' + extension);
+            // Use the Videos GridFS endpoint so recordings are stored durably, not on Render's
+            // ephemeral local filesystem. This is the same endpoint used by VideoUpload.
+            const uploaded = await api.post('/videos/upload', form);
+            const recordingUrl = uploaded.data?.url;
             if (!recordingUrl) throw new Error('Upload completed without a media URL.');
             await api.post('/videos', { title: formData.title, description: formData.description, url: recordingUrl, type: 'video', visibility: formData.visibility });
             setRecordingSaved(true);
@@ -99,8 +102,13 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         for (const track of tracks) await room.localParticipant.publishTrack(track);
         if (formData.saveAsVideo && typeof MediaRecorder !== 'undefined') {
             const recordingStream = new MediaStream(tracks.map(track => track.mediaStreamTrack));
-            const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp8,opus') ? 'video/webm;codecs=vp8,opus' : 'video/webm';
-            const recorder = new MediaRecorder(recordingStream, { mimeType });
+            const supportedMimeType = ['video/mp4;codecs=h264,aac', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']
+                .find(type => MediaRecorder.isTypeSupported(type));
+            if (!supportedMimeType) {
+                setError('This browser does not support a recording format accepted by FemoSpace.');
+                return;
+            }
+            const recorder = new MediaRecorder(recordingStream, { mimeType: supportedMimeType });
             recorder.ondataavailable = event => { if (event.data.size > 0) recordedChunksRef.current.push(event.data); };
             recorder.start(1000); recorderRef.current = recorder; recordingStartedRef.current = true;
         } else if (formData.saveAsVideo) { setError('This browser cannot record the live stream.'); }
