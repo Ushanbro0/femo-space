@@ -77,33 +77,44 @@ export const Profile: React.FC = () => {
 
     const loadSavedItems = async () => {
         setSavedLoading(true);
+
+        // Saved Posts and Saved Videos are independent APIs. A failure in one
+        // must never hide items successfully returned by the other.
+        const extractList = (input: any, preferredKeys: string[], depth = 0): any[] => {
+            if (depth > 8 || input == null) return [];
+            if (Array.isArray(input)) return input;
+            if (typeof input !== 'object') return [];
+
+            for (const key of [...preferredKeys, 'items', 'results', 'data', 'result', 'payload']) {
+                const value = input[key];
+                if (Array.isArray(value)) return value;
+                if (value && typeof value === 'object') {
+                    const nested = extractList(value, preferredKeys, depth + 1);
+                    if (nested.length > 0) return nested;
+                }
+            }
+            return [];
+        };
+
         try {
-            const [postsResponse, videosResponse] = await Promise.all([
+            const [postsResult, videosResult] = await Promise.allSettled([
                 api.get('/posts/saved?page=1&limit=100'),
                 api.get('/videos/saved?page=1&limit=100'),
             ]);
-            const extractList = (input: any): any[] => {
-                let value = input;
-                for (let depth = 0; depth < 8 && value != null; depth++) {
-                    if (Array.isArray(value)) return value;
-                    if (Array.isArray(value.posts)) return value.posts;
-                    if (Array.isArray(value.videos)) return value.videos;
-                    if (Array.isArray(value.items)) return value.items;
-                    if (Array.isArray(value.results)) return value.results;
-                    if (Array.isArray(value.data)) return value.data;
-                    if (value.data && typeof value.data === 'object') { value = value.data; continue; }
-                    if (value.result && typeof value.result === 'object') { value = value.result; continue; }
-                    if (value.payload && typeof value.payload === 'object') { value = value.payload; continue; }
-                    break;
-                }
-                return [];
-            };
-            setSavedPosts(extractList(postsResponse?.data));
-            setSavedVideos(extractList(videosResponse?.data));
-        } catch (error) {
-            console.error('Could not load saved items:', error);
-            setSavedPosts([]);
-            setSavedVideos([]);
+
+            if (postsResult.status === 'fulfilled') {
+                setSavedPosts(extractList(postsResult.value?.data, ['posts']));
+            } else {
+                console.error('Failed to load saved posts:', postsResult.reason);
+                setSavedPosts([]);
+            }
+
+            if (videosResult.status === 'fulfilled') {
+                setSavedVideos(extractList(videosResult.value?.data, ['videos']));
+            } else {
+                console.error('Failed to load saved videos:', videosResult.reason);
+                setSavedVideos([]);
+            }
         } finally {
             setSavedLoading(false);
         }
