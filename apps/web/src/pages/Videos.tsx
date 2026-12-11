@@ -33,6 +33,7 @@ import {
 import { Room, RoomEvent, Track } from 'livekit-client';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config';
+import api from '../lib/api';
 import { VideoUpload } from '../components/videos/VideoUpload';
 import { GoLive } from '../components/videos/GoLive';
 
