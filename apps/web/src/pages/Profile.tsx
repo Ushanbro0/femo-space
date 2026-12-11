@@ -27,6 +27,7 @@ export const Profile: React.FC = () => {
     const [savedPosts, setSavedPosts] = useState<any[]>([]);
     const [savedVideos, setSavedVideos] = useState<any[]>([]);
     const [savedLoading, setSavedLoading] = useState(false);
+    const [savedError, setSavedError] = useState<string | null>(null);
     const [stories, setStories] = useState<any[]>([]);
     const [followStats, setFollowStats] = useState({ followersCount: 0, followingCount: 0 });
 
@@ -77,47 +78,61 @@ export const Profile: React.FC = () => {
 
     const loadSavedItems = async () => {
         setSavedLoading(true);
+        setSavedError(null);
 
-        // Saved Posts and Saved Videos are independent APIs. A failure in one
-        // must never hide items successfully returned by the other.
-        const extractList = (input: any, preferredKeys: string[], depth = 0): any[] => {
-            if (depth > 8 || input == null) return [];
+        // API deployments have returned several envelope shapes over time.
+        // Walk the complete response tree instead of assuming a single wrapper.
+        const extractList = (input: any, preferredKeys: string[], depth = 0, seen = new Set<any>()): any[] => {
+            if (depth > 12 || input == null || typeof input !== 'object' || seen.has(input)) return [];
             if (Array.isArray(input)) return input;
-            if (typeof input !== 'object') return [];
+            seen.add(input);
 
-            for (const key of [...preferredKeys, 'items', 'results', 'data', 'result', 'payload']) {
+            for (const key of preferredKeys) {
                 const value = input[key];
                 if (Array.isArray(value)) return value;
-                if (value && typeof value === 'object') {
-                    const nested = extractList(value, preferredKeys, depth + 1);
-                    if (nested.length > 0) return nested;
-                }
+            }
+            for (const value of Object.values(input)) {
+                if (Array.isArray(value) && value.length > 0 && value.every(item => item && typeof item === 'object')) return value;
+            }
+            for (const value of Object.values(input)) {
+                const nested = extractList(value, preferredKeys, depth + 1, seen);
+                if (nested.length > 0) return nested;
             }
             return [];
         };
 
-        try {
-            const [postsResult, videosResult] = await Promise.allSettled([
-                api.get('/posts/saved?page=1&limit=100'),
-                api.get('/videos/saved?page=1&limit=100'),
-            ]);
+        const failures: string[] = [];
+        const [postsResult, videosResult] = await Promise.allSettled([
+            api.get('/posts/saved?page=1&limit=100'),
+            api.get('/videos/saved?page=1&limit=100'),
+        ]);
 
-            if (postsResult.status === 'fulfilled') {
-                setSavedPosts(extractList(postsResult.value?.data, ['posts']));
-            } else {
-                console.error('Failed to load saved posts:', postsResult.reason);
-                setSavedPosts([]);
+        if (postsResult.status === 'fulfilled') {
+            const rows = extractList(postsResult.value?.data, ['savedPosts', 'posts', 'items', 'results', 'records', 'docs']);
+            setSavedPosts(rows);
+            if (!Array.isArray(postsResult.value?.data) && rows.length === 0) {
+                console.warn('Saved posts API returned an unrecognized/empty response:', postsResult.value?.data);
             }
-
-            if (videosResult.status === 'fulfilled') {
-                setSavedVideos(extractList(videosResult.value?.data, ['videos']));
-            } else {
-                console.error('Failed to load saved videos:', videosResult.reason);
-                setSavedVideos([]);
-            }
-        } finally {
-            setSavedLoading(false);
+        } else {
+            console.error('Failed to load saved posts:', postsResult.reason);
+            setSavedPosts([]);
+            failures.push('Saved posts could not be loaded');
         }
+
+        if (videosResult.status === 'fulfilled') {
+            const rows = extractList(videosResult.value?.data, ['savedVideos', 'videos', 'items', 'results', 'records', 'docs']);
+            setSavedVideos(rows);
+            if (!Array.isArray(videosResult.value?.data) && rows.length === 0) {
+                console.warn('Saved videos API returned an unrecognized/empty response:', videosResult.value?.data);
+            }
+        } else {
+            console.error('Failed to load saved videos:', videosResult.reason);
+            setSavedVideos([]);
+            failures.push('Saved videos could not be loaded');
+        }
+
+        if (failures.length) setSavedError(failures.join(' and ') + '. Please refresh and try again.');
+        setSavedLoading(false);
     };
 
     useEffect(() => {
@@ -593,7 +608,10 @@ export const Profile: React.FC = () => {
                                 {savedLoading ? (
                                     <div className={styles.gridPlaceholder}><p>Loading saved items...</p></div>
                                 ) : (!savedPosts.length && !savedVideos.length) ? (
-                                    <div className={styles.gridPlaceholder}><p>No saved items yet</p></div>
+                                    <div className={styles.gridPlaceholder}>
+                                        <p>{savedError || 'No saved items yet'}</p>
+                                        <button type="button" onClick={() => void loadSavedItems()} className="mt-3 text-blue-500 font-semibold">Try again</button>
+                                    </div>
                                 ) : (
                                     <>
                                         {savedPosts.length > 0 && (
