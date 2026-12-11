@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
@@ -64,6 +65,8 @@ interface Video {
 
 export const Videos = () => {
     const { t } = useTranslation();
+    const location = useLocation();
+    const navigate = useNavigate();
     const { user, token } = useAuth();
     const [activeTab, setActiveTab] = useState<'reels' | 'videos' | 'live'>('reels');
     const [videos, setVideos] = useState<Video[]>([]);
@@ -81,8 +84,12 @@ export const Videos = () => {
     const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
 
     useEffect(() => {
-        fetchVideos(activeTab);
-    }, [activeTab]);
+        const params = new URLSearchParams(location.search);
+        const requestedTab = params.get('tab');
+        if (requestedTab === 'videos' || requestedTab === 'reels' || requestedTab === 'live') setActiveTab(requestedTab);
+    }, [location.search]);
+
+    useEffect(() => { fetchVideos(activeTab); }, [activeTab]);
 
     const fetchVideos = async (type: string) => {
         setLoading(true);
