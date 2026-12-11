@@ -83,7 +83,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         return () => window.clearInterval(timer);
     }, [step, streamId]);
     const stopMedia = async () => {
-        await finishRecording();
+        // Cleanup must never be blocked by a failed recording upload.
+        try { await finishRecording(); } catch { /* The caller surfaces the save failure. */ }
         roomRef.current?.removeAllListeners();
         await roomRef.current?.disconnect();
         roomRef.current = null;
@@ -296,6 +297,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
                         <h3 className="text-2xl font-bold text-white mb-2">Stream Ended</h3>
                         <p className="text-gray-400">{viewers} concurrent viewers at the end of the broadcast.</p>
                         {recordingSaved && <p className="mt-2 text-green-400 text-sm font-semibold">Recording saved to your Videos and main feed.</p>}
+                        {error && <p role="alert" className="mt-3 text-red-400 text-sm">{error}</p>}
+                        {!recordingSaved && !error && formData.saveAsVideo && <p className="mt-2 text-amber-300 text-sm">Recording save was not confirmed.</p>}
                         <button onClick={handleClose} className="mt-6 px-6 py-3 bg-blue-600 text-white rounded-lg font-semibold">Close</button>
                     </div>}
                 </motion.div>
