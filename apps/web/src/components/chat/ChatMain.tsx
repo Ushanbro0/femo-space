@@ -38,7 +38,9 @@ export const ChatMain: React.FC<ChatMainProps> = ({
 
     const getOtherParticipant = (chat: Chat) => {
         if (!chat.participants) return {} as Participant;
-        return chat.participants.find(p => p._id !== (user?.id || (user as any)._id)) || chat.participants[0];
+        const currentId = String(user?.id || (user as any)?._id || '');
+        const normalized = chat.participants.map((entry: any) => entry?.user || entry?.profile || entry).filter(Boolean);
+        return normalized.find((p: any) => String(p._id || p.id || p.userId || '') !== currentId) || normalized[0] || ({} as Participant);
     };
 
     const handleSend = (e: React.FormEvent) => {
@@ -71,11 +73,9 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     }
 
     const other = getOtherParticipant(selectedChat);
-    const title = selectedChat.name || `${other?.firstName || ''} ${other?.lastName || ''}`;
-    const defaultAvatar = selectedChat.type === 'support'
-        ? '/icons/Favicon.png'
-        : `https://i.pravatar.cc/150?u=${other?._id || 'unknown'}`;
-    const image = selectedChat.avatar || other?.avatarUrl || defaultAvatar;
+    const participantName = [other?.firstName, other?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
+    const title = selectedChat.name || participantName;
+    const image = selectedChat.avatar || other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';
 
     return (
         <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full w-full overflow-hidden bg-gray-50/30 dark:bg-[#080d1a] relative">
@@ -86,7 +86,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                         <ArrowLeft size={20} />
                     </button>
                     <div className="relative">
-                        <img src={image} className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700" />
+                        <img src={image} alt={participantName} onError={(event) => { event.currentTarget.src = '/icons/Favicon.png'; }} className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700" />
                         <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full"></div>
                     </div>
                     <div>
