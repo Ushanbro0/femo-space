@@ -432,13 +432,13 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
         const normalizedMedia = post.media.map((item: any) => {
             const rawUrl = typeof item === 'string' ? item : (item?.url || item?.src || item?.fileUrl || item?.mediaUrl || '');
             const rawType = typeof item === 'string' ? '' : String(item?.type || item?.mediaType || '').toLowerCase();
-            const url = rawUrl && rawUrl.startsWith('/') ? API_BASE_URL.replace(/\\/$/, '') + rawUrl : rawUrl;
+            const url = rawUrl && rawUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + rawUrl : rawUrl;
             const type = ['image', 'photo', 'picture'].includes(rawType) ? 'image'
                 : ['video', 'reel'].includes(rawType) ? 'video' : rawType;
             return { ...((typeof item === 'object' && item) || {}), url, type };
         }).filter((item: any) => Boolean(item.url));
-        const imageMedia = normalizedMedia.filter((m: any) => m.type === 'image' || (!m.type && /\\.(jpe?g|png|gif|webp|avif)(\\?|$)/i.test(m.url)));
-        const videoMedia = normalizedMedia.filter((m: any) => m.type === 'video' || (!m.type && /\\.(mp4|webm|mov|m4v)(\\?|$)/i.test(m.url)));
+        const imageMedia = normalizedMedia.filter((m: any) => m.type === 'image' || (!m.type && /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(m.url)));
+        const videoMedia = normalizedMedia.filter((m: any) => m.type === 'video' || (!m.type && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.url)));
         const liveMedia = videoMedia.filter((m: any) => m.metadata?.liveStreamId);
         const regularVideoMedia = videoMedia.filter((m: any) => !m.metadata?.liveStreamId);
         const imageUrls = imageMedia.map((m: any) => m.url);
