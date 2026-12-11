@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { UserPlus, UserCheck } from 'lucide-react';
 import api from '../lib/api';
@@ -13,78 +13,82 @@ interface FollowButtonProps {
 }
 
 export const FollowButton: React.FC<FollowButtonProps> = ({
-    userId,
-    initialFollowing = false,
-    onFollowChange,
-    size = 'md',
-    variant = 'solid'
+    userId, initialFollowing = false, onFollowChange, size = 'md', variant = 'solid'
 }) => {
     const { user: currentUser } = useAuth();
     const [isFollowing, setIsFollowing] = useState(initialFollowing);
     const [isLoading, setIsLoading] = useState(false);
+    const [hasResolvedStatus, setHasResolvedStatus] = useState(false);
+    const requestVersion = useRef(0);
     const currentUserId = String(currentUser?.id || (currentUser as any)?._id || '');
     const targetUserId = String(userId || '');
-    // Only seed state when the target profile changes. Do not resync from a possibly stale
-    // parent prop on every render; the server follow-status endpoint is authoritative.
-    useEffect(() => { setIsFollowing(initialFollowing); }, [targetUserId]);
 
     const readFollowState = (payload: any): boolean | null => {
         const candidates = [
-            payload?.data?.data?.isFollowing,
-            payload?.data?.isFollowing,
-            payload?.isFollowing,
-            payload?.data?.data?.following,
-            payload?.data?.following,
+            payload?.data?.data?.isFollowing, payload?.data?.isFollowing, payload?.isFollowing,
+            payload?.data?.data?.following, payload?.data?.following,
         ];
-        const value = candidates.find((item) => typeof item === 'boolean');
+        const value = candidates.find(item => typeof item === 'boolean');
         return typeof value === 'boolean' ? value : null;
     };
 
-    const refreshFollowState = async () => {
-        const response = await api.get(`/follows/${targetUserId}/is-following`);
-        const following = readFollowState(response);
-        if (following === null) throw new Error('Follow status response did not contain isFollowing');
-        setIsFollowing(following);
-        return following;
-    };
-
-    // Check if already following on mount
     useEffect(() => {
-        if (!currentUser || !targetUserId || currentUserId === targetUserId) return;
-        
-        const checkFollowing = async () => {
+        const version = ++requestVersion.current;
+        let cancelled = false;
+        setHasResolvedStatus(false);
+        if (!currentUser || !targetUserId || currentUserId === targetUserId) {
+            setIsFollowing(false);
+            setHasResolvedStatus(true);
+            return () => { cancelled = true; };
+        }
+        const loadStatus = async () => {
             try {
-                await refreshFollowState();
-            } catch (err) {
-                console.error('Failed to check follow status', err);
+                const response = await api.get(`/follows/${targetUserId}/is-following`);
+                const status = readFollowState(response);
+                if (status === null) throw new Error('Follow status response did not contain a boolean state');
+                if (!cancelled && requestVersion.current === version) {
+                    setIsFollowing(status);
+                    onFollowChange?.(status);
+                }
+            } catch (error) {
+                console.error('Failed to load follow status', error);
+                // Keep the last known state; do not incorrectly reset to Follow on a network error.
+            } finally {
+                if (!cancelled && requestVersion.current === version) setHasResolvedStatus(true);
             }
         };
-
-        checkFollowing();
+        void loadStatus();
+        return () => { cancelled = true; };
     }, [targetUserId, currentUserId]);
 
     const handleToggle = async () => {
-        if (!currentUser || !targetUserId || currentUserId === targetUserId) return;
-
+        if (!currentUser || !targetUserId || currentUserId === targetUserId || isLoading || !hasResolvedStatus) return;
         setIsLoading(true);
         try {
             const nextFollowing = !isFollowing;
-            if (nextFollowing) {
-                await api.post(`/follows/${targetUserId}`);
-            } else {
-                await api.delete(`/follows/${targetUserId}`);
-            }
+            if (nextFollowing) await api.post(`/follows/${targetUserId}`);
+            else await api.delete(`/follows/${targetUserId}`);
+            // Reflect the successful mutation immediately, then reconcile with server truth.
             setIsFollowing(nextFollowing);
             onFollowChange?.(nextFollowing);
+            const response = await api.get(`/follows/${targetUserId}/is-following`);
+            const confirmed = readFollowState(response);
+            if (confirmed === null) throw new Error('Follow status response did not contain a boolean state');
+            setIsFollowing(confirmed);
+            onFollowChange?.(confirmed);
+        } catch (error) {
+            console.error('Failed to update follow state', error);
             try {
-                const confirmedState = await refreshFollowState();
-                onFollowChange?.(confirmedState);
+                const response = await api.get(`/follows/${targetUserId}/is-following`);
+                const confirmed = readFollowState(response);
+                if (confirmed !== null) {
+                    setIsFollowing(confirmed);
+                    onFollowChange?.(confirmed);
+                }
             } catch (refreshError) {
-                console.warn('Follow saved; status refresh will retry on next mount', refreshError);
+                console.error('Could not reconcile follow state', refreshError);
             }
-        } catch (err) {
-            console.error('Failed to toggle follow', err);
-            const message = (err as any)?.response?.data?.message || (err as Error)?.message || 'Please try again.';
+            const message = (error as any)?.response?.data?.message || (error as Error)?.message || 'Please try again.';
             window.alert(`Could not update follow status: ${message}`);
         } finally {
             setIsLoading(false);
@@ -94,76 +98,29 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
     if (!currentUser || !targetUserId || currentUserId === targetUserId) return null;
 
     const sizeClasses = {
-        sm: 'px-3 py-1.5 text-xs gap-1',
-        md: 'px-4 py-2 text-sm gap-1.5',
-        lg: 'px-6 py-3 text-base gap-2'
+        sm: 'px-3 py-1.5 text-xs gap-1', md: 'px-4 py-2 text-sm gap-1.5', lg: 'px-6 py-3 text-base gap-2'
     };
-
     const baseClasses = sizeClasses[size];
+    const buttonContent = isLoading || !hasResolvedStatus
+        ? <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
+        : isFollowing
+            ? <><UserCheck size={16} /><span>Following</span></>
+            : <><UserPlus size={16} /><span>Follow</span></>;
 
-    if (variant === 'outline') {
-        return (
-            <motion.button
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                onClick={handleToggle}
-                disabled={isLoading}
-                className={`flex items-center font-bold rounded-xl transition-all border-2 ${
-                    isFollowing
-                        ? 'border-blue-500 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20'
-                        : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-blue-500 hover:text-blue-500'
-                } ${baseClasses} disabled:opacity-50`}
-            >
-                {isLoading ? (
-                    <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-                ) : (
-                    <>
-                        {isFollowing ? (
-                            <>
-                                <UserCheck size={16} />
-                                <span>Following</span>
-                            </>
-                        ) : (
-                            <>
-                                <UserPlus size={16} />
-                                <span>Follow</span>
-                            </>
-                        )}
-                    </>
-                )}
-            </motion.button>
-        );
-    }
+    const className = variant === 'outline'
+        ? `flex items-center font-bold rounded-xl transition-all border-2 ${isFollowing
+            ? 'border-blue-500 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20'
+            : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-blue-500 hover:text-blue-500'} ${baseClasses} disabled:opacity-50`
+        : `flex items-center font-bold rounded-xl transition-all ${baseClasses} ${isFollowing
+            ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600'
+            : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30'} disabled:opacity-50`;
 
     return (
-        <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={handleToggle}
-            disabled={isLoading}
-            className={`flex items-center font-bold rounded-xl transition-all ${baseClasses} ${
-                isFollowing
-                    ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600'
-                    : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30'
-            } disabled:opacity-50`}
-        >
-            {isLoading ? (
-                <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
-            ) : (
-                <>
-                    {isFollowing ? (
-                        <>
-                            <UserCheck size={16} />
-                            <span>Following</span>
-                        </>
-                    ) : (
-                        <>
-                            <UserPlus size={16} />
-                            <span>Follow</span>
-                        </>
-                    )}
-                </>
-            )}
+        <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
+            onClick={handleToggle} disabled={isLoading || !hasResolvedStatus}
+            aria-pressed={isFollowing} aria-label={isFollowing ? 'Following' : 'Follow'}
+            className={className}>
+            {buttonContent}
         </motion.button>
     );
 };
