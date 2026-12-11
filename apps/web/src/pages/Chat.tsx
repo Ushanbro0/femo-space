@@ -190,7 +190,7 @@ export const Chat = () => {
     const fetchChats = async () => {
         try {
             const data = await chatService.getChats();
-            const loadedChats = data || [];
+            const loadedChats = Array.isArray(data) ? data : ((data as any)?.chats || (data as any)?.items || (data as any)?.data || []);
             setChats(loadedChats);
             const requestedChatId = new URLSearchParams(window.location.search).get('chatId');
             if (requestedChatId) {
@@ -368,7 +368,7 @@ export const Chat = () => {
     };
 
     return (
-        <div className="flex flex-col h-[calc(100dvh-58px)] md:h-[calc(100dvh-64px)] min-h-0 w-full max-w-full bg-white dark:bg-[#0f172a] overflow-hidden">
+        <div className="flex flex-col h-[calc(100dvh-176px-env(safe-area-inset-bottom))] md:h-[calc(100dvh-140px)] min-h-0 w-full max-w-full bg-white dark:bg-[#0f172a] overflow-hidden">
             {/* Tab Bar */}
             <div className="flex items-center justify-center w-full min-w-0 px-2 sm:px-4 py-2 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-[#0f172a] shrink-0">
                 <div className="flex w-full max-w-xl min-w-0 p-1 gap-1 bg-gray-100 dark:bg-gray-800 rounded-xl">
