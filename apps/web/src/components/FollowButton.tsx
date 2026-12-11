@@ -97,26 +97,22 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
 
     if (!currentUser || !targetUserId || currentUserId === targetUserId) return null;
 
-    const sizeClasses = {
-        sm: 'px-3 py-1.5 text-xs gap-1', md: 'px-4 py-2 text-sm gap-1.5', lg: 'px-6 py-3 text-base gap-2'
-    };
-    const baseClasses = sizeClasses[size];
+    // One shared visual treatment across feed cards, profile headers and every
+    // other surface. Keep the legacy props in the interface for compatibility,
+    // but never let a caller render a different Follow button style or size.
+    const baseClasses = 'px-4 py-2 text-sm gap-1.5';
     const buttonContent = isLoading || !hasResolvedStatus
         ? <div className="w-4 h-4 border-2 border-current/30 border-t-current rounded-full animate-spin" />
         : isFollowing
             ? <><UserCheck size={16} /><span>Following</span></>
             : <><UserPlus size={16} /><span>Follow</span></>;
 
-    const className = variant === 'outline'
-        ? `flex items-center font-bold rounded-xl transition-all border-2 ${isFollowing
-            ? 'border-blue-500 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20'
-            : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-blue-500 hover:text-blue-500'} ${baseClasses} disabled:opacity-50`
-        : `flex items-center font-bold rounded-xl transition-all ${baseClasses} ${isFollowing
-            ? 'bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-200 hover:bg-gray-300 dark:hover:bg-gray-600'
-            : 'bg-blue-600 hover:bg-blue-700 text-white shadow-lg shadow-blue-500/30'} disabled:opacity-50`;
+    const className = `inline-flex items-center justify-center whitespace-nowrap font-bold rounded-xl transition-colors border-2 ${baseClasses} ${isFollowing
+        ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700 hover:border-blue-700'
+        : 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700 hover:border-blue-700'} disabled:opacity-50`;
 
     return (
-        <motion.button whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
+        <motion.button
             onClick={handleToggle} disabled={isLoading || !hasResolvedStatus}
             aria-pressed={isFollowing} aria-label={isFollowing ? 'Following' : 'Follow'}
             className={className}>
