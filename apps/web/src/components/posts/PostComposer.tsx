@@ -81,9 +81,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
                 if (item.file) {
                     const formData = new FormData();
                     formData.append('file', item.file);
-                    const { data } = await api.post('/upload/file', formData, {
-                        headers: { 'Content-Type': 'multipart/form-data' }
-                    });
+                    const { data } = await api.post('/videos/upload', formData);
                     uploadedMedia.push({
                         url: data?.url || data?.fileUrl || data?.path || data?.location,
                         type: item.type
