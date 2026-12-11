@@ -106,7 +106,7 @@ export const Videos = () => {
     const fetchVideos = async (type: string) => {
         setLoading(true);
         try {
-            const endpoint = type === 'reels' ? '/videos/reels' : type === 'videos' ? '/videos' : '/videos/live';
+            const endpoint = type === 'reels' ? '/videos/reels' : type === 'videos' ? '/videos?type=video' : '/videos/live';
             const response = await fetch(`${API_BASE_URL}${endpoint}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
@@ -144,7 +144,7 @@ export const Videos = () => {
                         views: Number(row.views ?? metrics.views ?? 0),
                         isLive: Boolean(row.isLive),
                     };
-                }).filter((row: Video) => Boolean(row.videoUrl) || row.isLive));
+                }).filter((row: Video) => row.type === type.slice(0, -1) && (Boolean(row.videoUrl) || row.isLive)));
             }
         } catch (err) {
             console.error('Fetch videos error:', err);
