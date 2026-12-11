@@ -1,6 +1,6 @@
 import { Injectable, ConflictException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { User, UserDocument } from './schemas/user.schema';
 import { CreateUserDto } from './dto/create-user.dto';
 import { LegalService } from '../legal/legal.service';
@@ -16,30 +16,19 @@ export class UsersService {
         const existingUser = await this.userModel.findOne({ email: createUserDto.email });
         if (existingUser) throw new ConflictException('Email already exists');
         const createdUser = new this.userModel({
-            email: createUserDto.email,
-            passwordHash,
+            email: createUserDto.email, passwordHash,
             profile: {
-                firstName: createUserDto.firstName,
-                lastName: createUserDto.lastName,
-                birthday: new Date(createUserDto.birthday),
-                gender: createUserDto.gender,
-                country: createUserDto.country,
+                firstName: createUserDto.firstName, lastName: createUserDto.lastName,
+                birthday: new Date(createUserDto.birthday), gender: createUserDto.gender, country: createUserDto.country,
             },
-            security: { loginAttempts: 0 },
-            termsAccepted: createUserDto.termsAccepted,
-            privacyAccepted: createUserDto.privacyAccepted,
-            username: this.generateHandle(createUserDto),
-            roles: ['user'],
-            isUnder18: this.calculateIsUnder18(new Date(createUserDto.birthday)),
+            security: { loginAttempts: 0 }, termsAccepted: createUserDto.termsAccepted,
+            privacyAccepted: createUserDto.privacyAccepted, username: this.generateHandle(createUserDto),
+            roles: ['user'], isUnder18: this.calculateIsUnder18(new Date(createUserDto.birthday)),
         });
         const user = await createdUser.save();
         await this.legalService.acceptLegal({
-            userId: user._id.toString(),
-            termsVersion: '1.0.0',
-            privacyVersion: '1.0.0',
-            language: 'en',
-            ip: 'unknown',
-            device: 'unknown',
+            userId: user._id.toString(), termsVersion: '1.0.0', privacyVersion: '1.0.0',
+            language: 'en', ip: 'unknown', device: 'unknown',
         });
         return user;
     }
@@ -49,6 +38,9 @@ export class UsersService {
     }
 
     async findById(id: string): Promise<UserDocument | null> {
+        // System identities (for example "sys-admin") are not MongoDB ObjectIds.
+        // Return null rather than allowing Mongoose to throw a CastError.
+        if (typeof id !== 'string' || !Types.ObjectId.isValid(id)) return null;
         return this.userModel.findById(id).exec();
     }
 
@@ -62,6 +54,7 @@ export class UsersService {
     }
 
     async update(id: string, updateData: Partial<User>): Promise<UserDocument | null> {
+        if (typeof id !== 'string' || !Types.ObjectId.isValid(id)) throw new BadRequestException('Invalid user ID');
         const updates: Record<string, any> = { ...(updateData as Record<string, any>) };
         if (typeof updates.username === 'string') {
             const username = updates.username.trim().replace(/^@/, '').toLowerCase();
@@ -69,8 +62,7 @@ export class UsersService {
                 throw new BadRequestException('Username must be 3–30 characters and contain only letters, numbers or underscores');
             }
             const existing = await this.userModel.findOne({
-                _id: { $ne: id },
-                username: { $in: [username, `@${username}`] },
+                _id: { $ne: id }, username: { $in: [username, `@${username}`] },
             }).select('_id').lean().exec();
             if (existing) throw new ConflictException('Username is already taken');
             updates.username = username;
