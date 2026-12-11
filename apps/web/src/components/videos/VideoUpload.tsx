@@ -48,8 +48,8 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             return;
         }
 
-        // Match the backend's current 25MB upload limit; never advertise a larger size than the API accepts.
-        const maxSize = 25 * 1024 * 1024;
+        // Match the backend's current 100MB upload limit; never advertise a larger size than the API accepts.
+        const maxSize = 100 * 1024 * 1024;
         if (file.size > maxSize) {
             alert(`File too large. Max size: ${maxSize / (1024 * 1024)}MB`);
             return;
@@ -217,7 +217,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                                         >
                                             <Film size={32} className="mx-auto mb-2 text-white" />
                                             <div className="text-white font-bold">Video</div>
-                                            <div className="text-gray-400 text-sm">Up to 25MB</div>
+                                            <div className="text-gray-400 text-sm">Up to 100MB</div>
                                         </button>
                                         <button
                                             onClick={() => setType('reel')}
@@ -242,7 +242,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                                             Click to upload or drag and drop
                                         </p>
                                         <p className="text-gray-400 text-sm">
-                                            MP4, WebM, or MOV (max 25MB)
+                                            MP4, WebM, or MOV (max 100MB)
                                         </p>
                                     </div>
 
