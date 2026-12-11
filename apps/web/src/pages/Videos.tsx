@@ -735,12 +735,6 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                     </div>
                 )}
 
-                {/* Play Button Overlay — shown when not hovered */}
-                <div className={`absolute inset-0 flex items-center justify-center transition-all ${isHovered ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'}`}>
-                    <div className="w-16 h-16 bg-blue-600 rounded-full flex items-center justify-center shadow-2xl shadow-blue-500/50 scale-110">
-                        <Play size={24} className="text-white fill-white ml-1" />
-                    </div>
-                </div>
             </div>
 
             <div className="p-6 space-y-4">
