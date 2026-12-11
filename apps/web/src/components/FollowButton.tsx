@@ -21,6 +21,7 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
 }) => {
     const { user: currentUser } = useAuth();
     const [isFollowing, setIsFollowing] = useState(initialFollowing);
+    useEffect(() => { setIsFollowing(initialFollowing); }, [initialFollowing, targetUserId]);
     const [isLoading, setIsLoading] = useState(false);
     const currentUserId = String(currentUser?.id || (currentUser as any)?._id || '');
     const targetUserId = String(userId || '');
@@ -71,10 +72,18 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
             } else {
                 await api.delete(`/follows/${targetUserId}`);
             }
-            const confirmedState = await refreshFollowState();
-            onFollowChange?.(confirmedState);
+            setIsFollowing(nextFollowing);
+            onFollowChange?.(nextFollowing);
+            try {
+                const confirmedState = await refreshFollowState();
+                onFollowChange?.(confirmedState);
+            } catch (refreshError) {
+                console.warn('Follow saved; status refresh will retry on next mount', refreshError);
+            }
         } catch (err) {
             console.error('Failed to toggle follow', err);
+            const message = (err as any)?.response?.data?.message || (err as Error)?.message || 'Please try again.';
+            window.alert(`Could not update follow status: ${message}`);
         } finally {
             setIsLoading(false);
         }
