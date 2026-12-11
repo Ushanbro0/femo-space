@@ -216,19 +216,35 @@ const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void
     const videoRef = useRef<HTMLVideoElement>(null);
     const [playing, setPlaying] = useState(false);
     const [muted, setMuted] = useState(true);
+    const [videoFailed, setVideoFailed] = useState(false);
 
     useEffect(() => {
         const el = videoRef.current;
         if (!el) return;
+        let isVisible = false;
+        const tryAutoplay = () => {
+            if (!isVisible || !el.isConnected || el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+            el.muted = true;
+            void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+        };
+        const onLoaded = () => tryAutoplay();
+        const onError = () => setVideoFailed(true);
+        el.addEventListener('loadeddata', onLoaded);
+        el.addEventListener('canplay', onLoaded);
+        el.addEventListener('error', onError);
         const observer = new IntersectionObserver(entries => {
             const entry = entries[0];
-            if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
-                el.muted = true;
-                void el.play().catch(() => setPlaying(false));
-            } else el.pause();
-        }, { threshold: [0, 0.6, 1] });
+            isVisible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.35);
+            if (isVisible) tryAutoplay();
+            else { el.pause(); setPlaying(false); }
+        }, { threshold: [0, 0.35, 0.6, 1] });
         observer.observe(el);
-        return () => observer.disconnect();
+        return () => {
+            observer.disconnect();
+            el.removeEventListener('loadeddata', onLoaded);
+            el.removeEventListener('canplay', onLoaded);
+            el.removeEventListener('error', onError);
+        };
     }, [src]);
 
     const toggle = (e: React.MouseEvent) => {
@@ -254,14 +270,22 @@ const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void
         <div className="relative aspect-video group cursor-pointer" onClick={onOpen}>
             <video
                 ref={videoRef}
+                key={src}
                 src={src}
                 className="w-full h-full object-cover"
                 muted={muted}
+                autoPlay
+                preload="auto"
                 loop
                 playsInline
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
             />
+            {videoFailed && (
+                <div className="absolute inset-0 flex items-center justify-center bg-gray-900 text-white text-sm">
+                    This video could not be loaded. Please try again.
+                </div>
+            )}
             {/* Play/Pause overlay */}
             <AnimatePresence>
                 {!playing && (
