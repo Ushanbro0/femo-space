@@ -76,6 +76,7 @@ export const Videos = () => {
     const [uploadOpen, setUploadOpen] = useState(false);
     const [goLiveOpen, setGoLiveOpen] = useState(false);
     const [selectedLive, setSelectedLive] = useState<Video | null>(null);
+    const [selectedVideo, setSelectedVideo] = useState<Video | null>(null);
     const [commentsVideo, setCommentsVideo] = useState<Video | null>(null);
     const [comments, setComments] = useState<any[]>([]);
     const [commentText, setCommentText] = useState('');
@@ -90,6 +91,17 @@ export const Videos = () => {
     }, [location.search]);
 
     useEffect(() => { fetchVideos(activeTab); }, [activeTab]);
+
+    // Open the exact feed video after navigation to /videos?video=<id>.
+    useEffect(() => {
+        const requestedVideoId = new URLSearchParams(location.search).get('video');
+        if (!requestedVideoId || !videos.length) return;
+        const match = videos.find(item => item._id === requestedVideoId);
+        if (match) {
+            if (match.isLive) setSelectedLive(match);
+            else setSelectedVideo(match);
+        }
+    }, [videos, location.search]);
 
     const fetchVideos = async (type: string) => {
         setLoading(true);
@@ -340,6 +352,7 @@ export const Videos = () => {
                 onSuccess={() => fetchVideos(activeTab)}
                 defaultType={activeTab === 'reels' ? 'reel' : 'video'}
             />
+            {selectedVideo && <div className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center p-3 sm:p-6" onClick={() => { setSelectedVideo(null); navigate('/videos?tab=' + activeTab, { replace: true }); }}><button className="absolute top-4 right-4 z-10 rounded-full bg-white/10 p-3 text-white" onClick={() => { setSelectedVideo(null); navigate('/videos?tab=' + activeTab, { replace: true }); }} aria-label="Close video"><X size={24} /></button><div className="w-full max-w-5xl" onClick={e => e.stopPropagation()}><video key={selectedVideo._id} src={selectedVideo.videoUrl} poster={selectedVideo.thumbnailUrl || undefined} controls autoPlay playsInline className="w-full max-h-[82dvh] rounded-xl bg-black" /><h2 className="mt-3 text-white text-lg font-bold">{selectedVideo.title}</h2><p className="text-gray-300 text-sm">{selectedVideo.description}</p></div></div>}
             <LiveViewer video={selectedLive} token={token || ''} onClose={() => setSelectedLive(null)} />
             {commentsVideo && <div className="fixed inset-0 z-[80] bg-black/80 flex items-end sm:items-center justify-center p-0 sm:p-4">
                 <div className="w-full sm:max-w-lg max-h-[85dvh] bg-[#111827] rounded-t-2xl sm:rounded-2xl border border-white/10 flex flex-col">
@@ -644,7 +657,7 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
             whileHover={{ y: -10 }}
             onHoverStart={() => setIsHovered(true)}
             onHoverEnd={() => setIsHovered(false)}
-            onClick={video.isLive ? onJoin : undefined}
+            onClick={video.isLive ? onJoin : () => { const url = new URL(window.location.href); url.searchParams.set('video', video._id); window.history.replaceState({}, '', url.toString()); window.dispatchEvent(new PopStateEvent('popstate')); }}
             className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-[40px] overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
         >
             <div className="relative aspect-video">
