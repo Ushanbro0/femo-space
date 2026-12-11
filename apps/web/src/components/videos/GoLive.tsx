@@ -47,7 +47,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         const chunks = recordedChunksRef.current; recordedChunksRef.current = [];
         if (!formData.saveAsVideo || chunks.length === 0) return;
         const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
-        if (blob.size > 25 * 1024 * 1024) { setError('The recording is larger than the current 25 MB upload limit, so it was not saved.'); return; }
+        if (blob.size > 100 * 1024 * 1024) { setError('The recording is larger than the current 100 MB upload limit, so it was not saved.'); return; }
         try {
             const form = new FormData();
             const extension = blob.type.includes('mp4') ? 'mp4' : blob.type.includes('quicktime') ? 'mov' : 'webm';
