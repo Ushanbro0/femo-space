@@ -195,6 +195,13 @@ export const Videos = () => {
         if (title === null || !title.trim()) return;
         const description = window.prompt('Edit video description', video.description || '');
         if (description === null) return;
+        const tagsInput = window.prompt('Edit tags (comma separated)', (video as any).tags?.join(', ') || '');
+        if (tagsInput === null) return;
+        const category = window.prompt('Edit category', (video as any).category || 'entertainment');
+        if (category === null) return;
+        const visibilityInput = window.prompt('Visibility: public, unlisted, or private', (video as any).visibility || 'public');
+        if (visibilityInput === null) return;
+        const visibility = ['public', 'unlisted', 'private'].includes(visibilityInput.trim().toLowerCase()) ? visibilityInput.trim().toLowerCase() : 'public';
         const chooseThumbnail = window.confirm('Would you like to add or replace this video thumbnail now? Choose Cancel to save text changes only.');
         let thumbnailUrl: string | undefined;
         if (chooseThumbnail) {
@@ -223,7 +230,7 @@ export const Videos = () => {
             const response = await fetch(API_BASE_URL + '/videos/' + video._id, {
                 method: 'PATCH',
                 headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ title: title.trim(), description, ...(thumbnailUrl ? { thumbnailUrl } : {}) })
+                body: JSON.stringify({ title: title.trim(), description, tags: tagsInput.split(',').map(tag => tag.trim()).filter(Boolean), category: category.trim(), visibility, ...(thumbnailUrl ? { thumbnailUrl } : {}) })
             });
             if (!response.ok) throw new Error('Update failed');
             await fetchVideos(activeTab);
@@ -443,6 +450,9 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
             <video
                 ref={videoRef}
                 src={video.videoUrl || (video as any).url}
+                poster={video.thumbnailUrl || undefined}
+                preload="metadata"
+                onCanPlay={() => { if (containerRef.current && videoRef.current && containerRef.current.getBoundingClientRect().top < window.innerHeight) void videoRef.current.play().catch(() => undefined); }}
                 className="h-full w-full object-contain"
                 loop
                 muted={isMuted}
