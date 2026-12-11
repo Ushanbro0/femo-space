@@ -6,7 +6,7 @@ import {
     CheckCircle, Globe, Lock,
     Users, Send, Play, Volume2, VolumeX, Maximize2,
     X, Link2, Facebook, Twitter, Copy, Check,
-    ChevronLeft, ChevronRight, ZoomIn
+    ChevronLeft, ChevronRight, ZoomIn, MoreVertical, EyeOff, Trash2
 } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 import api from '../../lib/api';
@@ -329,6 +329,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     useEffect(() => { setIsSaved(Boolean(post.isSaved)); }, [post._id, post.isSaved]);
     const [userVoteOption, setUserVoteOption] = useState<number | null>(null);
     const [showShareMenu, setShowShareMenu] = useState(false);
+    const [showOwnerMenu, setShowOwnerMenu] = useState(false);
     const [lightboxImages, setLightboxImages] = useState<string[] | null>(null);
     const [lightboxStart, setLightboxStart] = useState(0);
     const shareButtonRef = useRef<HTMLButtonElement>(null);
@@ -356,6 +357,27 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
             setIsSaved(Boolean(data.saved));
         } catch (err) {
             console.error('Failed to save post', err);
+        }
+    };
+
+    const handleHidePost = () => {
+        const ownerId = String(post.ownerId?._id || post.ownerId || currentUser?.id || 'unknown');
+        const key = `femo:hidden-posts:${ownerId}`;
+        const hidden: string[] = JSON.parse(localStorage.getItem(key) || '[]');
+        if (!hidden.includes(String(post._id))) localStorage.setItem(key, JSON.stringify([...hidden, String(post._id)]));
+        setShowOwnerMenu(false);
+        onUpdate?.();
+    };
+
+    const handleDeletePost = async () => {
+        if (!window.confirm('Delete this post permanently? This cannot be undone.')) return;
+        try {
+            await api.delete(`/posts/${post._id}`);
+            setShowOwnerMenu(false);
+            onUpdate?.();
+        } catch (error) {
+            console.error('Failed to delete post', error);
+            alert('Could not delete this post. Please try again.');
         }
     };
 
@@ -421,7 +443,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
         const owner = post.ownerId;
         const avatar = owner?.profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${owner?.username}`;
         const name = owner?.profile ? `${owner.profile.firstName} ${owner.profile.lastName}` : owner?.username || 'Femo User';
-        const isOwner = currentUser?.username === owner?.username;
+        const isOwner = Boolean(currentUser && (currentUser.username === owner?.username || String(currentUser.id || currentUser._id) === String(owner?._id)));
 
         return (
             <div className="flex items-center justify-between w-full">
@@ -450,6 +472,17 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                 </div>
 
                 <div className="flex items-center gap-2">
+                    {isOwner && (
+                        <div className="relative">
+                            <button type="button" aria-label="Post options" onClick={() => setShowOwnerMenu(value => !value)} className="p-2 rounded-full text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"><MoreVertical size={19} /></button>
+                            <AnimatePresence>
+                                {showOwnerMenu && <motion.div initial={{opacity:0, y:6}} animate={{opacity:1, y:0}} exit={{opacity:0, y:6}} className="absolute right-0 top-full mt-1 w-44 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1e293b] shadow-xl z-50 p-1">
+                                    <button type="button" onClick={handleHidePost} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"><EyeOff size={16}/> Hide post</button>
+                                    <button type="button" onClick={handleDeletePost} className="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"><Trash2 size={16}/> Delete post</button>
+                                </motion.div>}
+                            </AnimatePresence>
+                        </div>
+                    )}
                     {!isOwner && currentUser && (
                         <FollowButton userId={owner?._id} size="sm" variant="outline" />
                     )}
