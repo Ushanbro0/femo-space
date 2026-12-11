@@ -33,6 +33,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
     const recordingStartedRef = useRef(false);
     const recordingStartedAtRef = useRef<number>(0);
     const videoRef = useRef<HTMLVideoElement>(null);
+    const recordingTracksRef = useRef<MediaStreamTrack[]>([]);
+    const recordingFinalizedRef = useRef(false);
 
     useEffect(() => {
         if (step !== 'streaming' || !videoRef.current) return;
@@ -40,7 +42,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         if (camera) camera.attach(videoRef.current);
     }, [step]);
     const finishRecording = async () => {
-        if (!formData.saveAsVideo) return;
+        if (!formData.saveAsVideo || recordingFinalizedRef.current) return;
         const recorder = recorderRef.current;
         if (!recordingStartedRef.current || !recorder) {
             throw new Error('Recording did not start in this browser. The live was not recorded.');
@@ -56,6 +58,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         }
         recorderRef.current = null;
         recordingStartedRef.current = false;
+        recordingFinalizedRef.current = true;
         const chunks = recordedChunksRef.current;
         recordedChunksRef.current = [];
         const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
@@ -69,6 +72,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         if (!recordingUrl) throw new Error('The upload completed without returning a playable media URL.');
         const duration = recordingStartedAtRef.current ? Math.max(1, Math.round((Date.now() - recordingStartedAtRef.current) / 1000)) : 1;
         await api.post('/videos/live/' + streamId + '/recording', { url: recordingUrl, duration });
+        recordingTracksRef.current.forEach(track => track.stop());
+        recordingTracksRef.current = [];
         setRecordingSaved(true);
         onRecordingSaved?.();
     };
@@ -90,6 +95,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         roomRef.current = null;
         localTracksRef.current.forEach(track => track.stop());
         localTracksRef.current = [];
+        recordingTracksRef.current.forEach(track => track.stop());
+        recordingTracksRef.current = [];
         if (videoRef.current) videoRef.current.srcObject = null;
     };
 
@@ -116,7 +123,10 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
             if (typeof MediaRecorder === 'undefined') throw new Error('This browser does not support live recording. Update Chrome before starting a stream.');
             const mediaTracks = tracks.map(track => track.mediaStreamTrack).filter(track => track.readyState === 'live');
             if (!mediaTracks.some(track => track.kind === 'video')) throw new Error('Camera track is unavailable; recording cannot start.');
-            const recordingStream = new MediaStream(mediaTracks);
+            // Clone capture tracks so LiveKit mute/unpublish/cleanup cannot interrupt the local archive.
+            const recordingTracks = mediaTracks.map(track => track.clone());
+            recordingTracksRef.current = recordingTracks;
+            const recordingStream = new MediaStream(recordingTracks);
             const supportedMimeType = ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=h264,aac', 'video/mp4']
                 .find(type => MediaRecorder.isTypeSupported(type));
             if (!supportedMimeType) throw new Error('This browser has no supported MP4/WebM recording format. Update Chrome and try again.');
@@ -124,10 +134,11 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
             recordedChunksRef.current = [];
             recorder.onerror = () => setError('Browser recording error: the live may not be saved as a video.');
             recorder.ondataavailable = event => { if (event.data && event.data.size > 0) recordedChunksRef.current.push(event.data); };
-            recorder.start(1000);
+            recorder.start(500);
             if (recorder.state !== 'recording') throw new Error('The browser did not start recording this live stream.');
             recorderRef.current = recorder;
             recordingStartedRef.current = true;
+            recordingFinalizedRef.current = false;
             recordingStartedAtRef.current = Date.now();
         }
         const cameraTrack = tracks.find(track => track.kind === Track.Kind.Video);
@@ -156,6 +167,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         } catch (err: any) {
             if (createdStreamId) await api.post('/videos/live/' + createdStreamId + '/end').catch(() => undefined);
             await stopMedia();
+            recordingTracksRef.current.forEach(track => track.stop());
+            recordingTracksRef.current = [];
             const message = err?.response?.data?.message || err?.message || 'Unable to start the live broadcast. Check camera/microphone permission and try again.';
             setError(Array.isArray(message) ? message.join(' ') : String(message));
         } finally {
