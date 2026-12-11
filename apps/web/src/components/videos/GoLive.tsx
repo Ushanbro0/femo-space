@@ -47,6 +47,8 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         if (!recordingStartedRef.current || !recorder) {
             throw new Error('Recording did not start in this browser. The live was not recorded.');
         }
+        // Freeze the duration when the broadcaster presses End, before recorder finalization/upload delay.
+        const duration = recordingStartedAtRef.current ? Math.max(0.1, (Date.now() - recordingStartedAtRef.current) / 1000) : 1;
         if (recorder.state !== 'inactive') {
             await new Promise<void>((resolve, reject) => {
                 const timeout = window.setTimeout(() => reject(new Error('Timed out while finalizing the live recording.')), 15000);
@@ -70,7 +72,6 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
         const uploaded = await api.post('/videos/upload', form);
         const recordingUrl = uploaded.data?.url;
         if (!recordingUrl) throw new Error('The upload completed without returning a playable media URL.');
-        const duration = recordingStartedAtRef.current ? Math.max(1, Math.round((Date.now() - recordingStartedAtRef.current) / 1000)) : 1;
         await api.post('/videos/live/' + streamId + '/recording', { url: recordingUrl, duration });
         recordingTracksRef.current.forEach(track => track.stop());
         recordingTracksRef.current = [];
