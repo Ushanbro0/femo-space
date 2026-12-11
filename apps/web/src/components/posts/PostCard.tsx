@@ -432,7 +432,12 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
         const normalizedMedia = post.media.map((item: any) => {
             const rawUrl = typeof item === 'string' ? item : (item?.url || item?.src || item?.fileUrl || item?.mediaUrl || '');
             const rawType = typeof item === 'string' ? '' : String(item?.type || item?.mediaType || '').toLowerCase();
-            const url = rawUrl && rawUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + rawUrl : rawUrl;
+            const apiBase = API_BASE_URL.replace(/\/$/, '');
+            const url = rawUrl
+                ? rawUrl.startsWith('/') ? apiBase + rawUrl
+                    : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(rawUrl) ? apiBase + rawUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
+                        : rawUrl
+                : '';
             const type = ['image', 'photo', 'picture'].includes(rawType) ? 'image'
                 : ['video', 'reel'].includes(rawType) ? 'video' : rawType;
             return { ...((typeof item === 'object' && item) || {}), url, type };
