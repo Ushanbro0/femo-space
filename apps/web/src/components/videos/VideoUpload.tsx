@@ -43,7 +43,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
         if (!file) return;
 
         // Validate video
-        if (!['video/mp4', 'video/webm', 'video/quicktime'].includes(file.type)) {
+        if (!(file.type.startsWith('video/') || /\.(mp4|webm|mov|m4v|mkv|ogv|3gp)$/i.test(file.name))) {
             alert('Please select a video file');
             return;
         }
@@ -63,7 +63,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
             const duration = Number.isFinite(probe.duration) ? probe.duration : 0;
             URL.revokeObjectURL(probeUrl);
             if (!duration) { alert('Unable to read this video duration.'); return; }
-            const detectedType: 'reel' | 'video' = duration <= 90 ? 'reel' : 'video';
+            const detectedType: 'reel' | 'video' = duration < 90 ? 'reel' : 'video';
             setType(detectedType);
             setVideoFile(file);
             setVideoPreview(URL.createObjectURL(file));
@@ -125,7 +125,7 @@ export const VideoUpload: React.FC<VideoUploadProps> = ({
                 title: formData.title,
                 description: formData.description,
                 url: videoUpload.url,
-                thumbnailUrl: thumbnailUrl || videoUpload.url,
+                ...(thumbnailUrl ? { thumbnailUrl } : {}),
                 type: type,
                 tags: formData.tags.split(',').map(t => t.trim()).filter(Boolean),
                 visibility: formData.visibility,
