@@ -30,6 +30,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
     const recorderRef = useRef<MediaRecorder | null>(null);
     const recordedChunksRef = useRef<Blob[]>([]);
     const recordingStartedRef = useRef(false);
+    const recordingStartedAtRef = useRef<number>(0);
     const videoRef = useRef<HTMLVideoElement>(null);
 
     useEffect(() => {
@@ -41,7 +42,11 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         const recorder = recorderRef.current;
         if (!recordingStartedRef.current || !recorder) return;
         if (recorder.state !== 'inactive') {
-            await new Promise<void>(resolve => { recorder.addEventListener('stop', () => resolve(), { once: true }); recorder.stop(); });
+            await new Promise<void>(resolve => {
+                recorder.addEventListener('stop', () => resolve(), { once: true });
+                try { recorder.requestData(); } catch { /* The final dataavailable event is still emitted by stop(). */ }
+                recorder.stop();
+            });
         }
         recorderRef.current = null; recordingStartedRef.current = false;
         const chunks = recordedChunksRef.current; recordedChunksRef.current = [];
@@ -57,8 +62,10 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
             const uploaded = await api.post('/videos/upload', form);
             const recordingUrl = uploaded.data?.url;
             if (!recordingUrl) throw new Error('Upload completed without a media URL.');
-            await api.post('/videos', { title: formData.title, description: formData.description, url: recordingUrl, type: 'video', visibility: formData.visibility });
+            const duration = recordingStartedAtRef.current ? Math.max(1, Math.round((Date.now() - recordingStartedAtRef.current) / 1000)) : 0;
+            await api.post('/videos/live/' + streamId + '/recording', { url: recordingUrl, duration });
             setRecordingSaved(true);
+            onSuccess?.(streamId);
         } catch (err: any) { setError(err?.response?.data?.message || 'The live stream ended, but its recording could not be saved.'); }
     };
     useEffect(() => {
@@ -110,7 +117,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
             }
             const recorder = new MediaRecorder(recordingStream, { mimeType: supportedMimeType });
             recorder.ondataavailable = event => { if (event.data.size > 0) recordedChunksRef.current.push(event.data); };
-            recorder.start(1000); recorderRef.current = recorder; recordingStartedRef.current = true;
+            recorder.start(1000); recorderRef.current = recorder; recordingStartedRef.current = true; recordingStartedAtRef.current = Date.now();
         } else if (formData.saveAsVideo) { setError('This browser cannot record the live stream.'); }
         const cameraTrack = tracks.find(track => track.kind === Track.Kind.Video);
         if (cameraTrack && videoRef.current) cameraTrack.attach(videoRef.current);
@@ -224,7 +231,7 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
                         </label>
                         <label className="flex items-center gap-3 bg-white/5 p-4 rounded-lg text-white text-sm">
                             <input type="checkbox" checked={formData.saveAsVideo} onChange={e => setFormData({ ...formData, saveAsVideo: e.target.checked })} className="accent-red-600 w-5 h-5" />
-                            Save stream as video after ending (recording requires LiveKit Egress setup)
+                            Save stream recording to Videos after ending
                         </label>
                         <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 text-sm text-gray-300">
                             Your camera and microphone will be published through LiveKit. Allow browser permissions when prompted. Viewer chat and participant counts use the LiveKit room.
