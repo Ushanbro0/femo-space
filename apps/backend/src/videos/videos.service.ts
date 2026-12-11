@@ -1,6 +1,6 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Video, VideoDocument } from './schemas/video.schema';
 import { LiveStream, LiveStreamDocument } from './schemas/live-stream.schema';
 import { StudioScene, StudioSceneDocument, StudioSession, StudioSessionDocument } from './schemas/studio.schema';
@@ -88,7 +88,10 @@ export class VideosService implements OnModuleInit {
 
     async findAll(requesterId: string, queryDto: VideoQueryDto) {
         const { type, page = 1, limit = 10, search, tags, trending } = queryDto;
-        const user = await this.usersService.findById(requesterId);
+        // Some legacy/demo sessions use non-ObjectId identifiers (for example `sys-admin`).
+        // Do not let those identifiers cause a CastError and fail every Videos Hub request.
+        const requesterIsObjectId = typeof requesterId === 'string' && Types.ObjectId.isValid(requesterId);
+        const user = requesterIsObjectId ? await this.usersService.findById(requesterId) : null;
         const isMinor = user?.isUnder18 || false;
 
         const query: any = {};
