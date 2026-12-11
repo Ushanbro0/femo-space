@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { profileService } from '../services/profile.service';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../lib/api';
+import { API_BASE_URL } from '../config';
 import { PostCard } from '../components/posts/PostCard';
 import { FollowButton } from '../components/FollowButton';
 import { PostComposer } from '../components/posts/PostComposer';
@@ -205,6 +206,14 @@ export const Profile: React.FC = () => {
             </div>
         );
     }
+
+    const resolveProfileVideoUrl = (value: string) => {
+        if (!value) return '';
+        const base = API_BASE_URL.replace(/\\/$/, '');
+        if (value.startsWith('/')) return base + value;
+        if (/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\\//i.test(value)) return base + value.replace(/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?/i, '');
+        return value;
+    };
 
     const tabs = [
         { id: 'posts', label: 'Posts', icon: <Image size={18} /> },
@@ -481,7 +490,7 @@ export const Profile: React.FC = () => {
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                                 {profileVideos.filter((item: any) => item.type === 'video' && !item.isLive && (item.videoUrl || item.url)).length ? profileVideos.filter((item: any) => item.type === 'video' && !item.isLive && (item.videoUrl || item.url)).map((item: any) => (
                                     <button key={item._id} onClick={() => navigate(`/videos?video=${encodeURIComponent(item._id)}&tab=videos`)} className="relative aspect-video rounded-xl overflow-hidden bg-black text-left">
-                                        <video src={item.videoUrl || item.url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                                        <video src={resolveProfileVideoUrl(item.videoUrl || item.url)} muted playsInline preload="metadata" className="w-full h-full object-cover" />
                                         <span className="absolute bottom-2 left-2 right-2 text-white text-xs font-bold drop-shadow truncate">{item.title || 'Video'}</span>
                                     </button>
                                 )) : <div className={styles.gridPlaceholder + ' col-span-full'}><p>No videos yet</p></div>}
