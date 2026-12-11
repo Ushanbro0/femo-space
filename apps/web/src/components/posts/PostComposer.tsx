@@ -57,6 +57,15 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
         setPollOptions(newOptions);
     };
 
+    const getVideoDuration = (file: File): Promise<number> => new Promise((resolve) => {
+        const objectUrl = URL.createObjectURL(file);
+        const probe = document.createElement('video');
+        probe.preload = 'metadata';
+        probe.onloadedmetadata = () => { const duration = Number.isFinite(probe.duration) ? probe.duration : 0; URL.revokeObjectURL(objectUrl); resolve(duration); };
+        probe.onerror = () => { URL.revokeObjectURL(objectUrl); resolve(0); };
+        probe.src = objectUrl;
+    });
+
     const handleSubmit = async () => {
         const postContent = content.trim();
         if (!postContent && media.length === 0) {
@@ -82,11 +91,16 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
                 }
             }
 
+            // Short videos (90 seconds or less) are Reels as well as feed posts.
+            const videoFile = media.find((item: any) => item.type === 'video' && item.file)?.file as File | undefined;
+            const videoDuration = videoFile ? await getVideoDuration(videoFile) : 0;
+            const isShortReel = Boolean(videoFile && videoDuration > 0 && videoDuration <= 90);
+
             // 2. Create post
             const payload = {
                 ownerType: 'user',
-                ownerId: (user as any)?.id || (user as any)?.['_id'], // Robust owner ID check
-                type: showPoll ? 'poll' : (uploadedMedia.length > 0 ? (type === 'video' ? 'video' : 'image') : 'text'),
+                ownerId: (user as any)?.id || (user as any)?.['_id'],
+                type: showPoll ? 'poll' : (uploadedMedia.length > 0 ? (type === 'video' ? (isShortReel ? 'reel' : 'video') : 'image') : 'text'),
                 content: postContent,
                 visibility,
                 media: uploadedMedia.map(m => ({ url: m.url, type: m.type })),
@@ -106,7 +120,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
                             title: postContent ? postContent.slice(0, 80) : 'Video Post',
                             description: postContent || undefined,
                             url: vid.url,
-                            type: 'video',
+                            type: isShortReel ? 'reel' : 'video',
                             visibility: visibility === 'public' ? 'public' : 'private',
                         });
                     } catch (videoErr) {
