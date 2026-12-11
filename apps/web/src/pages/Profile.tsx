@@ -24,6 +24,9 @@ export const Profile: React.FC = () => {
     const [profile, setProfile] = useState<any>(null);
     const [posts, setPosts] = useState<any[]>([]);
     const [profileVideos, setProfileVideos] = useState<any[]>([]);
+    const [savedPosts, setSavedPosts] = useState<any[]>([]);
+    const [savedVideos, setSavedVideos] = useState<any[]>([]);
+    const [savedLoading, setSavedLoading] = useState(false);
     const [stories, setStories] = useState<any[]>([]);
     const [followStats, setFollowStats] = useState({ followersCount: 0, followingCount: 0 });
 
@@ -124,6 +127,36 @@ export const Profile: React.FC = () => {
                 } catch (videoError) {
                     console.error('Failed to load profile Reels/Videos:', videoError);
                     setProfileVideos([]);
+                }
+
+                // Load every saved item type for the private Saved profile tab.
+                if (isOwnProfile) {
+                    setSavedLoading(true);
+                    try {
+                        const [savedPostsResponse, savedVideosResponse] = await Promise.all([
+                            api.get('/posts/saved?limit=100'),
+                            api.get('/videos/saved?limit=100'),
+                        ]);
+                        const unwrapSaved = (value: any, depth = 0): any[] => {
+                            if (depth > 5 || value == null) return [];
+                            if (Array.isArray(value)) return value;
+                            if (Array.isArray(value.data)) return value.data;
+                            if (Array.isArray(value.videos)) return value.videos;
+                            if (Array.isArray(value.posts)) return value.posts;
+                            if (Array.isArray(value.items)) return value.items;
+                            if (value.data && typeof value.data === 'object') return unwrapSaved(value.data, depth + 1);
+                            if (value.result && typeof value.result === 'object') return unwrapSaved(value.result, depth + 1);
+                            return [];
+                        };
+                        setSavedPosts(unwrapSaved(savedPostsResponse?.data));
+                        setSavedVideos(unwrapSaved(savedVideosResponse?.data));
+                    } catch (savedError) {
+                        console.error('Failed to load saved items:', savedError);
+                        setSavedPosts([]);
+                        setSavedVideos([]);
+                    } finally {
+                        setSavedLoading(false);
+                    }
                 }
 
                 // Fetch stories
@@ -521,8 +554,36 @@ export const Profile: React.FC = () => {
                             </div>
                         )}
                         {activeTab === 'saved' && (
-                            <div className={styles.gridPlaceholder}>
-                                <p>No saved items yet</p>
+                            <div className="space-y-6">
+                                {savedLoading ? (
+                                    <div className={styles.gridPlaceholder}><p>Loading saved items...</p></div>
+                                ) : (!savedPosts.length && !savedVideos.length) ? (
+                                    <div className={styles.gridPlaceholder}><p>No saved items yet</p></div>
+                                ) : (
+                                    <>
+                                        {savedPosts.length > 0 && (
+                                            <section>
+                                                <h3 className="font-semibold text-base mb-3">Saved Posts</h3>
+                                                <div className="flex flex-col gap-4">
+                                                    {savedPosts.map((item: any) => <PostCard key={item._id} post={item} />)}
+                                                </div>
+                                            </section>
+                                        )}
+                                        {savedVideos.length > 0 && (
+                                            <section>
+                                                <h3 className="font-semibold text-base mb-3">Saved Videos & Reels</h3>
+                                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+                                                    {savedVideos.map((item: any) => (
+                                                        <button key={item._id} onClick={() => navigate(`/videos?video=${encodeURIComponent(item._id)}&tab=${item.type === 'reel' ? 'reels' : item.type === 'live' ? 'live' : 'videos'}`)} className="relative aspect-[9/16] rounded-xl overflow-hidden bg-black text-left">
+                                                            <video src={resolveProfileVideoUrl(item.videoUrl || item.url)} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                                                            <span className="absolute bottom-2 left-2 right-2 text-white text-xs font-bold drop-shadow truncate">{item.title || (item.type === 'reel' ? 'Reel' : 'Video')}</span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            </section>
+                                        )}
+                                    </>
+                                )}
                             </div>
                         )}
                     </motion.div>
