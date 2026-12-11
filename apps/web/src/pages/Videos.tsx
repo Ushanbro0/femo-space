@@ -101,7 +101,11 @@ export const Videos = () => {
                     const metrics = row.metrics || {};
                     return {
                         ...row,
-                        videoUrl: mediaUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + mediaUrl : mediaUrl,
+                        videoUrl: mediaUrl
+                            ? mediaUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + mediaUrl
+                                : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(mediaUrl) ? API_BASE_URL.replace(/\/$/, '') + mediaUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
+                                    : mediaUrl
+                            : '',
                         creator: {
                             _id: creatorRow._id || row.creatorId || '',
                             username: creatorRow.username || 'femo-user',
