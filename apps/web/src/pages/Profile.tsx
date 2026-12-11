@@ -51,7 +51,8 @@ export const Profile: React.FC = () => {
     const avatarInputRef = React.useRef<HTMLInputElement>(null);
     const coverInputRef = React.useRef<HTMLInputElement>(null);
 
-    const [showPostComposer, setShowPostComposer] = useState(false); // To toggle composer if needed
+    const [showPostComposer, setShowPostComposer] = useState(false);
+    const [showProfileActions, setShowProfileActions] = useState(false); // To toggle composer if needed
     // Or simpler: just navigate to home with query param? No, better to have a button.
     // Actually, Profile page usually doesn't have a composer INLINE, but maybe a button.
 
@@ -259,6 +260,35 @@ export const Profile: React.FC = () => {
         }
     };
 
+    const getDirectChat = async () => {
+        const targetUserId = String(profile?._id || profile?.id || '');
+        if (!targetUserId) {
+            alert('මෙම පරිශීලකයාගේ ගිණුම සොයාගත නොහැක.');
+            return;
+        }
+        try {
+            const response = await api.post('/chat', { participants: [targetUserId], type: 'direct' });
+            const payload = response.data?.data?.data ?? response.data?.data ?? response.data;
+            const chatId = payload?._id || payload?.id;
+            if (!chatId) throw new Error('Chat could not be created or retrieved');
+            navigate(`/chat?chatId=${encodeURIComponent(String(chatId))}`);
+        } catch (err) {
+            console.error('Could not open direct chat:', err);
+            alert('Chat එක විවෘත කළ නොහැක. නැවත උත්සාහ කරන්න.');
+        }
+    };
+
+    const copyProfileLink = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            setShowProfileActions(false);
+            alert('Profile link copied!');
+        } catch (err) {
+            console.error('Could not copy profile link:', err);
+            handleShare();
+        }
+    };
+
     const handleShare = async () => {
         const shareData = {
             title: `Check out ${profile.profile?.firstName}'s space on Femo`,
@@ -414,8 +444,20 @@ export const Profile: React.FC = () => {
                             ) : (
                                 <>
                                     <FollowButton userId={profile._id || profile.id} size="md" variant="solid" onFollowChange={() => loadFollowStats(String(profile.username || profile.femoId || profile._id || profile.id))} />
-                                    <button className={styles.secondaryBtn}><MessageCircle size={18} /></button>
-                                    <button className={styles.secondaryBtn}><MoreHorizontal size={18} /></button>
+                                    <button type="button" className={styles.secondaryBtn} onClick={getDirectChat} title="Message" aria-label="Message">
+                                        <MessageCircle size={18} />
+                                    </button>
+                                    <div className="relative">
+                                        <button type="button" className={styles.secondaryBtn} onClick={() => setShowProfileActions(value => !value)} title="More profile actions" aria-label="More profile actions" aria-expanded={showProfileActions}>
+                                            <MoreHorizontal size={18} />
+                                        </button>
+                                        {showProfileActions && (
+                                            <div className="absolute right-0 top-full mt-2 z-50 min-w-48 rounded-xl border border-gray-200 bg-white p-2 text-gray-800 shadow-xl dark:border-gray-700 dark:bg-gray-900 dark:text-white">
+                                                <button type="button" onClick={() => { setShowProfileActions(false); void handleShare(); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800">Share profile</button>
+                                                <button type="button" onClick={() => void copyProfileLink()} className="block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-gray-100 dark:hover:bg-gray-800">Copy profile link</button>
+                                            </div>
+                                        )}
+                                    </div>
                                 </>
                             )}
                         </div>
