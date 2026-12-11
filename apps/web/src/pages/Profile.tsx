@@ -97,18 +97,30 @@ export const Profile: React.FC = () => {
                     setPosts([]);
                 }
 
-                // Fetch this profile owner's published Reels and Videos, independently of the all-posts feed.
+                // Load the owner's complete video library once, then split it into Reels and Videos
+                // in this profile only. The main Videos tab is intentionally not changed.
                 try {
-                    const [reelsResponse, videosResponse] = await Promise.all([
-                        api.get(`/videos/reels?creatorId=${encodeURIComponent(String(ownerId))}&limit=100`),
-                        api.get(`/videos?creatorId=${encodeURIComponent(String(ownerId))}&limit=100`),
-                    ]);
-                    const unwrap = (response: any) => {
-                        const payload = response?.data;
-                        const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : Array.isArray(payload?.data?.data) ? payload.data.data : [];
-                        return rows;
+                    const videosResponse = await api.get(`/videos?creatorId=${encodeURIComponent(String(ownerId))}`);
+                    const unwrapRows = (value: any, depth = 0): any[] => {
+                        if (depth > 5 || value == null) return [];
+                        if (Array.isArray(value)) return value;
+                        if (Array.isArray(value.data)) return value.data;
+                        if (Array.isArray(value.videos)) return value.videos;
+                        if (Array.isArray(value.items)) return value.items;
+                        if (Array.isArray(value.results)) return value.results;
+                        if (value.data && typeof value.data === 'object') return unwrapRows(value.data, depth + 1);
+                        if (value.result && typeof value.result === 'object') return unwrapRows(value.result, depth + 1);
+                        return [];
                     };
-                    setProfileVideos([...unwrap(reelsResponse), ...unwrap(videosResponse)].filter((item: any) => String(item.creatorId?._id || item.creatorId || item.creator?._id || '') === String(ownerId)));
+                    const rows = unwrapRows(videosResponse?.data);
+                    const ownerVideos = rows.filter((item: any) => {
+                        const creator = item.creatorId?._id || item.creatorId || item.creator?._id || item.creator?.id;
+                        return String(creator || '') === String(ownerId)
+                            && !item.isLive
+                            && typeof (item.videoUrl || item.url) === 'string'
+                            && Boolean(item.videoUrl || item.url);
+                    });
+                    setProfileVideos(ownerVideos);
                 } catch (videoError) {
                     console.error('Failed to load profile Reels/Videos:', videoError);
                     setProfileVideos([]);
