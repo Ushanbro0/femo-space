@@ -85,7 +85,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
                         headers: { 'Content-Type': 'multipart/form-data' }
                     });
                     uploadedMedia.push({
-                        url: data.url,
+                        url: data?.url || data?.fileUrl || data?.path || data?.location,
                         type: item.type
                     });
                 }
@@ -109,6 +109,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
                 status: 'published'
             };
 
+            if (uploadedMedia.some((item: any) => !item.url)) throw new Error('Media upload completed without a usable file URL.');
             const postResponse = await api.post('/posts', payload);
 
             // Auto-register videos to the Videos tab
