@@ -106,6 +106,11 @@ export const Videos = () => {
                                 : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(mediaUrl) ? API_BASE_URL.replace(/\/$/, '') + mediaUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
                                     : mediaUrl
                             : '',
+                        thumbnailUrl: row.thumbnailUrl
+                            ? row.thumbnailUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + row.thumbnailUrl
+                                : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(row.thumbnailUrl) ? API_BASE_URL.replace(/\/$/, '') + row.thumbnailUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
+                                    : row.thumbnailUrl
+                            : '',
                         creator: {
                             _id: creatorRow._id || row.creatorId || '',
                             username: creatorRow.username || 'femo-user',
