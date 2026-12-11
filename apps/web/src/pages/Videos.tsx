@@ -195,8 +195,36 @@ export const Videos = () => {
         if (title === null || !title.trim()) return;
         const description = window.prompt('Edit video description', video.description || '');
         if (description === null) return;
+        const chooseThumbnail = window.confirm('Would you like to add or replace this video thumbnail now? Choose Cancel to save text changes only.');
+        let thumbnailUrl: string | undefined;
+        if (chooseThumbnail) {
+            const file = await new Promise<File | null>(resolve => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = 'image/jpeg,image/png,image/webp';
+                input.onchange = () => resolve(input.files?.[0] || null);
+                input.click();
+            });
+            if (file) {
+                if (file.size > 5 * 1024 * 1024) { alert('Thumbnail must be 5MB or smaller.'); return; }
+                const form = new FormData();
+                form.append('file', file, file.name);
+                try {
+                    const { data } = await api.post('/videos/upload', form);
+                    thumbnailUrl = data?.url || data?.fileUrl || data?.path || data?.location;
+                    if (!thumbnailUrl) throw new Error('Thumbnail upload did not return a URL.');
+                } catch (error: any) {
+                    alert(error?.response?.data?.message || 'Thumbnail upload failed. Your video was not changed.');
+                    return;
+                }
+            }
+        }
         try {
-            const response = await fetch(API_BASE_URL + '/videos/' + video._id, { method: 'PATCH', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ title: title.trim(), description }) });
+            const response = await fetch(API_BASE_URL + '/videos/' + video._id, {
+                method: 'PATCH',
+                headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ title: title.trim(), description, ...(thumbnailUrl ? { thumbnailUrl } : {}) })
+            });
             if (!response.ok) throw new Error('Update failed');
             await fetchVideos(activeTab);
         } catch (error) { console.error(error); alert('Unable to update this video.'); }
@@ -640,17 +668,16 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
         return () => observer.disconnect();
     }, []);
 
-    // Autoplay preview when hovered AND in view
+    // Autoplay muted previews whenever the card is visible (including touch/mobile devices).
     useEffect(() => {
-        if (!videoRef.current) return;
-        if (isHovered && isInView) {
-            videoRef.current.currentTime = 0;
-            videoRef.current.play().catch(() => {});
+        const media = videoRef.current;
+        if (!media) return;
+        if (isInView) {
+            void media.play().catch(() => undefined);
         } else {
-            videoRef.current.pause();
-            videoRef.current.currentTime = 0;
+            media.pause();
         }
-    }, [isHovered, isInView]);
+    }, [isInView, video.videoUrl]);
 
     return (
         <motion.div
@@ -662,21 +689,20 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
             className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-[40px] overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
         >
             <div className="relative aspect-video">
-                {/* Thumbnail shown when not hovered */}
-                <img
-                    src={video.thumbnailUrl || (video.type === 'live' ? 'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=500&q=80' : 'https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?w=500&q=80')}
-                    alt={video.title}
-                    className={`absolute inset-0 w-full h-full object-cover transition-all duration-700 ${isHovered ? 'opacity-0 scale-105' : 'grayscale-[20%] group-hover:grayscale-0'}`}
-                />
-                {/* Autoplay video preview on hover */}
+                {/* Use the creator's thumbnail only when one exists; otherwise the real video is the preview. */}
                 {!video.isLive && <video
                     ref={videoRef}
                     src={video.videoUrl}
-                    className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${isHovered ? 'opacity-100' : 'opacity-0'}`}
+                    poster={video.thumbnailUrl || undefined}
+                    className="absolute inset-0 w-full h-full object-cover"
                     muted
+                    autoPlay
                     loop
                     playsInline
+                    preload="metadata"
+                    onCanPlay={() => { if (isInView && videoRef.current) void videoRef.current.play().catch(() => undefined); }}
                 />}
+                {video.isLive && video.thumbnailUrl && <img src={video.thumbnailUrl} alt={video.title} className="absolute inset-0 w-full h-full object-cover" />}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-transparent to-transparent opacity-60 group-hover:opacity-40 transition-opacity" />
 
                 {/* Badge Overlay */}
