@@ -51,8 +51,10 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess }) =>
         try {
             const form = new FormData();
             form.append('file', blob, 'femo-live-' + Date.now() + '.webm');
-            const uploaded = await api.post('/videos/upload', form);
-            await api.post('/videos', { title: formData.title, description: formData.description, url: uploaded.data.url, type: 'video', visibility: formData.visibility });
+            const uploaded = await api.post('/upload/file', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+            const recordingUrl = uploaded.data?.url || uploaded.data?.fileUrl || uploaded.data?.path || uploaded.data?.location;
+            if (!recordingUrl) throw new Error('Upload completed without a media URL.');
+            await api.post('/videos', { title: formData.title, description: formData.description, url: recordingUrl, type: 'video', visibility: formData.visibility });
             setRecordingSaved(true);
         } catch (err: any) { setError(err?.response?.data?.message || 'The live stream ended, but its recording could not be saved.'); }
     };
