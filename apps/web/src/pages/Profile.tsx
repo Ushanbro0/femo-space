@@ -209,9 +209,11 @@ export const Profile: React.FC = () => {
 
     const resolveProfileVideoUrl = (value: string) => {
         if (!value) return '';
-        const base = API_BASE_URL.replace(/\\/$/, '');
+        const base = API_BASE_URL.replace(/\/$/, '');
         if (value.startsWith('/')) return base + value;
-        if (/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\\//i.test(value)) return base + value.replace(/^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?/i, '');
+        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(value)) {
+            return base + value.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '');
+        }
         return value;
     };
 
