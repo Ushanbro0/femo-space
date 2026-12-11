@@ -25,7 +25,7 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
     const currentUserId = String(currentUser?.id || (currentUser as any)?._id || '');
     const targetUserId = String(userId || '');
 
-    const readFollowState = (payload: any): boolean => {
+    const readFollowState = (payload: any): boolean | null => {
         const candidates = [
             payload?.data?.data?.isFollowing,
             payload?.data?.isFollowing,
@@ -34,12 +34,13 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
             payload?.data?.following,
         ];
         const value = candidates.find((item) => typeof item === 'boolean');
-        return value === true;
+        return typeof value === 'boolean' ? value : null;
     };
 
     const refreshFollowState = async () => {
         const response = await api.get(`/follows/${targetUserId}/is-following`);
         const following = readFollowState(response);
+        if (following === null) throw new Error('Follow status response did not contain isFollowing');
         setIsFollowing(following);
         return following;
     };
@@ -64,14 +65,14 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
 
         setIsLoading(true);
         try {
-            if (isFollowing) {
-                await api.delete(`/follows/${targetUserId}`);
-                await refreshFollowState();
-            } else {
+            const nextFollowing = !isFollowing;
+            if (nextFollowing) {
                 await api.post(`/follows/${targetUserId}`);
-                await refreshFollowState();
+            } else {
+                await api.delete(`/follows/${targetUserId}`);
             }
-            onFollowChange?.(await refreshFollowState());
+            const confirmedState = await refreshFollowState();
+            onFollowChange?.(confirmedState);
         } catch (err) {
             console.error('Failed to toggle follow', err);
         } finally {
