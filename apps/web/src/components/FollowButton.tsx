@@ -80,29 +80,14 @@ export const FollowButton: React.FC<FollowButtonProps> = ({
             const nextFollowing = !isFollowing;
             if (nextFollowing) await api.post(`/follows/${targetUserId}`);
             else await api.delete(`/follows/${targetUserId}`);
-            // Reflect the successful mutation immediately, then reconcile with server truth.
+            // The POST/DELETE succeeded, so update immediately from that authoritative result.
+            // Avoid an extra GET here: it needlessly consumes the global rate limit.
             setIsFollowing(nextFollowing);
             onFollowChange?.(nextFollowing);
             window.dispatchEvent(new CustomEvent('femo:follow-state', { detail: { userId: targetUserId, isFollowing: nextFollowing } }));
-            const response = await api.get(`/follows/${targetUserId}/is-following`, { params: { _t: Date.now() }, headers: { 'Cache-Control': 'no-cache' } });
-            const confirmed = readFollowState(response);
-            if (confirmed === null) throw new Error('Follow status response did not contain a boolean state');
-            setIsFollowing(confirmed);
-            onFollowChange?.(confirmed);
-            window.dispatchEvent(new CustomEvent('femo:follow-state', { detail: { userId: targetUserId, isFollowing: confirmed } }));
         } catch (error) {
             console.error('Failed to update follow state', error);
-            try {
-                const response = await api.get(`/follows/${targetUserId}/is-following`);
-                const confirmed = readFollowState(response);
-                if (confirmed !== null) {
-                    setIsFollowing(confirmed);
-                    onFollowChange?.(confirmed);
-                    window.dispatchEvent(new CustomEvent('femo:follow-state', { detail: { userId: targetUserId, isFollowing: confirmed } }));
-                }
-            } catch (refreshError) {
-                console.error('Could not reconcile follow state', refreshError);
-            }
+            // Do not issue another request after a 429/network failure; preserve last known state.
             const message = (error as any)?.response?.data?.message || (error as Error)?.message || 'Please try again.';
             window.alert(`Could not update follow status: ${message}`);
         } finally {
