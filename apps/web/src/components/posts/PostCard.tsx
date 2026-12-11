@@ -445,16 +445,18 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
 
         // Normalize legacy and current media records so older uploads render too.
         const normalizedMedia = post.media.map((item: any) => {
-            const rawUrl = typeof item === 'string' ? item : (item?.url || item?.src || item?.fileUrl || item?.mediaUrl || '');
-            const rawType = typeof item === 'string' ? '' : String(item?.type || item?.mediaType || '').toLowerCase();
+            const mediaItem = typeof item === 'string' ? { url: item } : (item?.media || item?.file || item || {});
+            const rawUrl = typeof mediaItem === 'string' ? mediaItem : (mediaItem?.url || mediaItem?.src || mediaItem?.fileUrl || mediaItem?.mediaUrl || mediaItem?.location || '');
+            const rawType = typeof item === 'string' ? '' : String(mediaItem?.type || mediaItem?.mediaType || mediaItem?.mimetype || mediaItem?.mimeType || item?.type || '').toLowerCase();
             const apiBase = API_BASE_URL.replace(/\/$/, '');
             const url = rawUrl
                 ? rawUrl.startsWith('/') ? apiBase + rawUrl
                     : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(rawUrl) ? apiBase + rawUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
                         : rawUrl
                 : '';
-            const type = ['image', 'photo', 'picture'].includes(rawType) ? 'image'
-                : ['video', 'reel'].includes(rawType) ? 'video' : rawType;
+            const type = rawType.startsWith('image/') || ['image', 'photo', 'picture'].includes(rawType) ? 'image'
+                : rawType.startsWith('video/') || ['video', 'reel'].includes(rawType) ? 'video'
+                    : (!rawType && /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(url) ? 'image' : (!rawType && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url) ? 'video' : rawType));
             return { ...((typeof item === 'object' && item) || {}), url, type };
         }).filter((item: any) => Boolean(item.url));
         const imageMedia = normalizedMedia.filter((m: any) => m.type === 'image' || (!m.type && /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(m.url)));
