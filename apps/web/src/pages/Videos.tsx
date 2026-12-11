@@ -663,7 +663,6 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
-    const [isHovered, setIsHovered] = useState(false);
     const [isInView, setIsInView] = useState(false);
 
     // IntersectionObserver: track if card is in the viewport
@@ -693,8 +692,6 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
         <motion.div
             ref={containerRef}
             whileHover={{ y: -10 }}
-            onHoverStart={() => setIsHovered(true)}
-            onHoverEnd={() => setIsHovered(false)}
             onClick={video.isLive ? onJoin : () => { const url = new URL(window.location.href); url.searchParams.set('video', video._id); window.history.replaceState({}, '', url.toString()); window.dispatchEvent(new PopStateEvent('popstate')); }}
             className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-[40px] overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
         >
