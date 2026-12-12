@@ -236,42 +236,42 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
     return (
         <AnimatePresence>
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black/90 backdrop-blur-sm z-50 flex items-center justify-center p-2 sm:p-4">
+                className="fixed inset-0 bg-black/55 backdrop-blur-sm z-[120] flex items-center justify-center p-2 sm:p-4 pt-[max(8px,env(safe-area-inset-top))] pb-[max(8px,env(safe-area-inset-bottom))]">
                 <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.96, opacity: 0 }}
-                    className={`bg-neutral-900 rounded-2xl w-full max-h-[94dvh] overflow-y-auto ${step === 'streaming' ? 'max-w-6xl' : 'max-w-2xl'}`}>
-                    <div className="flex items-center justify-between p-4 sm:p-6 border-b border-white/10">
+                    className={`bg-white dark:bg-neutral-900 rounded-2xl w-full max-h-[calc(100dvh-16px)] overflow-y-auto overscroll-contain shadow-2xl border border-gray-200 dark:border-white/10 ${step === 'streaming' ? 'max-w-6xl' : 'max-w-2xl'}`}>
+                    <div className="sticky top-0 z-10 flex items-center justify-between p-4 sm:p-5 border-b border-gray-200 dark:border-white/10 bg-white dark:bg-neutral-900">
                         <div className="flex items-center gap-3 min-w-0">
                             <span className={`w-3 h-3 rounded-full shrink-0 ${step === 'streaming' ? 'bg-red-500 animate-pulse' : 'bg-gray-500'}`} />
-                            <h2 className="text-xl sm:text-2xl font-bold text-white">{step === 'setup' ? 'Go Live' : step === 'streaming' ? 'Live Broadcast' : 'Stream Ended'}</h2>
+                            <h2 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-white">{step === 'setup' ? 'Go Live' : step === 'streaming' ? 'Live Broadcast' : 'Stream Ended'}</h2>
                             {step === 'streaming' && <span className="bg-red-600 text-white px-3 py-1 rounded-full text-xs font-bold">LIVE</span>}
                         </div>
-                        <button onClick={handleClose} className="p-2 hover:bg-white/10 rounded-full text-white" aria-label="Close"><X size={22} /></button>
+                        <button onClick={handleClose} className="p-2 hover:bg-gray-100 dark:hover:bg-white/10 rounded-full text-gray-700 dark:text-white" aria-label="Close"><X size={22} /></button>
                     </div>
 
-                    {step === 'setup' && <div className="p-4 sm:p-6 space-y-4">
-                        <label className="block text-sm font-semibold text-white">Stream title *
+                    {step === 'setup' && <div className="p-4 sm:p-5 space-y-4 bg-white dark:bg-neutral-900">
+                        <label className="block text-sm font-semibold text-gray-800 dark:text-gray-100">Stream title *
                             <input value={formData.title} onChange={e => setFormData({ ...formData, title: e.target.value })} maxLength={120}
-                                className="mt-2 w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white" placeholder="What's your stream about?" />
+                                className="mt-2 w-full bg-gray-50 dark:bg-white/10 border border-gray-200 dark:border-white/20 rounded-xl px-4 py-3 text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="What's your stream about?" />
                         </label>
                         <label className="block text-sm font-semibold text-white">Description
                             <textarea value={formData.description} onChange={e => setFormData({ ...formData, description: e.target.value })} maxLength={2000} rows={3}
-                                className="mt-2 w-full bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white resize-y" placeholder="Tell viewers what to expect" />
+                                className="mt-2 w-full bg-gray-50 dark:bg-white/10 border border-gray-200 dark:border-white/20 rounded-xl px-4 py-3 text-gray-900 dark:text-white placeholder:text-gray-400 resize-y focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Tell viewers what to expect" />
                         </label>
                         <label className="block text-sm font-semibold text-white">Privacy
-                            <select value={formData.visibility} onChange={e => setFormData({ ...formData, visibility: e.target.value })} className="mt-2 w-full bg-neutral-800 border border-white/20 rounded-lg px-4 py-3 text-white">
+                            <select value={formData.visibility} onChange={e => setFormData({ ...formData, visibility: e.target.value })} className="mt-2 w-full bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-white/20 rounded-xl px-4 py-3 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500">
                                 <option value="public">Public</option><option value="unlisted">Unlisted</option><option value="private">Private</option>
                             </select>
                         </label>
-                        <label className="flex items-center gap-3 bg-white/5 p-4 rounded-lg text-white text-sm">
+                        <label className="flex items-center gap-3 bg-gray-50 dark:bg-white/5 border border-gray-200 dark:border-white/10 p-3 sm:p-4 rounded-xl text-gray-800 dark:text-white text-sm">
                             <input type="checkbox" checked={formData.saveAsVideo} onChange={e => setFormData({ ...formData, saveAsVideo: e.target.checked })} className="accent-red-600 w-5 h-5" />
                             Save stream recording to Videos after ending
                         </label>
-                        <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg p-4 text-sm text-gray-300">
+                        <div className="bg-blue-50 dark:bg-blue-500/10 border border-blue-200 dark:border-blue-500/30 rounded-xl p-3 sm:p-4 text-sm text-blue-900 dark:text-gray-300">
                             Your camera and microphone will be published through LiveKit. Allow browser permissions when prompted. Viewer chat and participant counts use the LiveKit room.
                         </div>
                         {error && <p role="alert" className="text-red-400 text-sm">{error}</p>}
                         <button onClick={handleGoLive} disabled={!formData.title.trim() || busy}
-                            className="w-full px-6 py-4 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-bold flex items-center justify-center gap-2">
+                            className="w-full px-5 py-3.5 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-xl font-bold flex items-center justify-center gap-2 shadow-sm">
                             <Radio size={22} />{busy ? 'Connecting…' : 'Go Live'}
                         </button>
                     </div>}
@@ -292,12 +292,12 @@ export const GoLive: React.FC<GoLiveProps> = ({ isOpen, onClose, onSuccess, onRe
                             </div>
                         </div>
                         <div className="w-full md:w-80 min-h-[260px] flex flex-col border-t md:border-t-0 md:border-l border-white/10">
-                            <div className="p-4 border-b border-white/10 text-white font-bold flex items-center gap-2"><MessageCircle size={18} /> Live Chat</div>
+                            <div className="p-4 border-b border-gray-200 dark:border-white/10 text-gray-900 dark:text-white font-bold flex items-center gap-2"><MessageCircle size={18} /> Live Chat</div>
                             <div className="flex-1 min-h-[150px] max-h-[38dvh] overflow-y-auto p-4 space-y-3">
-                                {chatMessages.map(msg => <div key={msg.id} className="text-sm break-words"><span className="font-semibold text-blue-400">{msg.user}: </span><span className="text-white">{msg.message}</span></div>)}
+                                {chatMessages.map(msg => <div key={msg.id} className="text-sm break-words"><span className="font-semibold text-blue-500 dark:text-blue-400">{msg.user}: </span><span className="text-gray-800 dark:text-white">{msg.message}</span></div>)}
                                 {chatMessages.length === 0 && <p className="text-gray-500 text-center text-sm">No messages yet</p>}
                             </div>
-                            <div className="p-3 border-t border-white/10 flex gap-2">
+                            <div className="p-3 border-t border-gray-200 dark:border-white/10 flex gap-2">
                                 <input value={newMessage} onChange={e => setNewMessage(e.target.value)} onKeyDown={e => e.key === 'Enter' && void sendMessage()} maxLength={500}
                                     placeholder="Send a message…" className="min-w-0 flex-1 bg-white/10 border border-white/20 rounded-lg px-3 py-2 text-white text-sm" />
                                 <button onClick={() => void sendMessage()} className="p-2 bg-red-600 rounded-lg text-white" aria-label="Send message"><Send size={18} /></button>
