@@ -45,7 +45,7 @@ export class PostsService {
                 userId: item.followerId.toString(), type: 'new_content', category: 'content',
                 title: 'New ' + contentType, message: `${senderName} shared a new ${contentType}.`,
                 senderId: userId, senderName, senderUsername: user.username,
-                senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl,
+                senderAvatarUrl: user.profile?.avatarUrl,
                 entityType: contentType, entityId: savedPost._id.toString(), priority: 'low' as const,
             })));
             const mentions = Array.isArray((createPostDto as any).mentions) ? (createPostDto as any).mentions : [];
