@@ -13,6 +13,7 @@ interface ChatMainProps {
     onSendMessage: (text: string, file?: File) => void;
     onCall: (type: 'voice' | 'video') => void;
     onTyping: (isTyping: boolean) => void;
+    onReact: (messageId: string, emoji: string) => void;
 }
 
 export const ChatMain: React.FC<ChatMainProps> = ({
@@ -22,7 +23,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     onBack,
     onSendMessage,
     onCall,
-    onTyping
+    onTyping,
+    onReact
 }) => {
     const { user } = useAuth();
     const navigate = useNavigate();
@@ -141,6 +143,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                             key={msg._id || idx}
                             message={msg}
                             isMe={msg.senderId === (user?.id || (user as any)._id)}
+                            onReact={onReact}
                         />
                     ))
                 )}
