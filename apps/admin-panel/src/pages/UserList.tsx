@@ -5,7 +5,7 @@ import { adminAuthService } from '../services/adminAuth.service';
 
 type AdminUserRow = {
   _id: string; femoId: number; username: string; email: string; femoMail: string;
-  profile?: { firstName?: string; lastName?: string; avatarUrl?: string; city?: string; country?: string; gender?: string; birthday?: string; bio?: string };
+  profile?: { firstName?: string; lastName?: string; avatarUrl?: string; coverImage?: string; skills?: string[]; city?: string; country?: string; gender?: string; birthday?: string; bio?: string };
   phone?: { countryCode?: string; number?: string; verified?: boolean };
   roles?: string[]; status?: string; isEmailVerified?: boolean; isPhoneVerified?: boolean;
   createdAt?: string; updatedAt?: string; lastSeenAt?: string; isVip?: boolean; vipExpiresAt?: string;
