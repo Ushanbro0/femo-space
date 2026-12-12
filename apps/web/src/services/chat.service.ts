@@ -86,6 +86,11 @@ export const chatService = {
         await api.delete(`/chat/message/${messageId}`);
     },
 
+    addReaction: async (messageId: string, emoji: string): Promise<Message> => {
+        const response = await api.post(`/chat/message/${messageId}/reaction`, { emoji });
+        return response.data;
+    },
+
     starMessage: async (messageId: string): Promise<Message> => {
         const response = await api.post(`/chat/message/${messageId}/star`);
         return response.data;
