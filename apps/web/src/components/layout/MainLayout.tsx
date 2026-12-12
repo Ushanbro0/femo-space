@@ -17,7 +17,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     const location = useLocation();
     const navigate = useNavigate();
     const path = location.pathname;
-    const [unreadChatCount, setUnreadChatCount] = useState(0);
+    const [unreadChatCount, setUnreadChatCount] = useState(0);\n    const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);\n    const refreshUnreadNotificationCount = useCallback(async () => {\n        try {\n            const response = await api.get('/notifications/unread-count');\n            setUnreadNotificationCount(Math.max(0, Number(response.data?.count) || 0));\n        } catch (error) { console.warn('Could not refresh unread notification count', error); }\n    }, []);
     const refreshUnreadChatCount = useCallback(async () => {
         const userId = String(user?.id || (user as any)?._id || '');
         if (!userId) { setUnreadChatCount(0); return; }
@@ -67,7 +67,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         { id: 'home', light: 'home_light_mode_icon.png', dark: 'home_dark_mode_icon.png', label: 'Home', route: '/home' },
         { id: 'videos', light: 'video_light_mode_icon.png', dark: 'video_dark_mode_icon.png', label: 'Videos', route: '/videos' },
         { id: 'chat', light: 'messages_light_mode_icon.png', dark: 'massages_dark_mode_icon.png', label: 'Chat', route: '/chat', badge: unreadChatCount },
-        { id: 'notifications', light: 'notification_light_mode_icon.png', dark: 'notification_dark_mode_icon.png', label: 'Notifications', route: '/notifications', badge: 5 },
+        { id: 'notifications', light: 'notification_light_mode_icon.png', dark: 'notification_dark_mode_icon.png', label: 'Notifications', route: '/notifications', badge: unreadNotificationCount },
         { id: 'marketplace', light: 'marketplace_light_mode_icon.png', dark: 'marketplace_dark_mode_icon.png', label: 'Marketplace', route: '/marketplace' },
         { id: 'menu', light: 'menu_light_mode_icon.png', dark: 'menu_dark_mode_icon.png', label: 'Menu', route: '/menu' },
     ];
@@ -140,7 +140,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                                 <img src={`/icons/${item.dark}`} alt={item.label} className="w-full h-full object-contain hidden dark:block" />
                             </div>
                             <span className={styles.tabLabel}>{item.label}</span>
-                            {item.id === 'chat' && Number(item.badge || 0) > 0 && <span className={styles.badge}>{Number(item.badge) > 99 ? '99+' : item.badge}</span>}
+                            {(item.id === 'chat' || item.id === 'notifications') && Number(item.badge || 0) > 0 && <span className={styles.badge}>{Number(item.badge) > 99 ? '99+' : item.badge}</span>}
                         </button>
                     );
                 })}
