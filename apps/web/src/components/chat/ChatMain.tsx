@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Phone, Video, MoreVertical, ArrowLeft, Paperclip, Send, Smile, Mic, Square, X } from 'lucide-react';
+import { Phone, Video, MoreVertical, ArrowLeft, Paperclip, Send, Smile, Mic, Square, X, Image as ImageIcon, Film, FileText, Camera, MapPin } from 'lucide-react';
 import { Chat, Message, Participant } from '../../services/chat.service';
 import { MessageBubble } from './MessageBubble';
 import { useAuth } from '../../contexts/AuthContext';
@@ -44,6 +44,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [sendingBatch, setSendingBatch] = useState(false);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [attachmentMenuOpen, setAttachmentMenuOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [infoOpen, setInfoOpen] = useState(false);
@@ -51,6 +52,10 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
     const [recording, setRecording] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const photoInputRef = useRef<HTMLInputElement>(null);
+    const videoInputRef = useRef<HTMLInputElement>(null);
+    const documentInputRef = useRef<HTMLInputElement>(null);
+    const cameraInputRef = useRef<HTMLInputElement>(null);
     const recorderRef = useRef<MediaRecorder | null>(null);
     const recordingStartedAt = useRef<number>(0);
     const emojiList = ['😀','😂','🥰','😍','😘','😊','😉','😭','😢','😮','😎','🤔','🙏','👍','👎','❤️','🔥','🎉','👏','💯','💖','🤣','🥳','🤗','😡','💔'];
@@ -227,20 +232,34 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                     </div>
                 )}
                 <form onSubmit={handleSend} className="flex items-center gap-1.5 sm:gap-3 md:gap-4 w-full min-w-0 max-w-5xl mx-auto">
-                    <input ref={fileInputRef} type="file" multiple className="hidden" onChange={event => {
-                        const chosen = Array.from(event.target.files || []);
-                        if (chosen.length) {
-                            setFiles(previous => {
-                                const combined = [...previous, ...chosen];
-                                if (combined.length > 20) alert('You can send up to 20 files at once.');
-                                return combined.slice(0, 20);
-                            });
-                        }
-                        event.target.value = '';
-                    }} />
-                    <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" aria-label="Attach file">
-                        <Paperclip size={22} />
-                    </button>
+                    {[fileInputRef, photoInputRef, videoInputRef, documentInputRef, cameraInputRef].map((ref, index) => (
+                        <input key={index} ref={ref} type="file" multiple={index !== 4} accept={index === 1 ? "image/*" : index === 2 ? "video/*" : index === 3 ? ".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" : index === 4 ? "image/*" : undefined} capture={index === 4 ? "environment" : undefined} className="hidden" onChange={event => {
+                            const chosen = Array.from(event.target.files || []);
+                            if (chosen.length) setFiles(previous => [...previous, ...chosen].slice(0, 20));
+                            event.target.value = '';
+                        }} />
+                    ))}
+                    <div className="relative">
+                        <button type="button" onClick={() => setAttachmentMenuOpen(value => !value)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" aria-label="Open attachment menu" aria-expanded={attachmentMenuOpen}>
+                            <Paperclip size={22} />
+                        </button>
+                        {attachmentMenuOpen && <div role="menu" aria-label="Attach to message" className="absolute bottom-full left-0 mb-3 z-40 w-52 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] shadow-2xl p-2">
+                            {[
+                                { label: 'Photos', icon: <ImageIcon size={18}/>, action: () => photoInputRef.current?.click(), color: 'text-pink-500' },
+                                { label: 'Videos', icon: <Film size={18}/>, action: () => videoInputRef.current?.click(), color: 'text-purple-500' },
+                                { label: 'Documents', icon: <FileText size={18}/>, action: () => documentInputRef.current?.click(), color: 'text-blue-500' },
+                                { label: 'Take photo', icon: <Camera size={18}/>, action: () => cameraInputRef.current?.click(), color: 'text-amber-500' },
+                                { label: 'Share location', icon: <MapPin size={18}/>, action: () => {
+                                    setAttachmentMenuOpen(false);
+                                    if (!navigator.geolocation) { alert('Location sharing is not supported by this device/browser.'); return; }
+                                    navigator.geolocation.getCurrentPosition(position => {
+                                        const { latitude, longitude } = position.coords;
+                                        onSendMessage('My location: https://www.google.com/maps?q=' + latitude + ',' + longitude);
+                                    }, error => alert(error.code === 1 ? 'Location permission was denied.' : 'Could not get your location. Please try again.'), { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+                                }, color: 'text-green-500' }
+                            ].map(item => <button key={item.label} type="button" role="menuitem" onClick={() => { setAttachmentMenuOpen(false); item.action(); }} className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800"><span className={item.color}>{item.icon}</span>{item.label}</button>)}
+                        </div>}
+                    </div>
                     <div className="flex-1 relative">
                         <input
                             type="text"
