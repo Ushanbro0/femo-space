@@ -3,6 +3,7 @@ import { Phone, Video, MoreVertical, ArrowLeft, Paperclip, Send, Smile, Mic } fr
 import { Chat, Message, Participant } from '../../services/chat.service';
 import { MessageBubble } from './MessageBubble';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface ChatMainProps {
     selectedChat: Chat | null;
@@ -24,6 +25,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     onTyping
 }) => {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const [inputText, setInputText] = React.useState('');
     const [file, setFile] = React.useState<File | null>(null);
@@ -73,7 +75,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     }
 
     const other = getOtherParticipant(selectedChat);
-    const participantName = [other?.firstName, other?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
+    const participantName = [other?.firstName || other?.profile?.firstName, other?.lastName || other?.profile?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
     const title = selectedChat.name || participantName;
     const image = selectedChat.avatar || other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';
 
@@ -85,16 +87,16 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                     <button onClick={onBack} className="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-full">
                         <ArrowLeft size={20} />
                     </button>
-                    <div className="relative">
+                    <button type="button" onClick={() => other?.username && navigate(`/profile/${other.username}`)} className="relative shrink-0" aria-label={`Open ${participantName} profile`}>
                         <img src={image} alt={participantName} onError={(event) => { event.currentTarget.src = '/icons/Favicon.png'; }} className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700" />
                         <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full"></div>
-                    </div>
-                    <div>
+                    </button>
+                    <button type="button" onClick={() => other?.username && navigate(`/profile/${other.username}`)} className="text-left min-w-0">
                         <h2 className="font-bold dark:text-white leading-tight text-sm md:text-base">{title}</h2>
                         <p className="text-[11px] text-green-500 font-semibold flex items-center gap-1">
                             {typingUser ? <span className="animate-pulse">Typing...</span> : 'Online'}
                         </p>
-                    </div>
+                    </button>
                 </div>
                 <div className="flex items-center gap-1 md:gap-2">
                     <button onClick={() => onCall('voice')} className="p-2 md:p-2.5 text-gray-500 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all">
