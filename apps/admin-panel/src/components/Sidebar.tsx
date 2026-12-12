@@ -4,9 +4,13 @@ import { LayoutDashboard, Users, ShieldCheck, Settings, LogOut, Package, CreditC
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { AdminRole } from '../services/adminAuth.service';
 
-export const Sidebar: React.FC = () => {
-    const { admin, logout } = useAdminAuth();
+interface SidebarProps {
+    mobileOpen?: boolean;
+    onNavigate?: () => void;
+}
 
+export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate }) => {
+    const { admin, logout } = useAdminAuth();
     const menuItems = [
         { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER, AdminRole.SUPPORT_AGENT, AdminRole.GENERAL_STAFF] },
         { name: 'Personnel', path: '/staff', icon: <UserCog size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER] },
@@ -24,72 +28,45 @@ export const Sidebar: React.FC = () => {
         { name: 'Security Center', path: '/security', icon: <ShieldAlert size={20} />, roles: [AdminRole.SUPER_ADMIN] },
         { name: 'System Settings', path: '/settings', icon: <Settings size={20} />, roles: [AdminRole.SUPER_ADMIN] },
     ];
-
     const allowedItems = menuItems.filter(item => admin && item.roles.includes(admin.role));
 
     return (
-        <aside className="w-80 h-screen bg-[#0f172a] border-r border-slate-800 flex flex-col z-50">
-            <div className="p-10">
-                <div className="flex items-center gap-4 mb-12">
-                    <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-600/20">
+        <aside className={`fixed inset-y-0 left-0 z-[70] flex h-[100dvh] w-[min(20rem,86vw)] shrink-0 flex-col border-r border-slate-800 bg-[#0f172a] transition-transform duration-300 md:sticky md:top-0 md:z-40 md:w-72 md:translate-x-0 lg:w-80 ${mobileOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+            <div className="flex min-h-0 flex-1 flex-col p-5 sm:p-7 lg:p-8">
+                <div className="mb-7 flex shrink-0 items-center gap-4 sm:mb-9">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 shadow-lg shadow-blue-600/20">
                         <ShieldCheck className="text-white" size={24} />
                     </div>
                     <div>
-                        <h1 className="text-xl font-black text-white italic tracking-tighter">FEMO ADMIN</h1>
-                        <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest mt-0.5">Admin Core System</p>
+                        <h1 className="text-xl font-black italic tracking-tighter text-white">FEMO ADMIN</h1>
+                        <p className="mt-0.5 text-[10px] font-black uppercase tracking-widest text-slate-500">Admin Core System</p>
                     </div>
                 </div>
-
-                <nav className="space-y-4 overflow-y-auto max-h-[calc(100vh-280px)] pr-2 scrollbar-hide">
-                    {allowedItems.map((item) => (
-                        <NavLink
-                            key={item.path}
-                            to={item.path}
-                            className={({ isActive }) =>
-                                `flex items-center gap-4 px-6 py-4 rounded-2xl transition-all font-black text-[11px] uppercase italic tracking-[0.1em] ${isActive
-                                    ? 'bg-blue-600 text-white shadow-xl shadow-blue-600/20'
-                                    : 'text-slate-500 hover:text-white hover:bg-white/5'
-                                }`
-                            }
-                        >
-                            {item.icon}
-                            {item.name}
+                <nav className="scrollbar-hide min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain pr-1 sm:space-y-3">
+                    {allowedItems.map(item => (
+                        <NavLink key={item.path} to={item.path} onClick={onNavigate} className={({ isActive }) =>
+                            `flex items-center gap-4 rounded-2xl px-4 py-3.5 text-[11px] font-black uppercase italic tracking-[0.1em] transition-all sm:px-5 sm:py-4 ${isActive ? 'bg-blue-600 text-white shadow-xl shadow-blue-600/20' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`
+                        }>
+                            {item.icon}<span>{item.name}</span>
                         </NavLink>
                     ))}
                 </nav>
             </div>
-
-            <div className="mt-auto p-4 border-t border-slate-800 flex flex-col gap-4">
-                <div className="px-6 flex justify-center mb-2">
-                    <button
-                        onClick={() => document.dispatchEvent(new CustomEvent('open-language-selector'))}
-                        className="flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 rounded-xl transition-all text-sm font-bold text-white w-full justify-center"
-                    >
-                        <Globe size={16} className="text-blue-400" />
-                        CHANGE LANGUAGE
-                    </button>
-                </div>
-                <div className="px-6 flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-blue-400 font-black text-[10px] border border-white/5">
-                        {admin?.firstName?.[0]}{admin?.lastName?.[0]}
-                    </div>
-                    <div className="overflow-hidden">
-                        <p className="text-xs font-black text-white truncate uppercase italic">{admin?.firstName} {admin?.lastName}</p>
-                        <p className="text-[9px] font-black text-slate-500 uppercase tracking-tighter truncate">{admin?.role.replace('_', ' ')}</p>
-                    </div>
-                </div>
-                <button
-                    onClick={logout}
-                    className="flex items-center gap-4 px-6 py-4 text-slate-500 hover:text-rose-500 hover:bg-rose-500/5 rounded-2xl transition-all font-black text-xs uppercase tracking-widest italic outline-none"
-                >
-                    <LogOut size={20} />
-                    SECURITY_EXIT
+            <div className="shrink-0 space-y-3 border-t border-slate-800 p-4 sm:p-5">
+                <button onClick={() => document.dispatchEvent(new CustomEvent('open-language-selector'))} className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-3 py-3 text-sm font-bold text-white transition-all hover:bg-white/10">
+                    <Globe size={16} className="text-blue-400" />CHANGE LANGUAGE
                 </button>
-                <div className="text-center mt-2">
-                    <p className="text-[9px] font-black text-slate-600 uppercase tracking-widest">
-                        © 2026 SS Corporate Inc
-                    </p>
+                <div className="flex items-center gap-3 px-2">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-[10px] font-black text-blue-400">{admin?.firstName?.[0]}{admin?.lastName?.[0]}</div>
+                    <div className="min-w-0 flex-1 overflow-hidden">
+                        <p className="truncate text-xs font-black uppercase italic text-white">{admin?.firstName} {admin?.lastName}</p>
+                        <p className="truncate text-[9px] font-black uppercase tracking-tighter text-slate-500">{admin?.role?.replace('_', ' ')}</p>
+                    </div>
                 </div>
+                <button onClick={logout} className="flex w-full items-center gap-4 rounded-2xl px-4 py-3 text-xs font-black uppercase italic tracking-widest text-slate-400 outline-none transition-all hover:bg-rose-500/5 hover:text-rose-500">
+                    <LogOut size={20} />SECURITY_EXIT
+                </button>
+                <p className="text-center text-[9px] font-black uppercase tracking-widest text-slate-600">© 2026 SS Corporate Inc</p>
             </div>
         </aside>
     );
