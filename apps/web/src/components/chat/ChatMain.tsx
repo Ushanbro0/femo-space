@@ -43,8 +43,6 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [presenceNow, setPresenceNow] = useState(Date.now());
     useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
-    const effectiveLastSeenAt = (otherUserId && lastSeenByUser[otherUserId]) || otherLastSeenAt || (other as any)?.createdAt;
-    const offlineLabel = (() => { if (!effectiveLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(effectiveLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
     const [recording, setRecording] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const recorderRef = useRef<MediaRecorder | null>(null);
@@ -123,6 +121,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     }
 
     const other = getOtherParticipant(selectedChat);
+    const effectiveLastSeenAt = (otherUserId && lastSeenByUser[otherUserId]) || otherLastSeenAt || (other as any)?.createdAt;
+    const offlineLabel = (() => { if (!effectiveLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(effectiveLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
     const participantName = [other?.firstName || other?.profile?.firstName, other?.lastName || other?.profile?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
     const title = selectedChat.type === 'direct' ? participantName : (selectedChat.name || participantName);
     const image = selectedChat.avatar || other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';
