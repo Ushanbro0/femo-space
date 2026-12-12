@@ -3,6 +3,7 @@ import { Search, Plus, Users } from 'lucide-react';
 import { Chat } from '../../services/chat.service';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 interface ChatSidebarProps {
     chats: Chat[];
@@ -24,13 +25,14 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     onCreateGroup
 }) => {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState<FilterType>('all');
 
     const getOtherParticipant = (chat: Chat) => {
         if (!chat.participants) return null;
         const currentUserId = String(user?.id || (user as any)?._id || '');
-        const normalized = chat.participants.map((entry: any) => entry?.user || entry?.profile || entry).filter(Boolean);
+        const normalized = chat.participants.map((entry: any) => entry?.user || entry).filter(Boolean);
         return normalized.find((p: any) => String(p._id || p.id || p.userId || '') !== currentUserId) || normalized[0] || null;
     };
 
@@ -138,7 +140,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                     : 'hover:bg-gray-50 dark:hover:bg-gray-800/40'
                                     }`}
                             >
-                                <div className="relative">
+                                <button type="button" onClick={(event) => { event.stopPropagation(); const other = getOtherParticipant(chat); if (other?.username) navigate(`/profile/${encodeURIComponent(other.username)}`); }} aria-label={`Open ${getChatName(chat)} profile`} className="relative shrink-0">
                                     <img src={getChatImage(chat)} alt={getChatName(chat)} onError={(event) => { event.currentTarget.src = '/icons/Favicon.png'; }} className="w-12 h-12 rounded-full object-cover border border-gray-100 dark:border-gray-700" />
                                     {chat.type === 'direct' && isOnline && (
                                         <div className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full" />
@@ -148,12 +150,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                             <Users size={10} className="text-gray-500" />
                                         </div>
                                     )}
-                                </div>
+                                </button>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex justify-between items-center mb-0.5">
-                                        <h3 className="font-bold text-gray-900 dark:text-gray-100 truncate text-sm">
+                                        <button type="button" onClick={(event) => { event.stopPropagation(); if (other?.username) navigate(`/profile/${encodeURIComponent(other.username)}`); }} className="font-bold text-gray-900 dark:text-gray-100 truncate text-sm text-left">
                                             {getChatName(chat)}
-                                        </h3>
+                                        </button>
                                         <span className={`text-[10px] font-medium ${unread > 0 ? 'text-blue-600' : 'text-gray-400'}`}>
                                             {chat.lastMessage ? format(new Date(chat.lastMessage.createdAt), 'HH:mm') : ''}
                                         </span>
