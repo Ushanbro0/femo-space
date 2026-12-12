@@ -327,6 +327,7 @@ export const Videos = () => {
                                     onComments={() => openComments(video)}
                                     onShare={() => shareVideo(video)}
                                     onSave={() => saveVideo(video._id)}
+                                    onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))}
                                     isLiked={video.likes.includes(user?.id || '')}
                                 />
                             ))
@@ -366,7 +367,7 @@ export const Videos = () => {
                             ) : videos.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
-                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
+                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
                                     ))}
                                 </div>
                             ) : (
@@ -413,7 +414,7 @@ export const Videos = () => {
     );
 };
 
-const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, onSave, isLiked }: any) => {
+const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, onSave, onOpenProfile, isLiked }: any) => {
     const { t } = useTranslation();
     const [playing, setPlaying] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
@@ -508,6 +509,10 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                             src={video.creator.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.creator.username}`}
                             className="h-10 w-10 rounded-full border border-white/30 object-cover sm:h-11 sm:w-11"
                             alt={video.creator.username}
+                            onClick={onOpenProfile}
+                            role="button"
+                            tabIndex={0}
+                            className="h-10 w-10 rounded-full border border-white/30 object-cover sm:h-11 sm:w-11 cursor-pointer"
                         />
                         <div className="absolute -bottom-1 -right-1 p-1 bg-blue-500 rounded-full border-2 border-black">
                             <CheckCircle2 size={10} className="text-white" />
@@ -515,7 +520,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                     </div>
                     <div>
                         <h3 className="flex items-center gap-1 text-sm font-bold text-white sm:text-base">
-                            @{video.creator.username}
+                            <button type="button" onClick={onOpenProfile} className="hover:text-blue-300 focus-visible:underline">@{video.creator.username}</button>
                             <span className="ml-2 inline-flex" onClick={event => event.stopPropagation()}>
                                 <FollowButton userId={video.creator._id} size="sm" variant="outline" />
                             </span>
@@ -662,7 +667,7 @@ const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: str
     );
 };
 
-const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, isOwner, isLiked }: { video: Video; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; isOwner: boolean; isLiked: boolean }) => {
+const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, onOpenProfile, isOwner, isLiked }: { video: Video; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; onOpenProfile: () => void; isOwner: boolean; isLiked: boolean }) => {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -745,6 +750,10 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                         src={video.creator.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.creator.username}`}
                         className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover sm:h-11 sm:w-11"
                         alt={video.creator.username}
+                        onClick={event => { event.stopPropagation(); onOpenProfile(); }}
+                        role="button"
+                        tabIndex={0}
+                        className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover sm:h-11 sm:w-11 cursor-pointer"
                     />
                     <div className="flex-1 min-w-0">
                         <h3 className="truncate text-sm font-bold tracking-tight text-gray-900 dark:text-white transition-colors group-hover:text-blue-500 sm:text-base">
@@ -752,7 +761,7 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                         </h3>
                         <div className="flex flex-wrap items-center gap-2">
                             <p className="text-gray-600 dark:text-gray-400 text-sm font-medium flex items-center gap-1">
-                                {video.creator.firstName} {video.creator.lastName}
+                                <button type="button" onClick={event => { event.stopPropagation(); onOpenProfile(); }} className="text-left hover:text-blue-600 dark:hover:text-blue-400">{video.creator.firstName} {video.creator.lastName}</button>
                                 {video.creator.isVerified && <CheckCircle2 size={12} className="text-blue-500" />}
                             </p>
                             <span onClick={event => event.stopPropagation()}>
