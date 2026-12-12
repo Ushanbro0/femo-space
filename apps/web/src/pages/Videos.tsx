@@ -375,7 +375,7 @@ export const Videos = () => {
                                         <VideoIcon size={48} />
                                     </div>
                                     <div className="space-y-2">
-                                        <p className="text-xl font-bold text-white uppercase tracking-wider">{t('video.noContent', 'No content found')}</p>
+                                        <p className="text-xl font-bold text-gray-900 dark:text-white uppercase tracking-wider">{t('video.noContent', 'No content found')}</p>
                                         <p className="text-gray-500 max-w-xs mx-auto">{t('video.noContentSubtitle', { type: activeTab === 'videos' ? 'videos' : 'live streams' })}</p>
                                     </div>
                                 </div>
@@ -696,9 +696,9 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
             ref={containerRef}
             whileHover={{ y: -3 }}
             onClick={video.isLive ? onJoin : () => { const url = new URL(window.location.href); url.searchParams.set('video', video._id); window.history.replaceState({}, '', url.toString()); window.dispatchEvent(new PopStateEvent('popstate')); }}
-            className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-2xl overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
+            className="group relative bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700 hover:border-blue-400 transition-all cursor-pointer shadow-sm hover:shadow-md"
         >
-            <div className="relative aspect-video">
+            <div className="relative aspect-[4/3] sm:aspect-video bg-gray-100 dark:bg-gray-950">
                 {/* Use the creator's thumbnail only when one exists; otherwise the real video is the preview. */}
                 {!video.isLive && <video
                     ref={videoRef}
@@ -747,11 +747,11 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                         alt={video.creator.username}
                     />
                     <div className="flex-1 min-w-0">
-                        <h3 className="truncate text-sm font-bold tracking-tight text-white transition-colors group-hover:text-blue-400 sm:text-base">
+                        <h3 className="truncate text-sm font-bold tracking-tight text-gray-900 dark:text-white transition-colors group-hover:text-blue-500 sm:text-base">
                             {video.title}
                         </h3>
                         <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-gray-400 text-sm font-bold flex items-center gap-1">
+                            <p className="text-gray-600 dark:text-gray-400 text-sm font-medium flex items-center gap-1">
                                 {video.creator.firstName} {video.creator.lastName}
                                 {video.creator.isVerified && <CheckCircle2 size={12} className="text-blue-500" />}
                             </p>
@@ -762,8 +762,8 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                     </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-4 border-t border-white/5">
-                    <div className="flex items-center gap-6 text-gray-500">
+                <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700">
+                    <div className="flex items-center gap-4 text-gray-500 dark:text-gray-400">
                         <span className="flex items-center gap-2 text-xs font-black">
                             <Eye size={14} /> {video.views}
                         </span>
@@ -777,16 +777,16 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                         </button>
                     )}
                 </div>
-                <div className="flex items-center justify-between border-t border-white/5 pt-3" onClick={event => event.stopPropagation()}>
+                <div className="flex items-center justify-between border-t border-gray-100 dark:border-gray-700 pt-3" onClick={event => event.stopPropagation()}>
                     <div className="flex items-center gap-4">
-                        <button onClick={onLike} className={'flex items-center gap-1.5 text-xs font-bold ' + (isLiked ? 'text-red-400' : 'text-gray-400 hover:text-red-400')} aria-label="Like video"><Heart size={17} className={isLiked ? 'fill-current' : ''} /> {video.likes.length}</button>
-                        <button onClick={onComments} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Video comments"><MessageCircle size={17} /> {video.commentsCount}</button>
+                        <button onClick={onLike} className={'flex items-center gap-1.5 text-xs font-semibold ' + (isLiked ? 'text-red-500' : 'text-gray-600 dark:text-gray-400 hover:text-red-500')} aria-label="Like video"><Heart size={17} className={isLiked ? 'fill-current' : ''} /> {video.likes.length}</button>
+                        <button onClick={onComments} className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-400 hover:text-blue-500" aria-label="Video comments"><MessageCircle size={17} /> {video.commentsCount}</button>
                         <button onClick={onShare} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-blue-400" aria-label="Share video"><Share2 size={17} /> {video.sharesCount}</button>
                     </div>
                     <div className="flex items-center gap-1">
-                        <button onClick={onSave} className={'p-2 rounded-lg ' + (video.isSaved ? 'text-blue-400' : 'text-gray-400 hover:text-blue-400')} aria-label="Save video"><Bookmark size={17} className={video.isSaved ? 'fill-current' : ''} /></button>
-                        {isOwner && <button onClick={onEdit} className="p-2 rounded-lg text-gray-400 hover:text-blue-400" aria-label="Edit video"><Pencil size={17} /></button>}
-                        {isOwner && <button onClick={onDelete} className="p-2 rounded-lg text-gray-400 hover:text-red-400" aria-label="Delete video"><Trash2 size={17} /></button>}
+                        <button onClick={onSave} className={'p-2 rounded-lg ' + (video.isSaved ? 'text-blue-500' : 'text-gray-600 dark:text-gray-400 hover:text-blue-500')} aria-label="Save video"><Bookmark size={17} className={video.isSaved ? 'fill-current' : ''} /></button>
+                        {isOwner && <button onClick={onEdit} className="p-2 rounded-lg text-gray-600 dark:text-gray-400 hover:text-blue-500" aria-label="Edit video"><Pencil size={17} /></button>}
+                        {isOwner && <button onClick={onDelete} className="p-2 rounded-lg text-gray-600 dark:text-gray-400 hover:text-red-500" aria-label="Delete video"><Trash2 size={17} /></button>}
                     </div>
                 </div>
             </div>
