@@ -52,10 +52,11 @@ export class VideosController {
         return this.videosService.endLive(id);
     }
 
+    @UseGuards(JwtAuthGuard)
     @Post(':id/like')
-    @ApiOperation({ summary: 'Like a video' })
-    async like(@Param('id') id: string) {
-        return this.videosService.like(id);
+    @ApiOperation({ summary: 'Like or unlike a video' })
+    async like(@Request() req: any, @Param('id') id: string) {
+        return this.videosService.like(id, req.user.sub || req.user.userId || req.user.id);
     }
 
     @Post(':id/view')
