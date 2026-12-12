@@ -3,7 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { Follows, FollowsSchema } from './schemas/follows.schema';
 import { User, UserSchema } from '../users/schemas/user.schema';
 import { FollowsService } from './follows.service';
-import { FollowsController } from './follows.controller';
+import { FollowsController } from './follows.controller';\nimport { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
