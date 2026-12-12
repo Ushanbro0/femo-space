@@ -44,6 +44,9 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [sendingBatch, setSendingBatch] = useState(false);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [searchOpen, setSearchOpen] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
+    const [infoOpen, setInfoOpen] = useState(false);
     const [presenceNow, setPresenceNow] = useState(Date.now());
     useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
     const [recording, setRecording] = useState(false);
@@ -171,7 +174,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                                 ['delete', 'Delete chat'],
                                 ['block', 'Block / Unblock user'],
                                 ['report', 'Report user']
-                            ].map(([action, label]) => <button key={action} type="button" role="menuitem" onClick={() => { setMenuOpen(false); onMenuAction(action); }} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">{label}</button>)}
+                            ].map(([action, label]) => <button key={action} type="button" role="menuitem" onClick={() => { setMenuOpen(false); if (action === 'search') { setSearchTerm(''); setSearchOpen(true); } else if (action === 'info') { setInfoOpen(true); } else { onMenuAction(action); } }} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">{label}</button>)}
                         </div>}
                     </div>
                 </div>
@@ -196,6 +199,20 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                 <div ref={messagesEndRef} />
             </div>
 
+            {searchOpen && <div className="absolute inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) setSearchOpen(false); }}>
+                <section role="dialog" aria-modal="true" aria-label="Search messages" className="w-full max-w-xl max-h-[85%] flex flex-col rounded-2xl bg-white dark:bg-[#111827] shadow-2xl overflow-hidden">
+                    <div className="p-4 border-b border-gray-200 dark:border-gray-700 flex items-center gap-3"><div className="flex-1"><h3 className="font-bold text-gray-900 dark:text-white">Search in this chat</h3><p className="text-xs text-gray-500">Search messages currently loaded in this conversation</p></div><button type="button" onClick={() => setSearchOpen(false)} aria-label="Close search" className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"><X size={18}/></button></div>
+                    <div className="p-3"><input autoFocus value={searchTerm} onChange={event => setSearchTerm(event.target.value)} placeholder="Type to search messages..." className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-4 py-3 text-sm text-gray-900 dark:text-white outline-none focus:ring-2 focus:ring-blue-500"/></div>
+                    <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">{searchTerm.trim() ? messages.filter(message => (message.content || '').toLowerCase().includes(searchTerm.trim().toLowerCase())).map(message => <button type="button" key={message._id} onClick={() => setSearchOpen(false)} className="w-full text-left p-3 rounded-xl bg-gray-50 dark:bg-gray-800 hover:bg-blue-50 dark:hover:bg-blue-900/20"><p className="text-sm text-gray-800 dark:text-gray-100 break-words">{message.content}</p><p className="text-[11px] text-gray-500 mt-1">{new Date(message.createdAt).toLocaleString()}</p></button>) : <p className="text-sm text-center text-gray-500 py-8">Enter a word or phrase to find messages.</p>}{searchTerm.trim() && !messages.some(message => (message.content || '').toLowerCase().includes(searchTerm.trim().toLowerCase())) && <p className="text-sm text-center text-gray-500 py-8">No matching messages found.</p>}</div>
+                </section>
+            </div>}
+            {infoOpen && <div className="absolute inset-0 z-[60] bg-black/50 flex items-center justify-center p-3 sm:p-6" onMouseDown={event => { if (event.target === event.currentTarget) setInfoOpen(false); }}>
+                <section role="dialog" aria-modal="true" aria-label="Chat information" className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] shadow-2xl p-5">
+                    <div className="flex items-center justify-between mb-4"><h3 className="font-bold text-lg text-gray-900 dark:text-white">Chat information</h3><button type="button" onClick={() => setInfoOpen(false)} aria-label="Close chat information" className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"><X size={18}/></button></div>
+                    <div className="flex flex-col items-center text-center"><img src={image} alt="" className="w-16 h-16 rounded-full object-cover mb-3"/><p className="font-semibold text-gray-900 dark:text-white">{title}</p><p className="text-xs text-gray-500 mt-1 capitalize">{selectedChat.type} chat</p></div>
+                    <div className="mt-5 text-sm text-gray-600 dark:text-gray-300 space-y-2"><p><span className="font-semibold">Participant:</span> {participantName}</p><p><span className="font-semibold">Status:</span> {isOtherOnline ? 'Online' : offlineLabel}</p></div>
+                </section>
+            </div>}
             {/* Input Area */}
             <div className="shrink-0 p-2 sm:p-4 bg-white dark:bg-[#0f172a] border-t border-gray-100 dark:border-gray-800">
                 {files.length > 0 && (
