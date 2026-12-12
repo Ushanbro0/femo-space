@@ -1,249 +1,91 @@
-import { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import {
-    ShieldCheck, User, CreditCard,
-    Upload, CheckCircle2,
-    Loader2, Scan
-} from 'lucide-react';
-import { kycService, KYCStatus, KYCProfile } from '../services/kyc.service';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, CheckCircle2, FileText, Loader2, ShieldCheck, Upload, X } from 'lucide-react';
+import { kycService, KYCProfile } from '../services/kyc.service';
 
+type KycView = KYCProfile & { documents?: { _id?:string; type:string; status?:string; uploadedAt?:string; originalName?:string }[]; requestedDocuments?:string[]; requestReason?:string; requestStatus?:string };
+const documentLabels:Record<string,string> = {
+  DRIVING_LICENSE_FRONT:'Driving License — Front', DRIVING_LICENSE_BACK:'Driving License — Back',
+  PASSPORT:'Passport', NIC_FRONT:'National Identity Card — Front', NIC_BACK:'National Identity Card — Back',
+  SELFIE:'Live selfie', TAX_FORM:'Tax Form', BANK_STATEMENT:'Bank Statement', UTILITY_BILL:'Utility Bill',
+};
+const statusText:Record<string,string> = {
+  NOT_STARTED:'Not started', PENDING:'Pending', DOCUMENTS_SUBMITTED:'Documents submitted',
+  ADDITIONAL_DOCUMENTS_REQUESTED:'Additional documents requested', IN_REVIEW:'Under review',
+  APPROVED:'Verified', REJECTED:'Rejected', REQUIRES_RESUBMISSION:'Requires resubmission',
+};
 export const KYCVerification = () => {
-    const navigate = useNavigate();
-    const [step, setStep] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [, setProfile] = useState<KYCProfile | null>(null);
-
-    // Form States
-    const [formData, setFormData] = useState({
-        fullName: '',
-        dob: '',
-        country: '',
-    });
-
-    useEffect(() => {
-        fetchProfile();
-    }, []);
-
-    const fetchProfile = async () => {
-        try {
-            const data = await kycService.getProfile();
-            setProfile(data);
-            if (data.status === KYCStatus.APPROVED) {
-                // Already verified
-            }
-        } catch (error) {
-            console.error('Failed to fetch KYC profile', error);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const handleLevel1Submit = async () => {
-        setSubmitting(true);
-        try {
-            await kycService.submitLevel1(formData);
-            setStep(2);
-        } catch (error) {
-            alert('Failed to submit basic info');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    const handleFileUpload = async (type: string, file: File) => {
-        setSubmitting(true);
-        try {
-            await kycService.uploadDocument(type, file);
-            // Auto progression for demo
-            if (type === 'ID_FRONT') setStep(3);
-            if (type === 'ID_BACK') setStep(4);
-        } catch (error) {
-            alert('Upload failed');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    if (loading) return (
-        <div className="min-h-screen flex items-center justify-center bg-black">
-            <Loader2 className="w-12 h-12 text-blue-600 animate-spin" />
+  const [profile,setProfile] = useState<KycView|null>(null);
+  const [identity,setIdentity] = useState<'DRIVING_LICENSE'|'PASSPORT'|'NIC'>('NIC');
+  const [loading,setLoading] = useState(true);
+  const [busy,setBusy] = useState('');
+  const [error,setError] = useState('');
+  const [message,setMessage] = useState('');
+  const [cameraOpen,setCameraOpen] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream|null>(null);
+  const load = useCallback(async()=>{
+    setLoading(true);setError('');
+    try { const result=await kycService.getProfile() as KycView; setProfile(result); }
+    catch(e:any){setError(e?.response?.data?.message||e?.message||'Could not load KYC status');}
+    finally{setLoading(false);}
+  },[]);
+  useEffect(()=>{void load();},[load]);
+  useEffect(()=>{
+    if(!cameraOpen)return;
+    let active=true;
+    navigator.mediaDevices?.getUserMedia({video:{facingMode:'user'},audio:false}).then(stream=>{
+      if(!active){stream.getTracks().forEach(t=>t.stop());return;}
+      streamRef.current=stream;
+      if(videoRef.current){videoRef.current.srcObject=stream;void videoRef.current.play();}
+    }).catch(()=>{setError('Camera access is required for the selfie. Allow camera permission and try again.');setCameraOpen(false);});
+    return()=>{active=false;streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;};
+  },[cameraOpen]);
+  const upload = async(type:string,file:File)=>{
+    setBusy(type);setError('');setMessage('');
+    try{await kycService.uploadDocument(type,file);setMessage(`${documentLabels[type]||type} uploaded securely. It is awaiting admin review.`);await load();}
+    catch(e:any){setError(e?.response?.data?.message||e?.message||'Secure upload failed.');}
+    finally{setBusy('');}
+  };
+  const captureSelfie = async()=>{
+    const video=videoRef.current;
+    if(!video||!video.videoWidth){setError('Camera is not ready yet.');return;}
+    const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+    const context=canvas.getContext('2d');if(!context){setError('Could not capture selfie.');return;}
+    context.drawImage(video,0,0,canvas.width,canvas.height);
+    canvas.toBlob(async blob=>{
+      if(!blob){setError('Could not capture selfie.');return;}
+      const file=new File([blob],`femospace-selfie-${Date.now()}.jpg`,{type:'image/jpeg'});
+      streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;setCameraOpen(false);
+      await upload('SELFIE',file);
+    },'image/jpeg',0.9);
+  };
+  const docs=profile?.documents||[];
+  const has=(type:string)=>docs.some(doc=>doc.type===type);
+  const identityUploads = identity==='DRIVING_LICENSE'?['DRIVING_LICENSE_FRONT','DRIVING_LICENSE_BACK']:identity==='PASSPORT'?['PASSPORT']:['NIC_FRONT','NIC_BACK'];
+  const canUpload=profile?.requestStatus==='PENDING' && profile?.status!=='APPROVED';
+  if(loading)return <div className="flex min-h-screen items-center justify-center bg-[#080d19] text-white"><Loader2 className="animate-spin" size={36}/></div>;
+  return <main className="min-h-screen bg-[#080d19] px-4 py-12 text-white sm:py-16">
+    <section className="mx-auto max-w-2xl space-y-6">
+      <header className="text-center"><div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-300"><ShieldCheck size={34}/></div><h1 className="text-3xl font-black">KYC Verification</h1><p className="mt-2 text-sm text-slate-400">Submit one valid identity document and a selfie taken with your camera. An administrator reviews every submission.</p></header>
+      {profile&&<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111a2b] p-4"><div><p className="text-xs uppercase tracking-wider text-slate-500">Current status</p><p className="mt-1 font-bold">{statusText[profile.status]||profile.status}</p></div><span className={`rounded-full px-3 py-1 text-xs font-bold ${profile.status==='APPROVED'?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-200'}`}>{profile.status==='APPROVED'?'VERIFIED':profile.status||'PENDING'}</span></div>}
+      {profile?.requestReason&&<div className="rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-amber-100">Admin note: {profile.requestReason}</div>}
+      {error&&<p className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-300">{error}</p>}
+      {message&&<p className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-300">{message}</p>}
+      {!canUpload&&profile?.status!=='APPROVED'&&<div className="rounded-2xl border border-amber-500/20 bg-[#111a2b] p-5 text-sm text-amber-100">There is no pending KYC request from an administrator. You can upload documents after FemoSpace Admin requests KYC verification.</div>}
+      {profile?.status==='APPROVED'&&<div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-5 text-sm text-emerald-200"><CheckCircle2 className="mb-2" size={22}/>Your KYC has been approved by an administrator.</div>}
+      {canUpload&&<div className="space-y-5 rounded-2xl border border-white/10 bg-[#111a2b] p-5 sm:p-7">
+        <div><h2 className="flex items-center gap-2 text-lg font-black"><FileText size={20}/>1. Identity document</h2><p className="mt-1 text-xs text-slate-400">Choose one document type. Driving License and NIC require front and back images; Passport requires the identity page.</p></div>
+        <div className="grid grid-cols-3 gap-2">{(['DRIVING_LICENSE','PASSPORT','NIC'] as const).map(type=><button key={type} onClick={()=>setIdentity(type)} className={`rounded-xl border px-2 py-3 text-xs font-bold ${identity===type?'border-blue-400 bg-blue-600 text-white':'border-white/10 bg-black/20 text-slate-300'}`}>{type==='DRIVING_LICENSE'?'Driving License':type==='PASSPORT'?'Passport':'NIC'}</button>)}</div>
+        <div className="space-y-3">{identityUploads.map(type=><label key={type} className="block rounded-xl border border-dashed border-white/15 bg-black/20 p-4"><span className="mb-3 block text-sm font-bold">{documentLabels[type]}</span><span className="flex items-center justify-between gap-3 text-xs text-slate-400"><span>{has(type)?'Uploaded · you may replace it':'Select JPG, PNG, WebP or PDF (max 10 MB)'}</span>{busy===type?<Loader2 className="animate-spin"/>:<Upload size={17}/>}</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="mt-3 block w-full text-xs text-slate-300" disabled={!!busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(type,file);e.currentTarget.value='';}}/></label>)}</div>
+        <div className="border-t border-white/10 pt-5"><h2 className="flex items-center gap-2 text-lg font-black"><Camera size={20}/>2. Selfie verification</h2><p className="mt-1 text-xs text-slate-400">Take a fresh selfie using your device camera. The admin will manually compare it with your identity document.</p>
+          {!cameraOpen?<button onClick={()=>{setError('');setCameraOpen(true);}} className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-bold"><Camera size={18}/>Open front camera</button>:<div className="mt-4 space-y-3"><video ref={videoRef} autoPlay muted playsInline className="aspect-video w-full rounded-xl bg-black object-cover"/><div className="flex gap-2"><button onClick={()=>void captureSelfie()} disabled={!!busy} className="flex-1 rounded-xl bg-emerald-600 px-4 py-3 font-bold">Capture and upload selfie</button><button onClick={()=>{streamRef.current?.getTracks().forEach(t=>t.stop());streamRef.current=null;setCameraOpen(false);}} className="rounded-xl bg-white/10 px-4 py-3"><X size={18}/></button></div></div>}
+          {has('SELFIE')&&<p className="mt-2 text-xs text-emerald-300">Selfie uploaded.</p>}
         </div>
-    );
-
-    return (
-        <div className="min-h-screen bg-black text-white py-20 px-4">
-            <div className="max-w-xl mx-auto">
-                {/* Header */}
-                <div className="mb-12 text-center">
-                    <div className="w-20 h-20 bg-blue-600/10 rounded-full flex items-center justify-center mx-auto mb-6">
-                        <ShieldCheck className="text-blue-500" size={40} />
-                    </div>
-                    <h1 className="text-4xl font-black uppercase tracking-tight mb-4">Identity Verification</h1>
-                    <p className="text-white/40 max-w-sm mx-auto">Complete verification to unlock full monetization and high-volume payouts.</p>
-                </div>
-
-                {/* Progress Bar */}
-                <div className="flex gap-2 mb-12">
-                    {[1, 2, 3, 4, 5].map(i => (
-                        <div key={i} className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${step >= i ? 'bg-blue-600' : 'bg-white/10'}`} />
-                    ))}
-                </div>
-
-                <AnimatePresence mode="wait">
-                    {/* STEP 1: BASIC INFO */}
-                    {step === 1 && (
-                        <motion.div
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
-                            className="bg-neutral-900 border border-white/5 p-10 rounded-[48px]"
-                        >
-                            <h2 className="text-xl font-black mb-8 flex items-center gap-3">
-                                <User className="text-blue-500" /> Basic Information
-                            </h2>
-                            <div className="space-y-6">
-                                <div>
-                                    <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block mb-2">Legal Full Name</label>
-                                    <input
-                                        type="text"
-                                        value={formData.fullName}
-                                        onChange={e => setFormData({ ...formData, fullName: e.target.value })}
-                                        className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 font-bold focus:border-blue-500 outline-none transition-all"
-                                        placeholder="Enter your name as it appears on ID"
-                                    />
-                                </div>
-                                <div className="grid grid-cols-2 gap-6">
-                                    <div>
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block mb-2">Date of Birth</label>
-                                        <input
-                                            type="date"
-                                            value={formData.dob}
-                                            onChange={e => setFormData({ ...formData, dob: e.target.value })}
-                                            className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 font-bold focus:border-blue-500 outline-none transition-all"
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block mb-2">Country</label>
-                                        <select
-                                            value={formData.country}
-                                            onChange={e => setFormData({ ...formData, country: e.target.value })}
-                                            className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 font-bold focus:border-blue-500 outline-none transition-all"
-                                        >
-                                            <option value="">Select Country</option>
-                                            <option value="US">United States</option>
-                                            <option value="GB">United Kingdom</option>
-                                            <option value="CA">Canada</option>
-                                            <option value="DE">Germany</option>
-                                        </select>
-                                    </div>
-                                </div>
-                                <button
-                                    onClick={handleLevel1Submit}
-                                    disabled={submitting}
-                                    className="w-full py-5 bg-blue-600 text-white font-black rounded-3xl mt-6 hover:scale-105 transition-all disabled:opacity-50"
-                                >
-                                    {submitting ? 'PROCESSING...' : 'CONTINUE'}
-                                </button>
-                            </div>
-                        </motion.div>
-                    )}
-
-                    {/* STEP 2: ID FRONT */}
-                    {step === 2 && (
-                        <motion.div
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
-                            className="bg-neutral-900 border border-white/5 p-10 rounded-[48px] text-center"
-                        >
-                            <CreditCard className="text-blue-500 mx-auto mb-6" size={48} />
-                            <h2 className="text-2xl font-black mb-4">Government ID (Front)</h2>
-                            <p className="text-white/40 text-sm mb-10 text-center">Upload a clear photo of the front side of your Passport, National ID, or Driver's License.</p>
-
-                            <label className="block w-full cursor-pointer group">
-                                <div className="border-2 border-dashed border-white/10 rounded-[40px] p-16 group-hover:border-blue-500 transition-all flex flex-col items-center">
-                                    <Upload className="text-white/20 group-hover:text-blue-500 mb-4" size={40} />
-                                    <p className="text-xs font-black uppercase tracking-widest text-white/40">Drop file or click to upload</p>
-                                </div>
-                                <input type="file" className="hidden" onChange={e => e.target.files?.[0] && handleFileUpload('ID_FRONT', e.target.files[0])} />
-                            </label>
-                        </motion.div>
-                    )}
-
-                    {/* STEP 3: LIVENESS (Simplified for Demo) */}
-                    {step === 3 && (
-                        <motion.div
-                            initial={{ opacity: 0, x: 20 }}
-                            animate={{ opacity: 1, x: 0 }}
-                            exit={{ opacity: 0, x: -20 }}
-                            className="bg-neutral-900 border border-white/5 p-10 rounded-[48px] text-center"
-                        >
-                            <Scan className="text-blue-500 mx-auto mb-6" size={48} />
-                            <h2 className="text-2xl font-black mb-4">Liveness Detection</h2>
-                            <p className="text-white/40 text-sm mb-10 text-center">Position your face in the center and follow the instructions below to prove you are human.</p>
-
-                            <div className="aspect-video bg-black rounded-[40px] border border-white/5 relative overflow-hidden flex items-center justify-center">
-                                <div className="w-48 h-64 border-2 border-blue-500 rounded-full border-dashed" />
-                                <div className="absolute bottom-6 bg-blue-600 px-6 py-2 rounded-full text-[10px] font-black uppercase tracking-widest animate-pulse">
-                                    Please Blink Now
-                                </div>
-                            </div>
-
-                            <button
-                                onClick={() => setStep(4)}
-                                className="w-full py-5 bg-white text-black font-black rounded-3xl mt-8 hover:scale-105 transition-all"
-                            >
-                                START SCAN
-                            </button>
-                        </motion.div>
-                    )}
-
-                    {/* STEP 4: REVIEW STATUS */}
-                    {step === 4 && (
-                        <motion.div
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            className="bg-neutral-900 border border-white/5 p-12 rounded-[60px] text-center"
-                        >
-                            <div className="w-24 h-24 bg-blue-600/20 rounded-full flex items-center justify-center mx-auto mb-8">
-                                <Loader2 className="text-blue-500 animate-spin" size={48} />
-                            </div>
-                            <h2 className="text-3xl font-black mb-4">Verification Pending</h2>
-                            <p className="text-white/40 text-sm mb-10 max-w-xs mx-auto">Our AI engine and compliance experts are reviewing your documents. This usually takes 5-10 minutes.</p>
-
-                            <div className="space-y-4">
-                                <div className="flex items-center justify-between p-4 bg-white/5 rounded-2xl">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Level 1: Basic Info</span>
-                                    <CheckCircle2 className="text-green-500" size={18} />
-                                </div>
-                                <div className="flex items-center justify-between p-4 bg-white/5 rounded-2xl">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-white/40">Level 2: ID Documents</span>
-                                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse" />
-                                </div>
-                            </div>
-
-                            <button
-                                onClick={() => navigate('/monetization')}
-                                className="w-full py-5 border border-white/10 rounded-3xl mt-12 text-xs font-black uppercase tracking-widest hover:bg-white/5 transition-all"
-                            >
-                                BACK TO DASHBOARD
-                            </button>
-                        </motion.div>
-                    )}
-                </AnimatePresence>
-
-                {/* Footer Info */}
-                <div className="mt-12 flex items-center justify-center gap-6 text-[10px] font-black uppercase tracking-widest text-white/20">
-                    <div className="flex items-center gap-2">
-                        <ShieldCheck size={14} /> 256-BIT ENCRYPTION
-                    </div>
-                    <div className="flex items-center gap-2">
-                        <CheckCircle2 size={14} /> GDPR COMPLIANT
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+      </div>}
+      {canUpload&&profile?.requestedDocuments?.length>0&&<div className="space-y-3 rounded-2xl border border-indigo-500/20 bg-[#111a2b] p-5"><h2 className="text-lg font-black">3. Additional documents requested by Admin</h2>{profile.requestedDocuments.map(type=><label key={type} className="block rounded-xl border border-white/10 bg-black/20 p-4"><span className="mb-2 block text-sm font-bold">{documentLabels[type]||type}</span><span className="text-xs text-slate-400">{has(type)?'Previously uploaded':'Upload requested document'}</span><input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="mt-3 block w-full text-xs text-slate-300" disabled={!!busy} onChange={e=>{const file=e.target.files?.[0];if(file)void upload(type,file);e.currentTarget.value='';}}/></label>)}</div>}
+      <div className="rounded-2xl border border-white/10 bg-[#111a2b] p-5"><h2 className="mb-3 font-black">Submitted documents</h2>{docs.length?docs.map((doc,i)=><div key={doc._id||i} className="flex flex-wrap justify-between gap-2 border-b border-white/5 py-3 text-sm last:border-0"><span>{documentLabels[doc.type]||doc.type}</span><span className="text-xs text-slate-400">{doc.status||'PENDING'} · {doc.uploadedAt?new Date(doc.uploadedAt).toLocaleString():'—'}</span></div>):<p className="text-sm text-slate-500">No documents submitted yet.</p>}</div>
+      <p className="text-center text-[11px] leading-relaxed text-slate-500">Documents are encrypted before being stored in a private bucket. They are visible only to you and authorized FemoSpace administrators. Uploads do not automatically approve KYC.</p>
+      <button onClick={()=>void load()} className="w-full rounded-xl border border-white/10 px-4 py-3 text-sm font-bold text-slate-300 hover:bg-white/5">Refresh KYC status</button>
+    </section>
+  </main>;
 };
