@@ -507,12 +507,12 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                     <div className="relative">
                         <img
                             src={video.creator.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.creator.username}`}
-                            className="h-10 w-10 rounded-full border border-white/30 object-cover sm:h-11 sm:w-11"
+                            className="h-10 w-10 rounded-full border border-white/30 object-cover sm:h-11 sm:w-11 cursor-pointer"
                             alt={video.creator.username}
                             onClick={onOpenProfile}
+                            onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpenProfile(); } }}
                             role="button"
                             tabIndex={0}
-                            className="h-10 w-10 rounded-full border border-white/30 object-cover sm:h-11 sm:w-11 cursor-pointer"
                         />
                         <div className="absolute -bottom-1 -right-1 p-1 bg-blue-500 rounded-full border-2 border-black">
                             <CheckCircle2 size={10} className="text-white" />
@@ -748,12 +748,12 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                 <div className="flex gap-4">
                     <img
                         src={video.creator.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.creator.username}`}
-                        className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover sm:h-11 sm:w-11"
+                        className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover sm:h-11 sm:w-11 cursor-pointer"
                         alt={video.creator.username}
                         onClick={event => { event.stopPropagation(); onOpenProfile(); }}
+                        onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onOpenProfile(); } }}
                         role="button"
                         tabIndex={0}
-                        className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover sm:h-11 sm:w-11 cursor-pointer"
                     />
                     <div className="flex-1 min-w-0">
                         <h3 className="truncate text-sm font-bold tracking-tight text-gray-900 dark:text-white transition-colors group-hover:text-blue-500 sm:text-base">
