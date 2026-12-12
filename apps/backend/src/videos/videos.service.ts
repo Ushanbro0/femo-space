@@ -156,7 +156,7 @@ export class VideosService implements OnModuleInit {
                 userId: item.followerId.toString(), type: 'new_content', category: 'content',
                 title: 'New ' + contentType, message: `${senderName} shared a new ${contentType}.`,
                 senderId: creatorId, senderName, senderUsername: user.username,
-                senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl, entityType: contentType,
+                senderAvatarUrl: user.profile?.avatarUrl, entityType: contentType,
                 entityId: savedVideo._id.toString(), priority: 'low' as const,
             })));
         }
