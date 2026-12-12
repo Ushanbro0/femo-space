@@ -3,6 +3,8 @@ import api from '../lib/api';
 export const KYCStatus = {
     NOT_STARTED: 'NOT_STARTED',
     PENDING: 'PENDING',
+    DOCUMENTS_SUBMITTED: 'DOCUMENTS_SUBMITTED',
+    ADDITIONAL_DOCUMENTS_REQUESTED: 'ADDITIONAL_DOCUMENTS_REQUESTED',
     IN_REVIEW: 'IN_REVIEW',
     APPROVED: 'APPROVED',
     REJECTED: 'REJECTED',
@@ -30,6 +32,10 @@ export interface KYCProfile {
         dob?: string;
         country?: string;
     };
+    documents?: { _id?: string; type: string; status?: string; uploadedAt?: string; originalName?: string }[];
+    requestedDocuments?: string[];
+    requestReason?: string;
+    requestStatus?: string;
 }
 
 export const kycService = {
