@@ -21,17 +21,21 @@ export const AdminLogin: React.FC = () => {
         setLoading(true);
         setError(null);
 
-        const success = await login(
-            formData.firstName,
-            formData.lastName,
-            formData.serviceNumber,
-            formData.secretKey
-        );
-
-        if (success) {
-            navigate('/');
-        } else {
-            setError('ACCESS DENIED: Authentication credentials invalid.');
+        try {
+            const success = await login(
+                formData.firstName,
+                formData.lastName,
+                formData.serviceNumber,
+                formData.secretKey
+            );
+            if (success) {
+                navigate('/');
+            } else {
+                setError('ACCESS DENIED: Authentication credentials invalid.');
+                setLoading(false);
+            }
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Admin authentication failed. Please try again.');
             setLoading(false);
         }
     };
