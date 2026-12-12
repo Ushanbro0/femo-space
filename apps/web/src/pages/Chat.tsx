@@ -18,7 +18,7 @@ type TabType = 'messages' | 'ai' | 'camera';
 export const Chat = () => {
     const { t } = useTranslation();
     const { user } = useAuth();
-    const { socket, onlineUserIds } = useSocket();
+    const { socket, onlineUserIds, lastSeenByUser } = useSocket();
 
     // Tab State
     const [activeTab, setActiveTab] = useState<TabType>('messages');
@@ -29,6 +29,9 @@ export const Chat = () => {
     const [messages, setMessages] = useState<Message[]>([]);
     const [typingUsers, setTypingUsers] = useState<Record<string, string | null>>({});
     const onlineUsers = onlineUserIds;
+    const currentUserId = String(user?.id || (user as any)?._id || '');
+    const selectedOtherParticipant = selectedChat?.participants?.map((entry: any) => entry?.user || entry).find((entry: any) => String(entry?._id || entry?.id || entry?.userId || '') !== currentUserId);
+    const selectedOtherUserId = String(selectedOtherParticipant?._id || selectedOtherParticipant?.id || selectedOtherParticipant?.userId || '');
 
     // Call State
     const [callData, setCallData] = useState<{
@@ -438,6 +441,7 @@ export const Chat = () => {
                         onSelectChat={setSelectedChat}
                         typingUsers={typingUsers}
                         onlineUsers={onlineUsers}
+                        lastSeenByUser={lastSeenByUser}
                         onCreateGroup={handleCreateGroup}
                     />
                     <div className={`flex-1 flex overflow-hidden ${!selectedChat ? 'hidden md:flex' : 'flex z-20 absolute inset-0 md:static bg-white'}`}>
@@ -447,7 +451,9 @@ export const Chat = () => {
                             typingUser={selectedChat ? typingUsers[selectedChat._id] : null}
                             onBack={() => setSelectedChat(null)}
                             isOtherOnline={Boolean(selectedChat?.participants?.some((entry: any) => String(entry?._id || entry?.id || entry?.user?._id || '') !== String(user?.id || (user as any)?._id || '') && onlineUsers.has(String(entry?._id || entry?.id || entry?.user?._id || ''))))}
-                            otherLastSeenAt={selectedChat?.participants?.map((entry: any) => entry?.user || entry).find((entry: any) => String(entry?._id || entry?.id || '') !== String(user?.id || (user as any)?._id || ''))?.lastSeenAt}
+                            otherLastSeenAt={selectedOtherParticipant?.lastSeenAt}
+                            otherUserId={selectedOtherUserId}
+                            lastSeenByUser={lastSeenByUser}
                             onSendMessage={handleSendMessage}
                             onCall={initiateCall}
                             onTyping={handleTyping}
