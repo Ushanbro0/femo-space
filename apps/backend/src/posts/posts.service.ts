@@ -6,7 +6,7 @@ import { Comment, CommentDocument } from './schemas/comment.schema';
 import { Reaction, ReactionDocument } from './schemas/reaction.schema';
 import { CreatePostDto } from './dto/create-post.dto';
 import { UsersService } from '../users/users.service';
-import { Follows, FollowsDocument } from '../follows/schemas/follows.schema';
+import { Follows, FollowsDocument } from '../follows/schemas/follows.schema';\nimport { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class PostsService {
@@ -34,7 +34,7 @@ export class PostsService {
             ownerId: new Types.ObjectId(userId),
             contentSafetyLevel: safetyLevel,
         });
-        return createdPost.save();
+        const savedPost = await createdPost.save();\n        if (savedPost.visibility === 'public' || !savedPost.visibility) {\n            const followers = await this.followsModel.find({ followingId: new Types.ObjectId(userId) }).select('followerId').lean().exec();\n            const senderName = [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(' ') || user.username || 'Someone';\n            const contentType = savedPost.type === 'reel' ? 'reel' : savedPost.type === 'video' ? 'video' : 'post';\n            await this.notificationsService.createMany(followers.map(item => ({\n                userId: item.followerId.toString(), type: 'new_content', category: 'content',\n                title: 'New ' + contentType, message: `${senderName} shared a new ${contentType}.`,\n                senderId: userId, senderName, senderUsername: user.username,\n                senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl,\n                entityType: contentType, entityId: savedPost._id.toString(), priority: 'low' as const,\n            })));\n            const mentionedIds = (createPostDto.mentions || []).map((mention: any) => typeof mention === 'string' ? mention : mention?.userId || mention?._id).filter((id: any) => id && Types.ObjectId.isValid(String(id)) && String(id) !== userId);\n            if (mentionedIds.length) await this.notificationsService.createMany([...new Set(mentionedIds)].map((id: string) => ({\n                userId: id, type: 'mention', category: 'social', title: 'You were mentioned',\n                message: `${senderName} mentioned you in a post.`, senderId: userId, senderName, senderUsername: user.username,\n                senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl, entityType: contentType, entityId: savedPost._id.toString(),\n            })));\n        }\n        return savedPost;
     }
 
     private analyzeContent(dto: CreatePostDto): 'safe' | 'restricted' {
@@ -64,7 +64,7 @@ export class PostsService {
     }
 
     async react(userId: string, postId: string, type: string) {
-        const existing = await this.reactionModel.findOne({ postId: new Types.ObjectId(postId), userId: new Types.ObjectId(userId) });
+        const targetPost = await this.postModel.findById(postId).select('ownerId type').exec();\n        const existing = await this.reactionModel.findOne({ postId: new Types.ObjectId(postId), userId: new Types.ObjectId(userId) });
         if (existing) {
             if (existing.type === type) {
                 await existing.deleteOne();
@@ -88,7 +88,7 @@ export class PostsService {
     }
 
     async addComment(userId: string, postId: string, content: string, parentId?: string) {
-        const comment = new this.commentModel({
+        const targetPost = await this.postModel.findById(postId).select('ownerId type').exec();\n        const comment = new this.commentModel({
             postId: new Types.ObjectId(postId), userId: new Types.ObjectId(userId), content,
             parentId: parentId ? new Types.ObjectId(parentId) : undefined,
         });
