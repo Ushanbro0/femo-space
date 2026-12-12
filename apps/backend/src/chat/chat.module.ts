@@ -5,7 +5,8 @@ import { ChatService } from './chat.service';
 import { Chat, ChatSchema, Message, MessageSchema } from './schemas/chat.schema';
 import { AISession, AISessionSchema } from './schemas/ai-session.schema';
 import { ChatGateway } from './chat.gateway';
-import { Call, CallSchema } from './schemas/call.schema';\nimport { NotificationsModule } from '../notifications/notifications.module';
+import { Call, CallSchema } from './schemas/call.schema';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
     imports: [
