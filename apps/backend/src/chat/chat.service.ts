@@ -2,14 +2,16 @@ import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Chat, ChatDocument, Message } from './schemas/chat.schema';
-import { AISession, AISessionDocument } from './schemas/ai-session.schema';\nimport { NotificationsService } from '../notifications/notifications.service';
+import { AISession, AISessionDocument } from './schemas/ai-session.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class ChatService implements OnModuleInit {
     constructor(
         @InjectModel(Chat.name) private chatModel: Model<ChatDocument>,
         @InjectModel(Message.name) private messageModel: Model<Message>,
-        @InjectModel(AISession.name) private aiSessionModel: Model<AISessionDocument>,\n        private notificationsService: NotificationsService,
+        @InjectModel(AISession.name) private aiSessionModel: Model<AISessionDocument>,
+        private notificationsService: NotificationsService,
     ) { }
 
     async onModuleInit() {
