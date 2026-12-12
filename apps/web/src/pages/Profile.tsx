@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import styles from './Profile.module.css';
 import { useAuth } from '../contexts/AuthContext';
+import { useSocket } from '../contexts/SocketContext';
 import { profileService } from '../services/profile.service';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../lib/api';
@@ -20,6 +21,9 @@ export const Profile: React.FC = () => {
     const { username: urlUsername } = useParams<{ username: string }>();
     const navigate = useNavigate();
     const { user: currentUser } = useAuth();
+    const { onlineUserIds, lastSeenByUser } = useSocket();
+    const [presenceNow, setPresenceNow] = useState(Date.now());
+    useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
     const [activeTab, setActiveTab] = useState('posts');
     const [profile, setProfile] = useState<any>(null);
     const [posts, setPosts] = useState<any[]>([]);
@@ -329,6 +333,11 @@ export const Profile: React.FC = () => {
         );
     }
 
+    const profilePresenceId = String(profile?._id || profile?.id || profile?.userId || '');
+    const profileOnline = Boolean(profilePresenceId && onlineUserIds.has(profilePresenceId));
+    const profileLastSeen = lastSeenByUser[profilePresenceId] || profile?.lastSeenAt;
+    const profileOfflineLabel = (() => { if (!profileLastSeen) return 'Offline'; const mins = Math.floor(Math.max(0, presenceNow - new Date(profileLastSeen).getTime()) / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; return `Offline ${Math.floor(hours / 24)}d ago`; })();
+
     const resolveProfileVideoUrl = (value: string) => {
         if (!value) return '';
         const base = API_BASE_URL.replace(/\/$/, '');
@@ -421,6 +430,7 @@ export const Profile: React.FC = () => {
                                 </div>
                             </div>
                             <p className={styles.username}>@{profile.username}</p>
+                            <p className={`mt-1 text-xs font-semibold flex items-center gap-1 ${profileOnline ? 'text-green-500' : 'text-gray-400'}`}>{profileOnline && <span className="inline-block w-2 h-2 rounded-full bg-green-500" />}{profileOnline ? 'Online' : profileOfflineLabel}</p>
                         </div>
                         <div className="flex gap-2">
                             {isOwnProfile ? (
