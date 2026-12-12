@@ -121,7 +121,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     }
 
     const other = getOtherParticipant(selectedChat);
-    const effectiveLastSeenAt = (otherUserId && lastSeenByUser[otherUserId]) || otherLastSeenAt || (other as any)?.createdAt;
+    const effectiveLastSeenAt = (otherUserId && lastSeenByUser[otherUserId]) || otherLastSeenAt;
     const offlineLabel = (() => { if (!effectiveLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(effectiveLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
     const participantName = [other?.firstName || other?.profile?.firstName, other?.lastName || other?.profile?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
     const title = selectedChat.type === 'direct' ? participantName : (selectedChat.name || participantName);
