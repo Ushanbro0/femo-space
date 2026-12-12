@@ -18,7 +18,7 @@ type TabType = 'messages' | 'ai' | 'camera';
 export const Chat = () => {
     const { t } = useTranslation();
     const { user } = useAuth();
-    const { socket } = useSocket();
+    const { socket, onlineUserIds } = useSocket();
 
     // Tab State
     const [activeTab, setActiveTab] = useState<TabType>('messages');
@@ -28,7 +28,7 @@ export const Chat = () => {
     const [selectedChat, setSelectedChat] = useState<ChatType | null>(null);
     const [messages, setMessages] = useState<Message[]>([]);
     const [typingUsers, setTypingUsers] = useState<Record<string, string | null>>({});
-    const [onlineUsers, setOnlineUsers] = useState<Set<string>>(new Set());
+    const onlineUsers = onlineUserIds;
 
     // Call State
     const [callData, setCallData] = useState<{
@@ -129,14 +129,7 @@ export const Chat = () => {
             }));
         });
 
-        socket.on('presence_update', (data: { userId: string, status: string }) => {
-            setOnlineUsers(prev => {
-                const newSet = new Set(prev);
-                if (data.status === 'online') newSet.add(data.userId);
-                else newSet.delete(data.userId);
-                return newSet;
-            });
-        });
+
 
         socket.on('incoming_call', (data: { fromUserId: string, signal: any, type: 'voice' | 'video' }) => {
             const sender = chats.flatMap(c => c.participants).find(p => p._id === data.fromUserId);
@@ -163,7 +156,7 @@ export const Chat = () => {
         return () => {
             socket.off('new_message');
             socket.off('user_typing');
-            socket.off('presence_update');
+
             socket.off('incoming_call');
             socket.off('call_accepted');
             socket.off('call_ended');
@@ -453,6 +446,8 @@ export const Chat = () => {
                             messages={messages}
                             typingUser={selectedChat ? typingUsers[selectedChat._id] : null}
                             onBack={() => setSelectedChat(null)}
+                            isOtherOnline={Boolean(selectedChat?.participants?.some((entry: any) => String(entry?._id || entry?.id || entry?.user?._id || '') !== String(user?.id || (user as any)?._id || '') && onlineUsers.has(String(entry?._id || entry?.id || entry?.user?._id || ''))))}
+                            otherLastSeenAt={selectedChat?.participants?.map((entry: any) => entry?.user || entry).find((entry: any) => String(entry?._id || entry?.id || '') !== String(user?.id || (user as any)?._id || ''))?.lastSeenAt}
                             onSendMessage={handleSendMessage}
                             onCall={initiateCall}
                             onTyping={handleTyping}
