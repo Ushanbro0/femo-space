@@ -67,9 +67,12 @@ export const UserList: React.FC = () => {
           <span className="shrink-0 rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-200">{user.status||'Unknown'}</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button type="button" onClick={()=>void requestVerification(user._id,'KYC')} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500">Request KYC Verification</button>
-          <a href="/verifications" className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:border-blue-400">Open Verification Queue</a>
+          <button type="button" onClick={()=>void requestVerification(user._id,'EMAIL')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">Email Verify</button>
+          <button type="button" onClick={()=>void requestVerification(user._id,'PHONE')} className="rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600">Phone Verify</button>
+          <button type="button" onClick={()=>void requestVerification(user._id,'KYC')} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500">KYC Verify</button>
+          <a href="/verifications" className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:border-blue-400">Verification Queue</a>
         </div>
+        {(['EMAIL','PHONE','KYC'] as const).map(type=>actionState[user._id+':'+type]?<p key={type} className="mt-2 break-words text-xs text-slate-300">{type}: {actionState[user._id+':'+type]}</p>:null)}
         {selectedUser===user._id && <div className="mt-4 rounded-xl border border-blue-500/30 bg-slate-950 p-4">
           <div className="mb-3 flex items-center justify-between"><h4 className="font-bold text-blue-200">Real user profile</h4><button onClick={()=>setSelectedUser(null)} className="rounded-lg bg-slate-800 px-3 py-1 text-xs text-white">Close</button></div>
           {user.profile?.coverImage && <img src={user.profile.coverImage} alt="" className="mb-3 h-28 w-full rounded-lg object-cover"/>}
