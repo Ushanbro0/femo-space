@@ -509,6 +509,7 @@ export const Chat = () => {
                             onCall={initiateCall}
                             onTyping={handleTyping}
                             onReact={handleReact}
+                            onMenuAction={handleChatMenuAction}
                         />
                     </div>
                 </div>
