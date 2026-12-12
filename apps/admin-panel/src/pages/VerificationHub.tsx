@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCw, ShieldCheck, Phone, Mail, FileText, Search, CheckCircle2, Clock3, XCircle } from 'lucide-react';
+import { RefreshCw, ShieldCheck, Phone, Mail, FileText, Search, CheckCircle2, Clock3 } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 
@@ -22,7 +22,6 @@ export const VerificationHub: React.FC = () => {
   const [status, setStatus] = useState<'PENDING'|'ALL'>('PENDING');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -68,7 +67,6 @@ export const VerificationHub: React.FC = () => {
       <div><h2 className="text-2xl font-black text-white">Verification Requests</h2><p className="mt-1 text-sm text-slate-400">Live pending requests from MongoDB. Requests appear here after an admin asks a user to verify.</p></div>
       <button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><RefreshCw size={16}/>Refresh</button>
     </div>
-    {notice && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-200">{notice}</p>}
     {error && <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>}
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {[['Pending',counts.pending,Clock3],['Email',counts.email,Mail],['Phone',counts.phone,Phone],['KYC',counts.kyc,FileText]].map(([label,value,Icon]: any) => <div key={label} className="rounded-2xl border border-white/10 bg-slate-900 p-5"><div className="flex items-center justify-between text-slate-400"><span className="text-xs font-bold uppercase">{label}</span><Icon size={18}/></div><p className="mt-3 text-3xl font-black text-white">{value}</p></div>)}
