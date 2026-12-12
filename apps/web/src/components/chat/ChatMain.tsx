@@ -34,7 +34,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [recording, setRecording] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const recorderRef = useRef<MediaRecorder | null>(null);\n    const recordingStartedAt = useRef<number>(0);
+    const recorderRef = useRef<MediaRecorder | null>(null);
+    const recordingStartedAt = useRef<number>(0);
     const emojiList = ['😀','😂','🥰','😍','😘','😊','😉','😭','😢','😮','😎','🤔','🙏','👍','👎','❤️','🔥','🎉','👏','💯','💖','🤣','🥳','🤗','😡','💔'];
     const toggleRecording = async () => {
         if (recording && recorderRef.current) { recorderRef.current.stop(); setRecording(false); return; }
