@@ -11,6 +11,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
     imports: [
+        NotificationsModule,
         MongooseModule.forFeature([
             { name: Post.name, schema: PostSchema },
             { name: Comment.name, schema: CommentSchema },
