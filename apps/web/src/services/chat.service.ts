@@ -36,6 +36,7 @@ export interface Message {
     status: string;
     createdAt: string;
     seenBy: string[];
+    reactions?: Array<{ userId: string; emoji: string }>;
 }
 
 export const chatService = {
