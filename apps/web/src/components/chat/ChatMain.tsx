@@ -41,7 +41,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const getOtherParticipant = (chat: Chat) => {
         if (!chat.participants) return {} as Participant;
         const currentId = String(user?.id || (user as any)?._id || '');
-        const normalized = chat.participants.map((entry: any) => entry?.user || entry?.profile || entry).filter(Boolean);
+        const normalized = chat.participants.map((entry: any) => entry?.user || entry).filter(Boolean);
         return normalized.find((p: any) => String(p._id || p.id || p.userId || '') !== currentId) || normalized[0] || ({} as Participant);
     };
 
@@ -76,7 +76,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
 
     const other = getOtherParticipant(selectedChat);
     const participantName = [other?.firstName || other?.profile?.firstName, other?.lastName || other?.profile?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
-    const title = selectedChat.name || participantName;
+    const title = selectedChat.type === 'direct' ? participantName : (selectedChat.name || participantName);
     const image = selectedChat.avatar || other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';
 
     return (
@@ -87,7 +87,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                     <button onClick={onBack} className="md:hidden p-2 text-gray-500 hover:bg-gray-100 rounded-full">
                         <ArrowLeft size={20} />
                     </button>
-                    <button type="button" onClick={() => other?.username && navigate(`/profile/${other.username}`)} className="relative shrink-0" aria-label={`Open ${participantName} profile`}>
+                    <button type="button" onClick={() => other?.username && navigate(`/profile/${encodeURIComponent(other.username)}`)} className="relative shrink-0" aria-label={`Open ${participantName} profile`}>
                         <img src={image} alt={participantName} onError={(event) => { event.currentTarget.src = '/icons/Favicon.png'; }} className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700" />
                         <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full"></div>
                     </button>
