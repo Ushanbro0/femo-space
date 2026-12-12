@@ -84,7 +84,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             .join(' ')
             .normalize('NFKC')
             .toLocaleLowerCase();
-        const searchWords = searchTerm.trim().normalize('NFKC').toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+        const searchWords = searchTerm.trim().normalize('NFKC').toLocaleLowerCase().split(/\s+/).filter(Boolean);
         const matchesSearch = searchWords.every((word) => searchableText.includes(word));
 
         // Type Filter
