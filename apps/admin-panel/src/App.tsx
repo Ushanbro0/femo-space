@@ -7,6 +7,7 @@ import { UserList } from './pages/UserList';
 import { Analytics } from './pages/Analytics';
 import { Marketplace } from './pages/Marketplace';
 import { Payments } from './pages/Payments';
+import { UnavailableData } from './components/UnavailableData';
 import { CreatorEconomy } from './pages/CreatorEconomy';
 import { AITools } from './pages/AITools';
 import { Reports } from './pages/Reports';
@@ -51,6 +52,7 @@ function App() {
               <Route path="verifications" element={<VerificationHub />} />
               <Route path="marketplace" element={<Marketplace />} />
               <Route path="payments" element={<Payments />} />
+              <Route path="staff-salary" element={<UnavailableData title="Staff Salary" detail="Salary processing is restricted to Super Admin and A+ Accounter. The payroll database/API is not implemented yet, so no fake salary amounts or payment confirmations are shown." />} />
               <Route path="creators" element={<CreatorEconomy />} />
               <Route path="ai-tools" element={<AITools />} />
               <Route path="ads" element={<AdModeration />} />
