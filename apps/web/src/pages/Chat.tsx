@@ -103,7 +103,10 @@ export const Chat = () => {
         if (selectedChat) {
             fetchMessages(selectedChat._id);
             socket?.emit('join_chat', { chatId: selectedChat._id });
-            chatService.markAsSeen(selectedChat._id);
+            chatService.markAsSeen(selectedChat._id).then(() => {
+                window.dispatchEvent(new Event('femo:chat-unread-refresh'));
+                fetchChats();
+            }).catch(error => console.warn('Could not mark chat as seen', error));
         }
     }, [selectedChat, socket]);
 
@@ -192,6 +195,7 @@ export const Chat = () => {
             const data = await chatService.getChats();
             const loadedChats: ChatType[] = (Array.isArray(data) ? data : ((data as any)?.chats || (data as any)?.items || (data as any)?.data || [])) as ChatType[];
             setChats(loadedChats);
+            window.dispatchEvent(new Event('femo:chat-unread-refresh'));
             const requestedChatId = new URLSearchParams(window.location.search).get('chatId');
             if (requestedChatId) {
                 const requestedChat = loadedChats.find(chat => String(chat._id) === requestedChatId);
