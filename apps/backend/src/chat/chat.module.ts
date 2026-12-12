@@ -10,6 +10,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
     imports: [
+        NotificationsModule,
         MongooseModule.forFeature([
             { name: Chat.name, schema: ChatSchema },
             { name: Message.name, schema: MessageSchema },
