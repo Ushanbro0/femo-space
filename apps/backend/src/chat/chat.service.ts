@@ -117,7 +117,6 @@ export class ChatService implements OnModuleInit {
                 createdAt: new Date(),
             },
             updatedAt: new Date(),
-            $inc: {},
         }, { new: true }).exec();
 
         if (chat && senderId !== 'system_support_bot') {
