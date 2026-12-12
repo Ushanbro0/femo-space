@@ -28,9 +28,16 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 auth: { token },
             });
 
+            let heartbeatTimer: number | undefined;
+            const sendHeartbeat = () => {
+                if (newSocket.connected) newSocket.emit('presence_heartbeat');
+            };
             newSocket.on('connect', () => {
                 setIsConnected(true);
                 newSocket.emit('identify');
+                sendHeartbeat();
+                if (heartbeatTimer) window.clearInterval(heartbeatTimer);
+                heartbeatTimer = window.setInterval(sendHeartbeat, 60_000);
             });
 
             newSocket.on('presence_snapshot', (data: { onlineUserIds?: string[] }) => {
@@ -47,11 +54,14 @@ export const SocketProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             });
             newSocket.on('disconnect', () => {
                 setIsConnected(false);
+                if (heartbeatTimer) window.clearInterval(heartbeatTimer);
+                heartbeatTimer = undefined;
             });
 
             setSocket(newSocket);
 
             return () => {
+                if (heartbeatTimer) window.clearInterval(heartbeatTimer);
                 newSocket.close();
                 setSocket(null);
                 setIsConnected(false);
