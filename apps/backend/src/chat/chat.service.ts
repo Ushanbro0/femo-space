@@ -107,7 +107,7 @@ export class ChatService implements OnModuleInit {
             status: 'sent'
         });
 
-        await this.chatModel.findByIdAndUpdate(chatId, {
+        const chat = await this.chatModel.findByIdAndUpdate(chatId, {
             lastMessage: {
                 text: type === 'text' ? content : `Sent a ${type}`,
                 senderId,
@@ -115,7 +115,17 @@ export class ChatService implements OnModuleInit {
                 createdAt: new Date(),
             },
             updatedAt: new Date(),
-        });
+            $inc: {},
+        }, { new: true }).exec();
+
+        if (chat && senderId !== 'system_support_bot') {
+            const recipients = (chat.participants || []).map((id: any) => id.toString()).filter((id: string) => id !== senderId && Types.ObjectId.isValid(id));
+            const preview = type === 'text' ? (content || '').slice(0, 100) : `Sent a ${type}`;
+            await this.notificationsService.createMany(recipients.map(userId => ({
+                userId, type: 'message', category: 'social', title: 'New message',
+                message: `You received a message: ${preview}`, senderId, entityType: 'chat', entityId: chatId, priority: 'medium' as const,
+            })));
+        }
 
         return message;
     }
