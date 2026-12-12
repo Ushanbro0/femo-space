@@ -10,6 +10,7 @@ export class FollowsService {
   constructor(
     @InjectModel(Follows.name) private followsModel: Model<FollowsDocument>,
     @InjectModel(User.name) private userModel: Model<UserDocument>,
+    private notificationsService: NotificationsService,
   ) {}
 
   async follow(followerId: string, followingId: string): Promise<Follows> {
