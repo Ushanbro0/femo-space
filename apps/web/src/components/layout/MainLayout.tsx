@@ -128,7 +128,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                                 <img src={`/icons/${item.dark}`} alt={item.label} className="w-full h-full object-contain hidden dark:block" />
                             </div>
                             <span className={styles.tabLabel}>{item.label}</span>
-                            {item.id === 'chat' && item.badge > 0 && <span className={styles.badge}>{item.badge > 99 ? '99+' : item.badge}</span>}
+                            {item.id === 'chat' && Number(item.badge || 0) > 0 && <span className={styles.badge}>{Number(item.badge) > 99 ? '99+' : item.badge}</span>}
                         </button>
                     );
                 })}
