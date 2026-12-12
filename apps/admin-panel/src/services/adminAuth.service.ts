@@ -29,7 +29,8 @@ const leadershipRoles: AdminRoleType[] = [AdminRole.MANAGER_1, AdminRole.MANAGER
 export const canAccessAdminPath = (admin: AdminUser | null, path: string): boolean => {
   if (!admin) return false;
   if (admin.role === AdminRole.SUPER_ADMIN) return true;
-  if (path === '/staff-salary' || path.startsWith('/staff-salary/')) return admin.role === AdminRole.A_PLUS_ACCOUNTANT;\n  if (path === '/tasks' || path.startsWith('/tasks/')) return true;
+  if (path === '/staff-salary' || path.startsWith('/staff-salary/')) return admin.role === AdminRole.A_PLUS_ACCOUNTANT;
+  if (path === '/tasks' || path.startsWith('/tasks/')) return true;
   if (path === '/staff' || path.startsWith('/staff/')) return false;
   if (leadershipRoles.includes(admin.role)) return true;
   if (path === '/' || path === '/inbox') return true;
