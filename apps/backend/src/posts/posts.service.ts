@@ -17,6 +17,7 @@ export class PostsService {
         @InjectModel(Reaction.name) private reactionModel: Model<ReactionDocument>,
         @InjectModel(Follows.name) private followsModel: Model<FollowsDocument>,
         private usersService: UsersService,
+        private notificationsService: NotificationsService,
     ) { }
 
     async create(userId: string, createPostDto: CreatePostDto): Promise<PostDocument> {
@@ -47,7 +48,8 @@ export class PostsService {
                 senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl,
                 entityType: contentType, entityId: savedPost._id.toString(), priority: 'low' as const,
             })));
-            const mentionedIds = (createPostDto.mentions || []).map((mention: any) => typeof mention === 'string' ? mention : mention?.userId || mention?._id).filter((id: any) => id && Types.ObjectId.isValid(String(id)) && String(id) !== userId);
+            const mentions = Array.isArray((createPostDto as any).mentions) ? (createPostDto as any).mentions : [];
+            const mentionedIds = mentions.map((mention: any) => typeof mention === 'string' ? mention : mention?.userId || mention?._id).filter((id: any) => id && Types.ObjectId.isValid(String(id)) && String(id) !== userId);
             if (mentionedIds.length) await this.notificationsService.createMany([...new Set(mentionedIds)].map((id: string) => ({
                 userId: id, type: 'mention', category: 'social', title: 'You were mentioned',
                 message: `${senderName} mentioned you in a post.`, senderId: userId, senderName, senderUsername: user.username,
