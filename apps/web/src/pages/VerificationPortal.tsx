@@ -19,7 +19,7 @@ export const VerificationPortal = () => {
         return()=>{active=false;};
     },[token]);
     const label=(verified?:boolean,requestStatus?:string)=>{
-        if(verified)return 'VERIFIED';
+        if(verified||requestStatus==='VERIFIED')return 'VERIFIED';
         if(requestStatus==='PENDING')return 'ACTION REQUIRED';
         if(requestStatus==='REJECTED')return 'REJECTED';
         return 'NOT REQUESTED';
