@@ -29,7 +29,7 @@ export class NotificationsService {
         if (!input.userId || !input.type || !input.category || !input.title || !input.message) return null;
         const settings = await this.settingsModel.findOne({ userId: input.userId }).lean().exec();
         const categories: any = settings?.categories;
-        if (categories && categories[input.category] === false) return null;
+        if (categories && (categories instanceof Map ? categories.get(input.category) : categories[input.category]) === false) return null;
         return this.notificationModel.create({ ...input, isRead: false, deliveryChannels: ['in-app'] });
     }
 
@@ -41,7 +41,7 @@ export class NotificationsService {
         for (const setting of settings) {
             const categories: any = setting.categories;
             if (categories) {
-                for (const item of valid) if (item.userId === setting.userId && categories[item.category] === false) disabled.add(item.userId);
+                for (const item of valid) if (item.userId === setting.userId && (categories instanceof Map ? categories.get(item.category) : categories[item.category]) === false) disabled.add(item.userId);
             }
         }
         const allowed = valid.filter(item => !disabled.has(item.userId));
