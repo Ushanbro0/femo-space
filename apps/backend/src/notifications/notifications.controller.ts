@@ -13,7 +13,7 @@ export class NotificationsController {
     @Get()
     @ApiOperation({ summary: 'Get user notifications' })
     async getNotifications(@Request() req: any, @Query('category') category?: string) {
-        const userId = req.user.sub || req.user.id;
+        const userId = req.user.sub || req.user.id || req.user.userId;
         return this.notificationsService.findAll(userId, category);
     }
 
