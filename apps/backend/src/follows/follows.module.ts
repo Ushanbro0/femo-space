@@ -8,6 +8,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
+    NotificationsModule,
     MongooseModule.forFeature([
       { name: Follows.name, schema: FollowsSchema },
       { name: User.name, schema: UserSchema },
