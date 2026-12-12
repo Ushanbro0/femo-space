@@ -7,7 +7,9 @@ import { StudioScene, StudioSceneDocument, StudioSession, StudioSessionDocument 
 import { UsersService } from '../users/users.service';
 import { ForbiddenException, NotFoundException, BadRequestException } from '@nestjs/common';
 import { CreateVideoDto, VideoQueryDto } from './dto/video.dto';
-import { v4 as uuidv4 } from 'uuid';\nimport { Follows, FollowsDocument } from '../follows/schemas/follows.schema';\nimport { NotificationsService } from '../notifications/notifications.service';
+import { v4 as uuidv4 } from 'uuid';
+import { Follows, FollowsDocument } from '../follows/schemas/follows.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class VideosService implements OnModuleInit {
@@ -143,7 +145,20 @@ export class VideosService implements OnModuleInit {
             metrics: { likes: 0, views: 0, shares: 0, comments: 0 },
             contentSafetyLevel: safetyLevel,
         });
-        const savedVideo = await newVideo.save();\n        if (savedVideo.visibility === 'public' || !savedVideo.visibility) {\n            const followers = await this.followsModel.find({ followingId: new Types.ObjectId(creatorId) }).select('followerId').lean().exec();\n            const senderName = [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(' ') || user.username || 'Someone';\n            const contentType = savedVideo.type === 'reel' ? 'reel' : 'video';\n            await this.notificationsService.createMany(followers.map(item => ({\n                userId: item.followerId.toString(), type: 'new_content', category: 'content',\n                title: 'New ' + contentType, message: `${senderName} shared a new ${contentType}.`,\n                senderId: creatorId, senderName, senderUsername: user.username,\n                senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl, entityType: contentType,\n                entityId: savedVideo._id.toString(), priority: 'low' as const,\n            })));\n        }\n        return savedVideo;
+        const savedVideo = await newVideo.save();
+        if (savedVideo.visibility === 'public' || !savedVideo.visibility) {
+            const followers = await this.followsModel.find({ followingId: new Types.ObjectId(creatorId) }).select('followerId').lean().exec();
+            const senderName = [user.profile?.firstName, user.profile?.lastName].filter(Boolean).join(' ') || user.username || 'Someone';
+            const contentType = savedVideo.type === 'reel' ? 'reel' : 'video';
+            await this.notificationsService.createMany(followers.map(item => ({
+                userId: item.followerId.toString(), type: 'new_content', category: 'content',
+                title: 'New ' + contentType, message: `${senderName} shared a new ${contentType}.`,
+                senderId: creatorId, senderName, senderUsername: user.username,
+                senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl, entityType: contentType,
+                entityId: savedVideo._id.toString(), priority: 'low' as const,
+            })));
+        }
+        return savedVideo;
     }
 
     async startLive(userId: string, data: any) {
