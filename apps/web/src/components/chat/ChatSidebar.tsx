@@ -11,6 +11,7 @@ interface ChatSidebarProps {
     onSelectChat: (chat: Chat) => void;
     typingUsers: Record<string, string | null>;
     onlineUsers: Set<string>;
+    lastSeenByUser: Record<string, string>;
     onCreateGroup: () => void;
 }
 
@@ -22,6 +23,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     onSelectChat,
     typingUsers,
     onlineUsers,
+    lastSeenByUser,
     onCreateGroup
 }) => {
     const { user } = useAuth();
@@ -174,7 +176,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                             </>
                                         )}
                                     </p>
-                                    {chat.type === 'direct' && <p className={`mt-0.5 text-[10px] font-semibold ${isOnline ? 'text-green-500' : 'text-gray-400'}`}>{isOnline ? '● Online' : getOfflineLabel(other?.lastSeenAt)}</p>}
+                                    {chat.type === 'direct' && <p className={`mt-0.5 text-[10px] font-semibold ${isOnline ? 'text-green-500' : 'text-gray-400'}`}>{isOnline ? '● Online' : getOfflineLabel(lastSeenByUser[otherId] || other?.lastSeenAt)}</p>}
                                 </div>
                                 {unread > 0 && (
                                     <div className="min-w-[20px] h-5 px-1.5 bg-blue-600 rounded-full flex items-center justify-center text-[10px] text-white font-bold shadow-lg shadow-blue-500/30">
