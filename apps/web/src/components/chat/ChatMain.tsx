@@ -156,9 +156,24 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                     <button onClick={() => onCall('video')} className="p-2 md:p-2.5 text-gray-500 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all">
                         <Video size={20} />
                     </button>
-                    <button className="p-2 md:p-2.5 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/40 rounded-xl">
-                        <MoreVertical size={20} />
-                    </button>
+                    <div className="relative">
+                        <button type="button" aria-label="Chat options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)} className="p-2 md:p-2.5 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/40 rounded-xl">
+                            <MoreVertical size={20} />
+                        </button>
+                        {menuOpen && <div role="menu" aria-label="Chat options" className="absolute right-0 top-full mt-2 z-50 w-56 max-h-[70vh] overflow-y-auto rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] shadow-xl py-1">
+                            {[
+                                ['info', 'Chat info'],
+                                ['search', 'Search messages'],
+                                ['mute', 'Mute / Unmute'],
+                                ['pin', 'Pin / Unpin chat'],
+                                ['archive', 'Archive / Unarchive'],
+                                ['clear', 'Clear chat'],
+                                ['delete', 'Delete chat'],
+                                ['block', 'Block / Unblock user'],
+                                ['report', 'Report user']
+                            ].map(([action, label]) => <button key={action} type="button" role="menuitem" onClick={() => { setMenuOpen(false); onMenuAction(action); }} className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">{label}</button>)}
+                        </div>}
+                    </div>
                 </div>
             </div>
 
