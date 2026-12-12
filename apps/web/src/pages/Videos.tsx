@@ -271,43 +271,48 @@ export const Videos = () => {
     ];
 
     return (
-        <div className="flex flex-col h-[calc(100dvh-58px)] md:h-[calc(100dvh-64px)] min-h-0 w-full max-w-full bg-black overflow-hidden relative">
-            {/* Navigation Header */}
-            <div className="relative z-30 w-full shrink-0 px-2 py-2 sm:p-4 bg-[#080d18] border-b border-white/10">
-                <div className="w-full max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-1 min-w-0 w-full sm:w-auto sm:flex-none items-center justify-between sm:justify-start gap-1 p-1 rounded-xl bg-white/10 border border-white/10">
+        <div className="fixed inset-x-0 top-[58px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:top-16 md:bottom-24 z-40 flex min-h-0 w-full 
+            {/* Compact, touch-friendly video navigation */}
+            <div className="relative z-30 w-full shrink-0 border-b border-white/[0.08] bg-[#10141e]/95 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-3">
+                <div className="mx-auto flex w-full max-w-7xl items-center gap-2 sm:gap-3">
+                    <div className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.045] p-1">
                         {tabs.map((tab) => (
                             <button
                                 key={tab.id}
+                                type="button"
                                 onClick={() => setActiveTab(tab.id as any)}
-                                className={`flex-1 sm:flex-none min-w-0 justify-center flex items-center gap-1.5 sm:gap-2 px-2 sm:px-6 py-2.5 rounded-lg sm:rounded-xl text-xs sm:text-sm font-bold sm:font-black whitespace-nowrap transition-all ${activeTab === tab.id
-                                    ? 'bg-blue-600 text-white shadow-lg'
-                                    : 'text-gray-300 hover:text-white hover:bg-white/5'
+                                aria-pressed={activeTab === tab.id}
+                                className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-semibold transition-colors sm:gap-2 sm:px-4 sm:text-sm ${activeTab === tab.id
+                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-950/40'
+                                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
                                     }`}
                             >
-                                <tab.icon size={16} />
-                                {tab.label}
+                                <tab.icon size={15} strokeWidth={2.2} />
+                                <span className="truncate">{tab.label}</span>
                             </button>
                         ))}
                     </div>
+                    <button type="button" onClick={() => setGoLiveOpen(true)} aria-label={t('video.goLive', 'Go Live')}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-600 text-white shadow-md shadow-rose-950/30 transition-colors hover:bg-rose-500 sm:w-auto sm:px-4">
+                        <Radio size={17} />
+                        <span className="hidden text-sm font-semibold sm:inline">{t('video.goLive', 'Go Live')}</span>
+                    </button>
+                    <button type="button" onClick={() => setUploadOpen(true)} aria-label={t('video.upload', 'Upload')}
+                        className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] text-white transition-colors hover:bg-white/[0.13] sm:w-auto sm:px-4">
+                        <Upload size={17} />
+                        <span className="hidden text-sm font-semibold sm:inline">{t('video.upload', 'Upload')}</span>
+                    </button>
+                </div>
+            </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
-                        <button onClick={() => setGoLiveOpen(true)} className="flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl font-bold transition-all shadow-lg animate-pulse">
-                            <Radio size={18} />
-                            <span>{t('video.goLive', 'Go Live')}</span>
-                        </button>
-                        <button onClick={() => setUploadOpen(true)} className="flex items-center gap-2 px-3 sm:px-6 py-2.5 bg-white/10 hover:bg-white/20 text-white rounded-xl font-bold backdrop-blur-md border border-white/10 transition-all">
-                            <Upload size={18} />
-                            <span>{t('video.upload', 'Upload')}</span>
-                        </button>
-                    </div>
+            </div>
                 </div>
             </div>
 
             {/* Main Content Area */}
             <div className="flex-1 min-h-0 min-w-0 w-full relative overflow-hidden">
                 {activeTab === 'reels' ? (
-                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden snap-y snap-mandatory no-scrollbar overscroll-y-contain">
+                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden snap-y snap-mandatory overscroll-y-contain bg-[#080b12] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {loading && videos.length === 0 ? (
                             <div className="h-full flex items-center justify-center bg-[#0a0a0a]">
                                 <div className="space-y-4 text-center">
@@ -332,7 +337,7 @@ export const Videos = () => {
                         )}
                     </div>
                 ) : (
-                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-[#0a0f1a] p-3 sm:p-4 md:p-8 pt-4 md:pt-8">
+                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-[#0b1019] px-3 py-4 sm:px-5 md:px-8 md:py-8">
                         <div className="w-full max-w-7xl mx-auto space-y-5 md:space-y-10">
                             {/* Featured Header */}
                             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -448,14 +453,14 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
     };
 
     return (
-        <div ref={containerRef} className="h-full min-h-full w-full max-w-full snap-start snap-always relative bg-black flex items-center justify-center overflow-hidden">
+        <div ref={containerRef} className="relative mx-auto flex h-full min-h-full w-full max-w-[480px] snap-start snap-always items-center justify-center overflow-hidden bg-black">
             <video
                 ref={videoRef}
                 src={video.videoUrl || (video as any).url}
                 poster={video.thumbnailUrl || undefined}
                 preload="metadata"
                 onCanPlay={() => { if (containerRef.current && videoRef.current && containerRef.current.getBoundingClientRect().top < window.innerHeight) void videoRef.current.play().catch(() => undefined); }}
-                className="h-full w-full object-contain"
+                className="absolute inset-0 h-full w-full object-cover"
                 loop
                 muted={isMuted}
                 onClick={togglePlay}
@@ -463,49 +468,49 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
             />
 
             {/* Interaction Overlay */}
-            <div className="absolute right-4 bottom-32 flex flex-col gap-6">
+            <div className="absolute right-3 bottom-28 z-20 flex flex-col items-center gap-3 sm:right-4 sm:bottom-32 sm:gap-4">
                 <div className="flex flex-col items-center gap-1 group">
                     <button
                         onClick={onLike}
-                        className={`w-14 h-14 rounded-full flex items-center justify-center transition-all ${isLiked ? 'bg-red-500 text-white' : 'bg-white/10 backdrop-blur-xl text-white hover:bg-white/20'}`}
+                        className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center transition-all ${isLiked ? 'bg-red-500 text-white' : 'bg-black/35 backdrop-blur-md text-white hover:bg-white/20'}`}
                     >
-                        <Heart size={28} className={isLiked ? 'fill-white' : ''} />
+                        <Heart size={21} className={isLiked ? 'fill-white' : ''} />
                     </button>
                     <span className="text-xs font-bold text-white shadow-sm">{video.likes.length}</span>
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                    <button onClick={onComments} className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
-                        <MessageCircle size={28} />
+                    <button onClick={onComments} className="h-10 w-10 sm:h-11 sm:w-11 bg-black/35 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
+                        <MessageCircle size={21} />
                     </button>
                     <span className="text-xs font-bold text-white">{video.commentsCount}</span>
                 </div>
 
                 <div className="flex flex-col items-center gap-1">
-                    <button onClick={onShare} className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
-                        <Share2 size={28} />
+                    <button onClick={onShare} className="h-10 w-10 sm:h-11 sm:w-11 bg-black/35 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all">
+                        <Share2 size={21} />
                     </button>
                     <span className="text-xs font-bold text-white">{video.sharesCount}</span>
                 </div>
 
-                <button onClick={onSave} className={'w-14 h-14 rounded-full flex items-center justify-center transition-all ' + (video.isSaved ? 'bg-blue-600 text-white' : 'bg-white/10 backdrop-blur-xl text-white hover:bg-white/20')} aria-label="Save reel">
+                <button onClick={onSave} className={'h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center transition-all ' + (video.isSaved ? 'bg-blue-600 text-white' : 'bg-black/35 backdrop-blur-md text-white hover:bg-white/20')} aria-label="Save reel">
                     <Bookmark size={24} className={video.isSaved ? 'fill-white' : ''} />
                 </button>
                 <button
                     onClick={onToggleMute}
-                    className="w-14 h-14 bg-white/10 backdrop-blur-xl rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all"
+                    className="h-10 w-10 sm:h-11 sm:w-11 bg-black/35 backdrop-blur-md rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all"
                 >
-                    {isMuted ? <VolumeX size={28} /> : <Volume2 size={28} />}
+                    {isMuted ? <VolumeX size={21} /> : <Volume2 size={21} />}
                 </button>
             </div>
 
             {/* Creator Info Overlay */}
-            <div className="absolute left-0 right-16 bottom-0 p-6 bg-gradient-to-t from-black/80 to-transparent">
+            <div className="absolute bottom-0 left-0 right-14 z-10 bg-gradient-to-t from-black/90 via-black/35 to-transparent p-4 pb-5 sm:right-16 sm:p-6">
                 <div className="flex items-center gap-3 mb-4">
                     <div className="relative">
                         <img
                             src={video.creator.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.creator.username}`}
-                            className="w-12 h-12 rounded-2xl border-2 border-white/20 object-cover"
+                            className="h-10 w-10 rounded-full border border-white/30 object-cover sm:h-11 sm:w-11"
                             alt={video.creator.username}
                         />
                         <div className="absolute -bottom-1 -right-1 p-1 bg-blue-500 rounded-full border-2 border-black">
@@ -513,7 +518,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                         </div>
                     </div>
                     <div>
-                        <h3 className="text-white font-black text-lg flex items-center gap-1">
+                        <h3 className="flex items-center gap-1 text-sm font-bold text-white sm:text-base">
                             @{video.creator.username}
                             <span className="ml-2 inline-flex" onClick={event => event.stopPropagation()}>
                                 <FollowButton userId={video.creator._id} size="sm" variant="outline" />
@@ -523,7 +528,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                 </div>
 
                 <div className="space-y-3">
-                    <p className="text-white text-sm line-clamp-2 opacity-90 leading-relaxed font-medium">
+                    <p className="line-clamp-2 text-[13px] font-medium leading-relaxed text-white/90 sm:text-sm">
                         {video.description || video.title}
                     </p>
                     <div className="flex items-center gap-4">
@@ -550,8 +555,8 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                         exit={{ opacity: 0, scale: 1.5 }}
                         className="absolute inset-0 flex items-center justify-center pointer-events-none"
                     >
-                        <div className="w-24 h-24 bg-black/40 backdrop-blur-md rounded-full flex items-center justify-center border border-white/20">
-                            <Play size={40} className="text-white fill-white ml-2" />
+                        <div className="flex h-14 w-14 items-center justify-center rounded-full border border-white/20 bg-black/40 backdrop-blur-md sm:h-16 sm:w-16">
+                            <Play size={25} className="ml-1 fill-white text-white sm:h-7 sm:w-7" />
                         </div>
                     </motion.div>
                 )}
@@ -693,9 +698,9 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
     return (
         <motion.div
             ref={containerRef}
-            whileHover={{ y: -10 }}
+            whileHover={{ y: -3 }}
             onClick={video.isLive ? onJoin : () => { const url = new URL(window.location.href); url.searchParams.set('video', video._id); window.history.replaceState({}, '', url.toString()); window.dispatchEvent(new PopStateEvent('popstate')); }}
-            className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-[40px] overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
+            className="group relative bg-[#1a2133]/40 backdrop-blur-md rounded-2xl overflow-hidden border border-white/5 hover:border-blue-500/30 transition-all cursor-pointer shadow-2xl"
         >
             <div className="relative aspect-video">
                 {/* Use the creator's thumbnail only when one exists; otherwise the real video is the preview. */}
@@ -738,15 +743,15 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
 
             </div>
 
-            <div className="p-6 space-y-4">
+            <div className="space-y-3 p-3 sm:p-5">
                 <div className="flex gap-4">
                     <img
                         src={video.creator.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${video.creator.username}`}
-                        className="w-12 h-12 rounded-2xl border-2 border-white/10 object-cover shrink-0"
+                        className="h-10 w-10 shrink-0 rounded-full border border-white/10 object-cover sm:h-11 sm:w-11"
                         alt={video.creator.username}
                     />
                     <div className="flex-1 min-w-0">
-                        <h3 className="text-white font-black text-lg truncate group-hover:text-blue-400 transition-colors uppercase tracking-tight">
+                        <h3 className="truncate text-sm font-bold tracking-tight text-white transition-colors group-hover:text-blue-400 sm:text-base">
                             {video.title}
                         </h3>
                         <div className="flex flex-wrap items-center gap-2">
