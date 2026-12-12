@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import styles from './Layout.module.css';
@@ -6,6 +6,7 @@ import {
     UserCircle
 } from 'lucide-react';
 import { UserBadge } from '../common/UserBadge';
+import api from '../../lib/api';
 
 interface MainLayoutProps {
     children?: React.ReactNode;
@@ -16,6 +17,29 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     const location = useLocation();
     const navigate = useNavigate();
     const path = location.pathname;
+    const [unreadChatCount, setUnreadChatCount] = useState(0);
+    const refreshUnreadChatCount = useCallback(async () => {
+        const userId = String(user?.id || (user as any)?._id || '');
+        if (!userId) { setUnreadChatCount(0); return; }
+        try {
+            const response = await api.get('/chat');
+            const chats = Array.isArray(response.data) ? response.data : (response.data?.chats || response.data?.items || []);
+            const total = chats.reduce((sum: number, chat: any) => {
+                const counts = chat?.unreadCounts;
+                const unread = counts instanceof Map ? counts.get(userId) : counts?.[userId];
+                return sum + Math.max(0, Number(unread) || 0);
+            }, 0);
+            setUnreadChatCount(total);
+        } catch (error) { console.warn('Could not refresh unread chat count', error); }
+    }, [user?.id, (user as any)?._id]);
+
+    useEffect(() => {
+        refreshUnreadChatCount();
+        const timer = window.setInterval(refreshUnreadChatCount, 15000);
+        const onRefresh = () => refreshUnreadChatCount();
+        window.addEventListener('femo:chat-unread-refresh', onRefresh);
+        return () => { window.clearInterval(timer); window.removeEventListener('femo:chat-unread-refresh', onRefresh); };
+    }, [refreshUnreadChatCount]);
 
     // Render logic configuration
     const isProfile = path.startsWith('/profile');
@@ -30,7 +54,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     const navItems = [
         { id: 'home', light: 'home_light_mode_icon.png', dark: 'home_dark_mode_icon.png', label: 'Home', route: '/home' },
         { id: 'videos', light: 'video_light_mode_icon.png', dark: 'video_dark_mode_icon.png', label: 'Videos', route: '/videos' },
-        { id: 'chat', light: 'messages_light_mode_icon.png', dark: 'massages_dark_mode_icon.png', label: 'Chat', route: '/chat', badge: 3 },
+        { id: 'chat', light: 'messages_light_mode_icon.png', dark: 'massages_dark_mode_icon.png', label: 'Chat', route: '/chat', badge: unreadChatCount },
         { id: 'notifications', light: 'notification_light_mode_icon.png', dark: 'notification_dark_mode_icon.png', label: 'Notifications', route: '/notifications', badge: 5 },
         { id: 'marketplace', light: 'marketplace_light_mode_icon.png', dark: 'marketplace_dark_mode_icon.png', label: 'Marketplace', route: '/marketplace' },
         { id: 'menu', light: 'menu_light_mode_icon.png', dark: 'menu_dark_mode_icon.png', label: 'Menu', route: '/menu' },
@@ -104,7 +128,7 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
                                 <img src={`/icons/${item.dark}`} alt={item.label} className="w-full h-full object-contain hidden dark:block" />
                             </div>
                             <span className={styles.tabLabel}>{item.label}</span>
-                            {item.badge && <span className={styles.badge}>{item.badge}</span>}
+                            {item.id === 'chat' && item.badge > 0 && <span className={styles.badge}>{item.badge > 99 ? '99+' : item.badge}</span>}
                         </button>
                     );
                 })}
