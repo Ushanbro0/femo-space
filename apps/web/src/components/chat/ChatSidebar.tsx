@@ -176,7 +176,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                             </>
                                         )}
                                     </p>
-                                    {chat.type === 'direct' && <p className={`mt-0.5 text-[10px] font-semibold ${isOnline ? 'text-green-500' : 'text-gray-400'}`}>{isOnline ? '● Online' : getOfflineLabel(lastSeenByUser[otherId] || other?.lastSeenAt)}</p>}
+                                    {chat.type === 'direct' && <p className={`mt-0.5 text-[10px] font-semibold ${isOnline ? 'text-green-500' : 'text-gray-400'}`}>{isOnline ? '● Online' : getOfflineLabel(lastSeenByUser[otherId] || other?.lastSeenAt || other?.createdAt)}</p>}
                                 </div>
                                 {unread > 0 && (
                                     <div className="min-w-[20px] h-5 px-1.5 bg-blue-600 rounded-full flex items-center justify-center text-[10px] text-white font-bold shadow-lg shadow-blue-500/30">
