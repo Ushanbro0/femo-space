@@ -45,8 +45,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
             const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
             const chunks: BlobPart[] = [];
             recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-            recorder.onstop = () => { const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }); const ext = blob.type.includes('mp4') ? 'm4a' : 'webm'; if (blob.size) onSendMessage('', new File([blob], 'voice-message.' + ext, { type: blob.type })); stream.getTracks().forEach(track => track.stop()); };
-            recorderRef.current = recorder; recorder.start(); setRecording(true);
+            recorder.onstop = () => { const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }); const ext = blob.type.includes('mp4') ? 'm4a' : 'webm'; const duration = Math.max(1, Math.round((Date.now() - recordingStartedAt.current) / 1000)); if (blob.size > 0) onSendMessage('', new File([blob], 'voice-message.' + ext, { type: blob.type }), { duration }); else alert('Voice recording was empty. Please record again.'); stream.getTracks().forEach(track => track.stop()); };
+            recorderRef.current = recorder; recordingStartedAt.current = Date.now(); recorder.start(250); setRecording(true);
         } catch (error) { console.error('Voice recording failed', error); alert('Microphone access failed. Please allow microphone permission and try again.'); }
     };
 
