@@ -251,6 +251,13 @@ export const Chat = () => {
         }
     };
 
+    const handleReact = async (messageId: string, emoji: string) => {
+        try {
+            const updated = await chatService.addReaction(messageId, emoji);
+            setMessages(previous => previous.map(message => message._id === messageId ? updated : message));
+        } catch (error) { console.error('Could not save message reaction', error); }
+    };
+
     const handleTyping = (isTyping: boolean) => {
         if (!selectedChat) return;
         socket?.emit('typing', {
@@ -431,6 +438,7 @@ export const Chat = () => {
                             onSendMessage={handleSendMessage}
                             onCall={initiateCall}
                             onTyping={handleTyping}
+                            onReact={handleReact}
                         />
                     </div>
                 </div>
