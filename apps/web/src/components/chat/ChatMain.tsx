@@ -30,7 +30,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const navigate = useNavigate();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const [inputText, setInputText] = React.useState('');
-    const [file, setFile] = useState<File | null>(null);
+    const [files, setFiles] = useState<File[]>([]);
+    const [sendingBatch, setSendingBatch] = useState(false);
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [recording, setRecording] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
@@ -68,11 +69,25 @@ export const ChatMain: React.FC<ChatMainProps> = ({
 
     const handleSend = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!inputText.trim() && !file) return;
-        onSendMessage(inputText, file || undefined);
-        setInputText('');
-        setFile(null);
-        onTyping(false);
+        if (!inputText.trim() && files.length === 0) return;
+        if (sendingBatch) return;
+        setSendingBatch(true);
+        const batch = [...files];
+        const messageText = inputText.trim();
+        try {
+            if (batch.length === 0) {
+                await onSendMessage(messageText);
+            } else {
+                for (let index = 0; index < batch.length; index += 1) {
+                    await onSendMessage(index === 0 ? messageText : '', batch[index]);
+                }
+            }
+            setInputText('');
+            setFiles([]);
+            onTyping(false);
+        } finally {
+            setSendingBatch(false);
+        }
     };
 
     const handleTyping = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -153,8 +168,29 @@ export const ChatMain: React.FC<ChatMainProps> = ({
 
             {/* Input Area */}
             <div className="shrink-0 p-2 sm:p-4 bg-white dark:bg-[#0f172a] border-t border-gray-100 dark:border-gray-800">
+                {files.length > 0 && (
+                    <div className="max-w-5xl mx-auto mb-2 flex flex-wrap gap-2">
+                        {files.map((selectedFile, index) => (
+                            <div key={index} className="flex items-center gap-2 max-w-full rounded-lg bg-blue-50 dark:bg-blue-900/20 px-2.5 py-1.5 text-xs text-blue-700 dark:text-blue-200">
+                                <span className="max-w-[180px] truncate">{selectedFile.name}</span>
+                                <button type="button" disabled={sendingBatch} onClick={() => setFiles(previous => previous.filter((_, fileIndex) => fileIndex !== index))} aria-label="Remove selected file"><X size={14} /></button>
+                            </div>
+                        ))}
+                        <span className="self-center text-xs text-gray-500">{files.length}/20 selected</span>
+                    </div>
+                )}
                 <form onSubmit={handleSend} className="flex items-center gap-1.5 sm:gap-3 md:gap-4 w-full min-w-0 max-w-5xl mx-auto">
-                    <input ref={fileInputRef} type="file" className="hidden" onChange={event => { const chosen = event.target.files?.[0]; if (chosen) setFile(chosen); event.target.value = ''; }} />
+                    <input ref={fileInputRef} type="file" multiple className="hidden" onChange={event => {
+                        const chosen = Array.from(event.target.files || []);
+                        if (chosen.length) {
+                            setFiles(previous => {
+                                const combined = [...previous, ...chosen];
+                                if (combined.length > 20) alert('You can send up to 20 files at once.');
+                                return combined.slice(0, 20);
+                            });
+                        }
+                        event.target.value = '';
+                    }} />
                     <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" aria-label="Attach file">
                         <Paperclip size={22} />
                     </button>
@@ -170,9 +206,9 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                         <button type="button" onClick={() => setEmojiOpen(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500" aria-label="Choose emoji"><Smile size={20} /></button>
                         {emojiOpen && <div className="absolute bottom-full right-0 mb-2 z-30 grid grid-cols-7 gap-1 p-2 rounded-xl bg-white dark:bg-gray-800 border shadow-xl">{emojiList.map(emoji => <button type="button" key={emoji} onClick={() => { setInputText(value => value + emoji); setEmojiOpen(false); }} className="text-xl p-1 hover:bg-gray-100 rounded">{emoji}</button>)}</div>}
                     </div>
-                    {inputText.trim() || file ? (
-                        <button type="submit" className="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30 hover:bg-blue-700 transition-all transform hover:scale-105">
-                            <Send size={20} />
+                    {inputText.trim() || files.length > 0 ? (
+                        <button type="submit" disabled={sendingBatch} aria-label="Send selected messages" className="w-12 h-12 disabled:opacity-50 bg-blue-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30 hover:bg-blue-700 transition-all transform hover:scale-105">
+                            {sendingBatch ? <span className="text-xs font-bold">…</span> : <Send size={20} />}
                         </button>
                     ) : (
                         <button type="button" onClick={toggleRecording} className={`w-12 h-12 rounded-2xl flex items-center justify-center ${recording ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-100 dark:bg-gray-800 text-gray-500'}`} aria-label={recording ? 'Stop recording' : 'Record voice message'}>
