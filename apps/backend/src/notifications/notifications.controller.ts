@@ -20,14 +20,15 @@ export class NotificationsController {
     @Get('unread-count')
     @ApiOperation({ summary: 'Get unread count' })
     async getUnreadCount(@Request() req: any) {
-        const userId = req.user.sub || req.user.id;
+        const userId = req.user.sub || req.user.id || req.user.userId;
         return { count: await this.notificationsService.getUnreadCount(userId) };
     }
 
     @Post(':id/read')
     @ApiOperation({ summary: 'Mark notification as read' })
-    async markRead(@Param('id') id: string) {
-        return this.notificationsService.markAsRead(id);
+    async markRead(@Request() req: any, @Param('id') id: string) {
+        const userId = req.user.sub || req.user.id || req.user.userId;
+        return this.notificationsService.markAsRead(userId, id);
     }
 
     @Post('read-all')
@@ -39,8 +40,9 @@ export class NotificationsController {
 
     @Delete(':id')
     @ApiOperation({ summary: 'Delete a notification' })
-    async deleteOne(@Param('id') id: string) {
-        return this.notificationsService.deleteOne(id);
+    async deleteOne(@Request() req: any, @Param('id') id: string) {
+        const userId = req.user.sub || req.user.id || req.user.userId;
+        return this.notificationsService.deleteOne(userId, id);
     }
 
     @Get('settings')
