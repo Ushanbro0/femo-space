@@ -230,7 +230,8 @@ export const Chat = () => {
                     fileName: uploadRes.fileName,
                     fileUrl: uploadRes.url,
                     fileSize: uploadRes.size,
-                    mimeType: uploadRes.mimetype
+                    mimeType: uploadRes.mimetype,
+                    ...(extraMetadata?.duration ? { duration: extraMetadata.duration } : {})
                 };
                 type = file.type.startsWith('image/') ? 'image' :
                     file.type.startsWith('video/') ? 'video' :
