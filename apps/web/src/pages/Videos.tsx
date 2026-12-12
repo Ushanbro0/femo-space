@@ -305,10 +305,6 @@ export const Videos = () => {
                 </div>
             </div>
 
-            </div>
-                </div>
-            </div>
-
             {/* Main Content Area */}
             <div className="flex-1 min-h-0 min-w-0 w-full relative overflow-hidden">
                 {activeTab === 'reels' ? (
