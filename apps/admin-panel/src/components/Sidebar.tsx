@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, ShieldCheck, Settings, LogOut, Package, CreditCard, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe } from 'lucide-react';
+import { LayoutDashboard, Users, Mail, ShieldCheck, Settings, LogOut, Package, CreditCard, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe } from 'lucide-react';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { AdminRole } from '../services/adminAuth.service';
 
@@ -14,6 +14,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     const menuItems = [
         { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER, AdminRole.SUPPORT_AGENT, AdminRole.GENERAL_STAFF] },
         { name: 'Personnel', path: '/staff', icon: <UserCog size={20} />, roles: [AdminRole.SUPER_ADMIN] },
+        { name: 'Admin Inbox', path: '/inbox', icon: <Mail size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER, AdminRole.SUPPORT_AGENT, AdminRole.COMPLAINT_SPECIALIST, AdminRole.GENERAL_STAFF] },
         { name: 'User Management', path: '/users', icon: <Users size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER] },
         { name: 'Complaints', path: '/complaints', icon: <AlertOctagon size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER, AdminRole.COMPLAINT_SPECIALIST, AdminRole.SUPPORT_AGENT, AdminRole.GENERAL_STAFF] },
         { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER] },
