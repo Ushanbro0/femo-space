@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useState } from 'react';
-import { Phone, Video, MoreVertical, ArrowLeft, Paperclip, Send, Smile, Mic, Square, X, Image as ImageIcon, Film, FileText, Camera, MapPin } from 'lucide-react';
+import { Phone, Video, MoreVertical, ArrowLeft, Plus, Send, Smile, Mic, Square, X, Image as ImageIcon, Film, FileText, Camera, MapPin } from 'lucide-react';
 import { Chat, Message, Participant } from '../../services/chat.service';
 import { MessageBubble } from './MessageBubble';
 import { useAuth } from '../../contexts/AuthContext';
@@ -240,10 +240,10 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                         }} />
                     ))}
                     <div className="relative">
-                        <button type="button" onClick={() => setAttachmentMenuOpen(value => !value)} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" aria-label="Open attachment menu" aria-expanded={attachmentMenuOpen}>
-                            <Paperclip size={22} />
+                        <button type="button" onClick={() => setAttachmentMenuOpen(value => !value)} className="w-10 h-10 shrink-0 flex items-center justify-center rounded-full bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300 transition-colors" aria-label="Add attachment" aria-expanded={attachmentMenuOpen}>
+                            <Plus size={24} strokeWidth={2.4} />
                         </button>
-                        {attachmentMenuOpen && <div role="menu" aria-label="Attach to message" className="absolute bottom-full left-0 mb-3 z-40 w-52 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] shadow-2xl p-2">
+                        {attachmentMenuOpen && <div role="menu" aria-label="Attach to message" className="absolute bottom-full left-0 mb-3 z-[100] w-56 rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#111827] shadow-2xl p-2">
                             {[
                                 { label: 'Photos', icon: <ImageIcon size={18}/>, action: () => photoInputRef.current?.click(), color: 'text-pink-500' },
                                 { label: 'Videos', icon: <Film size={18}/>, action: () => videoInputRef.current?.click(), color: 'text-purple-500' },
