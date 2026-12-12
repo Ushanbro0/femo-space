@@ -265,6 +265,57 @@ export const Chat = () => {
         }
     };
 
+    const handleChatMenuAction = async (action: string) => {
+        if (!selectedChat) return;
+        const chatId = selectedChat._id;
+        const settings = (selectedChat as any).userSettings?.[currentUserId] || {};
+        try {
+            if (action === 'info') {
+                const other = selectedOtherParticipant;
+                alert('Chat: ' + (selectedChat.name || other?.username || 'Direct chat') + '\\nType: ' + selectedChat.type);
+            } else if (action === 'search') {
+                const term = prompt('Search messages in this chat:');
+                if (term) {
+                    const found = messages.filter(message => message.content?.toLowerCase().includes(term.toLowerCase()));
+                    alert(found.length ? found.map(message => message.content).join('\\n\\n') : 'No matching messages found.');
+                }
+            } else if (action === 'mute' || action === 'pin' || action === 'archive') {
+                const key = action === 'mute' ? 'muted' : action === 'pin' ? 'pinned' : 'archived';
+                const value = !Boolean(settings[key]);
+                await chatService.updateSetting(chatId, key, value);
+                setSelectedChat({ ...selectedChat, userSettings: { ...(selectedChat as any).userSettings, [currentUserId]: { ...settings, [key]: value } } } as any);
+                await fetchChats();
+                alert(value ? (key === 'muted' ? 'Chat muted.' : key === 'pinned' ? 'Chat pinned.' : 'Chat archived.') : 'Chat setting turned off.');
+            } else if (action === 'clear') {
+                if (window.confirm('Clear this chat only for you? The other person will keep their messages.')) {
+                    await chatService.clearForMe(chatId);
+                    setMessages([]);
+                    alert('Chat cleared for you.');
+                }
+            } else if (action === 'delete') {
+                if (window.confirm('Delete this chat only for you? The other person will keep the chat.')) {
+                    await chatService.deleteForMe(chatId);
+                    setSelectedChat(null);
+                    setMessages([]);
+                    await fetchChats();
+                }
+            } else if (action === 'block') {
+                if (selectedChat.type !== 'direct') { alert('Blocking is available in direct chats only.'); return; }
+                const alreadyBlocked = ((selectedChat as any).blockedBy || []).includes(currentUserId + ':' + selectedOtherUserId);
+                if (window.confirm(alreadyBlocked ? 'Unblock this user?' : 'Block this user? They will not be able to send you messages in this chat.')) {
+                    await chatService.setBlocked(chatId, !alreadyBlocked);
+                    await fetchChats();
+                    alert(alreadyBlocked ? 'User unblocked.' : 'User blocked.');
+                }
+            } else if (action === 'report') {
+                alert('Report feature is not connected yet. No report has been submitted.');
+            }
+        } catch (error) {
+            console.error('Chat menu action failed:', error);
+            alert('Could not complete this action. Please try again.');
+        }
+    };
+
     const handleReact = async (messageId: string, emoji: string) => {
         try {
             const updated = await chatService.addReaction(messageId, emoji);
