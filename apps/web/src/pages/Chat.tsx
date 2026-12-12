@@ -32,6 +32,8 @@ export const Chat = () => {
     const currentUserId = String(user?.id || (user as any)?._id || '');
     const selectedOtherParticipant = selectedChat?.participants?.map((entry: any) => entry?.user || entry).find((entry: any) => String(entry?._id || entry?.id || entry?.userId || '') !== currentUserId);
     const selectedOtherUserId = String(selectedOtherParticipant?._id || selectedOtherParticipant?.id || selectedOtherParticipant?.userId || '');
+    const [menuDialog, setMenuDialog] = useState<{ title: string; message: string; confirmLabel: string; run: () => Promise<void> } | null>(null);
+    const [menuNotice, setMenuNotice] = useState('');
 
     // Call State
     const [callData, setCallData] = useState<{
@@ -269,50 +271,44 @@ export const Chat = () => {
         if (!selectedChat) return;
         const chatId = selectedChat._id;
         const settings = (selectedChat as any).userSettings?.[currentUserId] || {};
+        const showNotice = (message: string) => { setMenuNotice(message); window.setTimeout(() => setMenuNotice(''), 3200); };
+        const confirmInApp = (title: string, message: string, confirmLabel: string, run: () => Promise<void>) => setMenuDialog({ title, message, confirmLabel, run });
         try {
-            if (action === 'info') {
-                const other = selectedOtherParticipant;
-                alert('Chat: ' + (selectedChat.name || other?.username || 'Direct chat') + '\\nType: ' + selectedChat.type);
-            } else if (action === 'search') {
-                const term = prompt('Search messages in this chat:');
-                if (term) {
-                    const found = messages.filter(message => message.content?.toLowerCase().includes(term.toLowerCase()));
-                    alert(found.length ? found.map(message => message.content).join('\\n\\n') : 'No matching messages found.');
-                }
-            } else if (action === 'mute' || action === 'pin' || action === 'archive') {
+            if (action === 'mute' || action === 'pin' || action === 'archive') {
                 const key = action === 'mute' ? 'muted' : action === 'pin' ? 'pinned' : 'archived';
                 const value = !Boolean(settings[key]);
                 await chatService.updateSetting(chatId, key, value);
                 setSelectedChat({ ...selectedChat, userSettings: { ...(selectedChat as any).userSettings, [currentUserId]: { ...settings, [key]: value } } } as any);
                 await fetchChats();
-                alert(value ? (key === 'muted' ? 'Chat muted.' : key === 'pinned' ? 'Chat pinned.' : 'Chat archived.') : 'Chat setting turned off.');
+                showNotice(value ? (key === 'muted' ? 'Chat muted.' : key === 'pinned' ? 'Chat pinned.' : 'Chat archived.') : 'Chat setting turned off.');
             } else if (action === 'clear') {
-                if (window.confirm('Clear this chat only for you? The other person will keep their messages.')) {
+                confirmInApp('Clear this chat?', 'This clears the conversation only from your account. The other participant will keep their messages.', 'Clear chat', async () => {
                     await chatService.clearForMe(chatId);
                     setMessages([]);
-                    alert('Chat cleared for you.');
-                }
+                    showNotice('Chat cleared for you.');
+                });
             } else if (action === 'delete') {
-                if (window.confirm('Delete this chat only for you? The other person will keep the chat.')) {
+                confirmInApp('Delete this chat?', 'This removes the conversation from your chat list only. The other participant will keep the chat and messages.', 'Delete chat', async () => {
                     await chatService.deleteForMe(chatId);
                     setSelectedChat(null);
                     setMessages([]);
                     await fetchChats();
-                }
+                    showNotice('Chat deleted from your list.');
+                });
             } else if (action === 'block') {
-                if (selectedChat.type !== 'direct') { alert('Blocking is available in direct chats only.'); return; }
+                if (selectedChat.type !== 'direct') { showNotice('Blocking is available in direct chats only.'); return; }
                 const alreadyBlocked = ((selectedChat as any).blockedBy || []).includes(currentUserId + ':' + selectedOtherUserId);
-                if (window.confirm(alreadyBlocked ? 'Unblock this user?' : 'Block this user? They will not be able to send you messages in this chat.')) {
+                confirmInApp(alreadyBlocked ? 'Unblock this user?' : 'Block this user?', alreadyBlocked ? 'This user will be able to message you again.' : 'This user will not be able to send you messages in this chat.', alreadyBlocked ? 'Unblock' : 'Block user', async () => {
                     await chatService.setBlocked(chatId, !alreadyBlocked);
                     await fetchChats();
-                    alert(alreadyBlocked ? 'User unblocked.' : 'User blocked.');
-                }
+                    showNotice(alreadyBlocked ? 'User unblocked.' : 'User blocked.');
+                });
             } else if (action === 'report') {
-                alert('Report feature is not connected yet. No report has been submitted.');
+                showNotice('Report submission is not available yet. No report was sent.');
             }
         } catch (error) {
             console.error('Chat menu action failed:', error);
-            alert('Could not complete this action. Please try again.');
+            showNotice('Could not complete this action. Please try again.');
         }
     };
 
@@ -529,6 +525,14 @@ export const Chat = () => {
                 )}
             </div>
 
+            {menuDialog && <div className="fixed inset-0 z-[100] bg-black/55 flex items-center justify-center p-4" onMouseDown={event => { if (event.target === event.currentTarget) setMenuDialog(null); }}>
+                <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] border border-gray-200 dark:border-gray-700 shadow-2xl p-5">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white">{menuDialog.title}</h3>
+                    <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-300">{menuDialog.message}</p>
+                    <div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setMenuDialog(null)} className="px-4 py-2 rounded-xl text-sm font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">Cancel</button><button type="button" onClick={async () => { const pending = menuDialog; setMenuDialog(null); try { await pending.run(); } catch (error) { console.error(error); setMenuNotice('Action failed. Please try again.'); window.setTimeout(() => setMenuNotice(''), 3200); } }} className="px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 text-white hover:bg-blue-700">{menuDialog.confirmLabel}</button></div>
+                </section>
+            </div>}
+            {menuNotice && <div role="status" className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[110] max-w-[90vw] rounded-xl bg-gray-900 text-white px-4 py-3 text-sm shadow-xl">{menuNotice}</div>}
             {/* Call Overlay (Global) */}
             <CallOverlay
                 isActive={callData.active}
