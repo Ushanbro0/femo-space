@@ -36,7 +36,7 @@ export const Notifications = () => {
   const openNotification = async (notif: NotificationItem) => {
     if (!notif.isRead) await markRead(notif._id);
     if (notif.entityType === 'verification' || /verification|kyc|identity|document/i.test(`${notif.type} ${notif.title} ${notif.message}`)) {
-      navigate(notif.type.toLowerCase().includes('kyc') || /kyc|identity|document/i.test(`${notif.title} ${notif.message}`) ? '/monetization/kyc' : '/verify/contact');
+      navigate(notif.type.toLowerCase().includes('kyc') || /kyc|identity|document/i.test(`${notif.title} ${notif.message}`) ? '/monetization/kyc' : `/verify/contact?type=${notif.type.toLowerCase().includes('phone') ? 'phone' : 'email'}`);
     }
   };
   const getIcon = (category: string, type: string) => {
