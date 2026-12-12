@@ -10,7 +10,7 @@ interface ChatMainProps {
     messages: Message[];
     typingUser: string | null;
     onBack?: () => void;
-    onSendMessage: (text: string, file?: File) => void;
+    onSendMessage: (text: string, file?: File, extraMetadata?: { duration?: number }) => void;
     onCall: (type: 'voice' | 'video') => void;
     onTyping: (isTyping: boolean) => void;
     onReact: (messageId: string, emoji: string) => void;
@@ -34,7 +34,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [recording, setRecording] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const recorderRef = useRef<MediaRecorder | null>(null);
+    const recorderRef = useRef<MediaRecorder | null>(null);\n    const recordingStartedAt = useRef<number>(0);
     const emojiList = ['😀','😂','🥰','😍','😘','😊','😉','😭','😢','😮','😎','🤔','🙏','👍','👎','❤️','🔥','🎉','👏','💯','💖','🤣','🥳','🤗','😡','💔'];
     const toggleRecording = async () => {
         if (recording && recorderRef.current) { recorderRef.current.stop(); setRecording(false); return; }
