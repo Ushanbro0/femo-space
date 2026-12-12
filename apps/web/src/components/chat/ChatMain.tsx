@@ -12,6 +12,8 @@ interface ChatMainProps {
     onBack?: () => void;
     isOtherOnline?: boolean;
     otherLastSeenAt?: string | Date;
+    otherUserId?: string;
+    lastSeenByUser?: Record<string, string>;
     onSendMessage: (text: string, file?: File, extraMetadata?: { duration?: number }) => void;
     onCall: (type: 'voice' | 'video') => void;
     onTyping: (isTyping: boolean) => void;
@@ -25,6 +27,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     onBack,
     isOtherOnline = false,
     otherLastSeenAt,
+    otherUserId = '',
+    lastSeenByUser = {},
     onSendMessage,
     onCall,
     onTyping,
@@ -39,7 +43,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [emojiOpen, setEmojiOpen] = useState(false);
     const [presenceNow, setPresenceNow] = useState(Date.now());
     useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
-    const offlineLabel = (() => { if (!otherLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(otherLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
+    const effectiveLastSeenAt = (otherUserId && lastSeenByUser[otherUserId]) || otherLastSeenAt;
+    const offlineLabel = (() => { if (!effectiveLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(effectiveLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
     const [recording, setRecording] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const recorderRef = useRef<MediaRecorder | null>(null);
