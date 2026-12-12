@@ -1,5 +1,5 @@
-import React, { useRef, useEffect } from 'react';
-import { Phone, Video, MoreVertical, ArrowLeft, Paperclip, Send, Smile, Mic } from 'lucide-react';
+import React, { useRef, useEffect, useState } from 'react';
+import { Phone, Video, MoreVertical, ArrowLeft, Paperclip, Send, Smile, Mic, Square, X } from 'lucide-react';
 import { Chat, Message, Participant } from '../../services/chat.service';
 import { MessageBubble } from './MessageBubble';
 import { useAuth } from '../../contexts/AuthContext';
@@ -28,7 +28,25 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const navigate = useNavigate();
     const messagesEndRef = useRef<HTMLDivElement>(null);
     const [inputText, setInputText] = React.useState('');
-    const [file, setFile] = React.useState<File | null>(null);
+    const [file, setFile] = useState<File | null>(null);
+    const [emojiOpen, setEmojiOpen] = useState(false);
+    const [recording, setRecording] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const recorderRef = useRef<MediaRecorder | null>(null);
+    const emojiList = ['😀','😂','🥰','😍','😘','😊','😉','😭','😢','😮','😎','🤔','🙏','👍','👎','❤️','🔥','🎉','👏','💯','💖','🤣','🥳','🤗','😡','💔'];
+    const toggleRecording = async () => {
+        if (recording && recorderRef.current) { recorderRef.current.stop(); setRecording(false); return; }
+        try {
+            if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error('Recording unsupported');
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            const mimeType = ['audio/webm;codecs=opus','audio/webm','audio/mp4'].find(type => MediaRecorder.isTypeSupported(type));
+            const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+            const chunks: BlobPart[] = [];
+            recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+            recorder.onstop = () => { const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }); const ext = blob.type.includes('mp4') ? 'm4a' : 'webm'; if (blob.size) onSendMessage('', new File([blob], 'voice-message.' + ext, { type: blob.type })); stream.getTracks().forEach(track => track.stop()); };
+            recorderRef.current = recorder; recorder.start(); setRecording(true);
+        } catch (error) { console.error('Voice recording failed', error); alert('Microphone access failed. Please allow microphone permission and try again.'); }
+    };
 
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -132,7 +150,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
             {/* Input Area */}
             <div className="shrink-0 p-2 sm:p-4 bg-white dark:bg-[#0f172a] border-t border-gray-100 dark:border-gray-800">
                 <form onSubmit={handleSend} className="flex items-center gap-1.5 sm:gap-3 md:gap-4 w-full min-w-0 max-w-5xl mx-auto">
-                    <button type="button" className="p-2 text-gray-400 hover:text-blue-500 transition-colors">
+                    <input ref={fileInputRef} type="file" className="hidden" onChange={event => { const chosen = event.target.files?.[0]; if (chosen) setFile(chosen); event.target.value = ''; }} />
+                    <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 text-gray-400 hover:text-blue-500 transition-colors" aria-label="Attach file">
                         <Paperclip size={22} />
                     </button>
                     <div className="flex-1 relative">
@@ -144,17 +163,16 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                             placeholder="Type a message..."
                             className="w-full min-w-0 bg-gray-50 dark:bg-gray-800 border-none rounded-xl sm:rounded-2xl px-3 sm:px-5 py-3 sm:py-3.5 focus:ring-2 focus:ring-blue-500/50 dark:text-white transition-all text-sm outline-none"
                         />
-                        <button type="button" className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500">
-                            <Smile size={20} />
-                        </button>
+                        <button type="button" onClick={() => setEmojiOpen(value => !value)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-yellow-500" aria-label="Choose emoji"><Smile size={20} /></button>
+                        {emojiOpen && <div className="absolute bottom-full right-0 mb-2 z-30 grid grid-cols-7 gap-1 p-2 rounded-xl bg-white dark:bg-gray-800 border shadow-xl">{emojiList.map(emoji => <button type="button" key={emoji} onClick={() => { setInputText(value => value + emoji); setEmojiOpen(false); }} className="text-xl p-1 hover:bg-gray-100 rounded">{emoji}</button>)}</div>}
                     </div>
                     {inputText.trim() || file ? (
                         <button type="submit" className="w-12 h-12 bg-blue-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-blue-500/30 hover:bg-blue-700 transition-all transform hover:scale-105">
                             <Send size={20} />
                         </button>
                     ) : (
-                        <button type="button" className="w-12 h-12 bg-gray-100 dark:bg-gray-800 text-gray-500 rounded-2xl flex items-center justify-center hover:bg-gray-200 hover:text-gray-700 transition-colors">
-                            <Mic size={20} />
+                        <button type="button" onClick={toggleRecording} className={`w-12 h-12 rounded-2xl flex items-center justify-center ${recording ? 'bg-red-600 text-white animate-pulse' : 'bg-gray-100 dark:bg-gray-800 text-gray-500'}`} aria-label={recording ? 'Stop recording' : 'Record voice message'}>
+                            {recording ? <Square size={18} fill="currentColor" /> : <Mic size={20} />}
                         </button>
                     )}
                 </form>
