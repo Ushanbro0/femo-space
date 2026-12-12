@@ -7,6 +7,7 @@ export const AdminRole = {
   CEO: 'CEO',
   ADMIN: 'ADMIN',
   MANAGER: 'MANAGER',
+  A_PLUS_ACCOUNTANT: 'A_PLUS_ACCOUNTANT',
   SUPPORT_AGENT: 'SUPPORT_AGENT',
   COMPLAINT_SPECIALIST: 'COMPLAINT_SPECIALIST',
   GENERAL_STAFF: 'GENERAL_STAFF',
@@ -28,6 +29,7 @@ const leadershipRoles: AdminRoleType[] = [AdminRole.MANAGER_1, AdminRole.MANAGER
 export const canAccessAdminPath = (admin: AdminUser | null, path: string): boolean => {
   if (!admin) return false;
   if (admin.role === AdminRole.SUPER_ADMIN) return true;
+  if (path === '/staff-salary' || path.startsWith('/staff-salary/')) return admin.role === AdminRole.A_PLUS_ACCOUNTANT;
   if (path === '/staff' || path.startsWith('/staff/')) return false;
   if (leadershipRoles.includes(admin.role)) return true;
   if (path === '/' || path === '/inbox') return true;
