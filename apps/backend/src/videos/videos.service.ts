@@ -18,7 +18,9 @@ export class VideosService implements OnModuleInit {
         @InjectModel(LiveStream.name) private liveStreamModel: Model<LiveStreamDocument>,
         @InjectModel(StudioScene.name) private studioSceneModel: Model<StudioSceneDocument>,
         @InjectModel(StudioSession.name) private studioSessionModel: Model<StudioSessionDocument>,
+        @InjectModel(Follows.name) private followsModel: Model<FollowsDocument>,
         private usersService: UsersService,
+        private notificationsService: NotificationsService,
     ) { }
 
     async onModuleInit() {
