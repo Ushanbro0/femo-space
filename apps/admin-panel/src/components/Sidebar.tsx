@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, Mail, ShieldCheck, Settings, LogOut, Package, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet, Banknote } from 'lucide-react';
+import { LayoutDashboard, Users, Mail, ShieldCheck, Settings, LogOut, Package, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet, Banknote, ClipboardList } from 'lucide-react';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { canAccessAdminPath } from '../services/adminAuth.service';
 
@@ -8,7 +8,7 @@ interface SidebarProps { mobileOpen?: boolean; onNavigate?: () => void; }
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate }) => {
   const { admin, logout } = useAdminAuth();
   const menuItems = [
-    { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} /> },
+    { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} /> },\n    { name: 'Tasks', path: '/tasks', icon: <ClipboardList size={20} /> },
     { name: 'Personnel', path: '/staff', icon: <UserCog size={20} /> },
     { name: 'Admin Inbox', path: '/inbox', icon: <Mail size={20} /> },
     { name: 'User Management', path: '/users', icon: <Users size={20} /> },
