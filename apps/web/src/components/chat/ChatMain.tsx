@@ -67,7 +67,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
         return normalized.find((p: any) => String(p._id || p.id || p.userId || '') !== currentId) || normalized[0] || ({} as Participant);
     };
 
-    const handleSend = (e: React.FormEvent) => {
+    const handleSend = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!inputText.trim() && files.length === 0) return;
         if (sendingBatch) return;
