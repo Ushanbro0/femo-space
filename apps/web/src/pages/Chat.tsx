@@ -219,36 +219,53 @@ export const Chat = () => {
 
     const handleSendMessage = async (text: string, file?: File, extraMetadata?: { duration?: number }) => {
         if (!selectedChat) return;
+        if (!socket || !socket.connected) {
+            alert('Chat connection is unavailable. Please wait for reconnection and try again.');
+            return;
+        }
 
         try {
-            let metadata = {};
+            let metadata: Record<string, any> = {};
             let type = 'text';
 
             if (file) {
                 const uploadRes = await chatService.uploadFile(file);
+                if (!uploadRes?.url) throw new Error('The server did not return an attachment URL.');
                 metadata = {
-                    fileName: uploadRes.fileName,
+                    fileName: uploadRes.fileName || file.name,
                     fileUrl: uploadRes.url,
-                    fileSize: uploadRes.size,
-                    mimeType: uploadRes.mimetype,
-                    ...(extraMetadata?.duration ? { duration: extraMetadata.duration } : {})
+                    fileSize: uploadRes.size ?? file.size,
+                    mimeType: uploadRes.mimetype || file.type,
+                    ...(extraMetadata?.duration ? { duration: Math.max(1, Math.round(extraMetadata.duration)) } : {})
                 };
-                type = file.type.startsWith('image/') ? 'image' :
+                type = file.name.startsWith('voice-message.') ? 'voice' :
+                    file.type.startsWith('image/') ? 'image' :
                     file.type.startsWith('video/') ? 'video' :
-                        file.type.startsWith('audio/') ? 'audio' : 'file';
+                    file.type.startsWith('audio/') ? 'audio' : 'file';
             }
 
             const msgData = {
                 chatId: selectedChat._id,
-                senderId: user?.id || (user as any)._id,
                 content: text || (file ? `Sent a ${type}` : ''),
                 type,
                 metadata
             };
 
-            socket?.emit('send_message', msgData);
+            await new Promise<void>((resolve, reject) => {
+                const timeout = window.setTimeout(() => reject(new Error('Message send timed out. Please check your connection and try again.')), 15000);
+                socket.emit('send_message', msgData, (savedMessage: any) => {
+                    window.clearTimeout(timeout);
+                    if (!savedMessage || savedMessage.error || savedMessage.statusCode >= 400) {
+                        reject(new Error(savedMessage?.message || 'The server could not save this message.'));
+                        return;
+                    }
+                    resolve();
+                });
+            });
         } catch (error) {
             console.error('Send message failed', error);
+            const message = error instanceof Error ? error.message : 'Could not send message. Please try again.';
+            alert(message);
         }
     };
 
