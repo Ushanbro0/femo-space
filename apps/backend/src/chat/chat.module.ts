@@ -7,6 +7,7 @@ import { AISession, AISessionSchema } from './schemas/ai-session.schema';
 import { ChatGateway } from './chat.gateway';
 import { Call, CallSchema } from './schemas/call.schema';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { User, UserSchema } from '../users/schemas/user.schema';
 
 @Module({
     imports: [
@@ -16,6 +17,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
             { name: Message.name, schema: MessageSchema },
             { name: AISession.name, schema: AISessionSchema },
             { name: Call.name, schema: CallSchema },
+            { name: User.name, schema: UserSchema },
         ]),
     ],
     controllers: [ChatController],
