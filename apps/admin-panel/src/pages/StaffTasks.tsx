@@ -2,7 +2,7 @@ import React,{useEffect,useState} from 'react';
 import {API_BASE_URL} from '../config';
 import {adminAuthService,AdminRole} from '../services/adminAuth.service';
 type Task={_id:string;title:string;description:string;createdByName:string;status:string;assigneeId?:string;assigneeName?:string;submission?:string;reviewNote?:string;createdAt:string};
-export const StaffTasks:React.FC=()=>{const admin=adminAuthService.getCurrentUser();const approver=!!admin&&[AdminRole.SUPER_ADMIN,AdminRole.MANAGER,AdminRole.MANAGER_1,AdminRole.MANAGER_2,AdminRole.CEO,AdminRole.A_PLUS_ACCOUNTANT].includes(admin.role);
+export const StaffTasks:React.FC=()=>{const admin=adminAuthService.getCurrentUser();const approver=!!admin&&([AdminRole.SUPER_ADMIN,AdminRole.MANAGER,AdminRole.MANAGER_1,AdminRole.MANAGER_2,AdminRole.CEO,AdminRole.A_PLUS_ACCOUNTANT] as string[]).includes(admin.role);
 const [items,setItems]=useState<Task[]>([]),[title,setTitle]=useState(''),[description,setDescription]=useState(''),[submission,setSubmission]=useState<Record<string,string>>({}),[reviewNote,setReviewNote]=useState<Record<string,string>>({}),[error,setError]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
 const headers=()=>({Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'});
 const request=async(path:string,method='GET',body?:unknown)=>{const r=await fetch(API_BASE_URL+'/admin/tasks'+path,{method,headers:headers(),...(body?{body:JSON.stringify(body)}:{})});const d=await r.json();if(!r.ok)throw new Error(d.message||'Task action failed');return d;};
