@@ -20,12 +20,25 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({ message, isMe, onR
             case 'image':
             case 'gif':
             case 'sticker':
-                return <a href={fileUrl} target="_blank" rel="noopener noreferrer"><img src={fileUrl} alt={message.metadata?.fileName || 'Shared image'} className="max-w-full max-h-80 rounded-lg object-contain" /></a>;
+                return <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="block">
+                    <img src={fileUrl} alt={message.metadata?.fileName || 'Shared image'} onError={(event) => { event.currentTarget.style.display = 'none'; }} className="max-w-full max-h-80 rounded-lg object-contain" />
+                    <span className="text-xs underline">Open image</span>
+                </a>;
             case 'video':
-                return <video controls playsInline preload="metadata" src={fileUrl} className="max-w-full max-h-80 rounded-lg" />;
+                return <div className="max-w-full">
+                    <video controls playsInline preload="metadata" src={fileUrl} className="max-w-full max-h-80 rounded-lg" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                    <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline">Open video</a>
+                </div>;
             case 'audio':
             case 'voice':
-                return <div className="min-w-[220px] max-w-[280px]"><audio controls preload="metadata" src={fileUrl} className="w-full" /><div className="text-[11px] mt-1 opacity-70">{message.metadata?.fileName || 'Voice message'}</div></div>;
+                return <div className="min-w-[220px] max-w-[280px]">
+                    <audio controls preload="metadata" src={fileUrl} className="w-full" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                    <div className="text-[11px] mt-1 opacity-70">
+                        {message.metadata?.fileName || (message.type === 'voice' ? 'Voice message' : 'Audio')}
+                        {Number(message.metadata?.duration) > 0 ? ` · ${Math.floor(Number(message.metadata.duration) / 60)}:${String(Number(message.metadata.duration) % 60).padStart(2, '0')}` : ''}
+                    </div>
+                    <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="text-xs underline">Open audio</a>
+                </div>;
             case 'file':
             case 'document':
                 return <div className="flex items-center gap-3 p-2 rounded-lg bg-black/5 dark:bg-white/5 min-w-[190px] max-w-[270px]">
