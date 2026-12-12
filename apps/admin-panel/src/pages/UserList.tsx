@@ -1,25 +1,77 @@
 import React, { useEffect, useState } from 'react';
-import { Search, RefreshCw } from 'lucide-react';
+import { Search, RefreshCw, ShieldCheck, ShieldAlert, Mail, Phone, UserRound, CalendarDays } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 
-type AdminUserRow = { _id: string; femoId: number; username: string; email: string; femoMail: string; profile?: { firstName?: string; lastName?: string; avatarUrl?: string }; roles?: string[]; status?: string; isEmailVerified?: boolean; createdAt?: string };
+type AdminUserRow = {
+  _id: string; femoId: number; username: string; email: string; femoMail: string;
+  profile?: { firstName?: string; lastName?: string; avatarUrl?: string; city?: string; country?: string; gender?: string; birthday?: string; bio?: string };
+  phone?: { countryCode?: string; number?: string; verified?: boolean };
+  roles?: string[]; status?: string; isEmailVerified?: boolean; isPhoneVerified?: boolean;
+  createdAt?: string; updatedAt?: string; lastSeenAt?: string; isVip?: boolean; vipExpiresAt?: string;
+  isCreatorCertified?: boolean; isOnboardingCompleted?: boolean; termsAccepted?: boolean; privacyAccepted?: boolean;
+  kyc?: { status?: string; level?: number | null; approvedAt?: string | null; recordedSubmissions?: number | null; documentCount?: number };
+};
 type Result = { source: string; items: AdminUserRow[]; total: number; page: number; pages: number };
+const date = (value?: string | null) => value ? new Date(value).toLocaleString() : 'Not recorded';
+const Badge = ({ok,yes='Verified',no='Not verified'}:{ok:boolean;yes?:string;no?:string}) =>
+  <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${ok?'bg-emerald-500/15 text-emerald-300':'bg-amber-500/15 text-amber-200'}`}>
+    {ok?<ShieldCheck size={13}/>:<ShieldAlert size={13}/>} {ok?yes:no}
+  </span>;
+
 export const UserList: React.FC = () => {
-  const [query,setQuery] = useState(''); const [data,setData] = useState<Result|null>(null); const [error,setError] = useState(''); const [loading,setLoading] = useState(false);
-  const load = async (q=query) => { setLoading(true); setError(''); try {
-    const params = new URLSearchParams({ q, page:'1', limit:'50' });
-    const response = await fetch(`${API_BASE_URL}/admin/users?${params}`, { headers:{ Authorization:`Bearer ${adminAuthService.getToken()||''}` } });
-    if(!response.ok) throw new Error(`User list request failed (${response.status})`);
-    const result = await response.json(); if(result.source!=='mongodb') throw new Error('Unexpected data source'); setData(result);
-  } catch(e) { setData(null); setError(e instanceof Error?e.message:'Unable to load users'); } finally { setLoading(false); } };
+  const [query,setQuery] = useState('');
+  const [data,setData] = useState<Result|null>(null);
+  const [error,setError] = useState('');
+  const [loading,setLoading] = useState(false);
+  const load = async (q=query) => {
+    setLoading(true); setError('');
+    try {
+      const params = new URLSearchParams({ q, page:'1', limit:'50' });
+      const response = await fetch(`${API_BASE_URL}/admin/users?${params}`, { headers:{ Authorization:`Bearer ${adminAuthService.getToken()||''}` } });
+      if(!response.ok) throw new Error(`User list request failed (${response.status})`);
+      const result = await response.json();
+      if(result.source!=='mongodb') throw new Error('Unexpected data source');
+      setData(result);
+    } catch(e) { setData(null); setError(e instanceof Error?e.message:'Unable to load users'); }
+    finally { setLoading(false); }
+  };
   useEffect(()=>{void load('');},[]);
   useEffect(()=>{const timer=setTimeout(()=>{void load(query);},300);return()=>clearTimeout(timer);},[query]);
-  return <div className="space-y-6 animate-fade-in">
-    <div><h2 className="text-2xl font-black text-white">Real user records</h2><p className="mt-1 text-sm text-slate-400">Search results are read from the production MongoDB users collection.</p></div>
-    <div className="flex flex-col gap-3 sm:flex-row"><div className="relative min-w-0 flex-1"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search username, email, Femo ID…" className="w-full rounded-xl border border-slate-700 bg-slate-900 py-3 pl-11 pr-4 text-sm text-white outline-none focus:border-blue-500"/></div><button onClick={()=>void load()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><RefreshCw size={16}/>Refresh</button></div>
+  return <div className="space-y-5 animate-fade-in min-w-0">
+    <div><h2 className="text-2xl font-black text-white">Real user records</h2><p className="mt-1 text-sm text-slate-400">Live records from the production MongoDB users and KYC collections. No demo or generated values.</p></div>
+    <div className="flex flex-col gap-3 sm:flex-row">
+      <div className="relative min-w-0 flex-1"><Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search username, email, FemoMail, phone or Femo ID…" className="w-full rounded-xl border border-slate-700 bg-slate-900 py-3 pl-11 pr-4 text-sm text-white outline-none focus:border-blue-500"/></div>
+      <button onClick={()=>void load()} disabled={loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><RefreshCw size={16}/>Refresh</button>
+    </div>
     {loading && <p className="rounded-xl bg-slate-900 p-5 text-slate-300">Loading database records…</p>}
     {error && <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-5 text-amber-200">{error}</p>}
-    {data && <div className="overflow-hidden rounded-2xl border border-slate-700/50 bg-slate-900/70"><div className="border-b border-slate-700/50 p-4 text-sm font-bold text-slate-300">{data.total.toLocaleString()} real records · Page {data.page} of {Math.max(data.pages,1)}</div><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-slate-800/70 text-xs uppercase tracking-wider text-slate-400"><tr><th className="p-4">User</th><th className="p-4">Femo ID</th><th className="p-4">Email</th><th className="p-4">Status</th><th className="p-4">Roles</th><th className="p-4">Joined</th></tr></thead><tbody className="divide-y divide-slate-800">{data.items.map(user=><tr key={user._id}><td className="p-4"><div className="font-bold text-white">{user.profile?.firstName||''} {user.profile?.lastName||''}</div><div className="text-xs text-slate-400">@{user.username?.replace(/^@/,'')}</div></td><td className="p-4 font-mono text-blue-300">{user.femoId}</td><td className="p-4 text-slate-300">{user.email}</td><td className="p-4"><span className="rounded-full bg-slate-800 px-3 py-1 text-xs text-slate-200">{user.status||'unknown'}{user.isEmailVerified?' · verified':''}</span></td><td className="p-4 text-slate-300">{(user.roles||[]).join(', ')||'—'}</td><td className="p-4 text-slate-400">{user.createdAt?new Date(user.createdAt).toLocaleDateString():'—'}</td></tr>)}</tbody></table></div>{data.items.length===0&&<p className="p-8 text-center text-slate-400">No matching users in the database.</p>}</div>}
+    {data && <div className="space-y-3">
+      <div className="rounded-xl border border-slate-700/60 bg-slate-900/80 p-4 text-sm font-bold text-slate-300">{data.total.toLocaleString()} real records · Page {data.page} of {Math.max(data.pages,1)}</div>
+      {data.items.map(user=><article key={user._id} className="min-w-0 overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-900/80 p-4 sm:p-5">
+        <div className="flex min-w-0 items-start gap-3">
+          {user.profile?.avatarUrl?<img src={user.profile.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover"/>:<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-slate-400"><UserRound/></div>}
+          <div className="min-w-0 flex-1"><h3 className="break-words font-bold text-white">{[user.profile?.firstName,user.profile?.lastName].filter(Boolean).join(' ')||user.username}</h3><p className="break-all text-sm text-slate-400">@{user.username?.replace(/^@/,'')}</p><p className="mt-1 font-mono text-sm text-blue-300">Femo ID: {user.femoId}</p></div>
+          <span className="shrink-0 rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-200">{user.status||'Unknown'}</span>
+        </div>
+        <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 flex items-center gap-2 text-xs text-slate-500"><Mail size={14}/> Email</div><p className="break-all text-sm text-slate-200">{user.email||'Not provided'}</p><div className="mt-2"><Badge ok={!!user.isEmailVerified} yes="Email verified" no="Email not verified"/></div></div>
+          <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 text-xs text-slate-500">FemoMail</div><p className="break-all text-sm text-slate-200">{user.femoMail||'Not assigned'}</p></div>
+          <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 flex items-center gap-2 text-xs text-slate-500"><Phone size={14}/> Phone number</div><p className="break-all text-sm text-slate-200">{user.phone?.number? `${user.phone.countryCode||''} ${user.phone.number}`.trim():'Not provided'}</p><div className="mt-2"><Badge ok={!!(user.isPhoneVerified||user.phone?.verified)} yes="Phone verified" no="Phone not verified"/></div></div>
+          <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 text-xs text-slate-500">KYC verification</div><p className="text-sm font-semibold text-slate-200">{user.kyc?.status||'NOT_STARTED'}</p><p className="mt-1 text-xs text-slate-400">Level: {user.kyc?.level??'Not assigned'} · Documents: {user.kyc?.documentCount??0}</p><p className="mt-1 text-xs text-slate-400">Recorded submissions: {user.kyc?.recordedSubmissions??'Historical count unavailable'}</p><p className="mt-1 text-xs text-slate-400">Approved at: {date(user.kyc?.approvedAt)}</p></div>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+          <div className="rounded-lg bg-slate-800/70 p-2 text-slate-300">Roles: {(user.roles||[]).join(', ')||'—'}</div>
+          <div className="rounded-lg bg-slate-800/70 p-2 text-slate-300">VIP: {user.isVip?'Yes':'No'}</div>
+          <div className="rounded-lg bg-slate-800/70 p-2 text-slate-300">Creator certified: {user.isCreatorCertified?'Yes':'No'}</div>
+          <div className="rounded-lg bg-slate-800/70 p-2 text-slate-300">Onboarding: {user.isOnboardingCompleted?'Complete':'Incomplete'}</div>
+          <div className="rounded-lg bg-slate-800/70 p-2 text-slate-300">Terms: {user.termsAccepted?'Accepted':'Not accepted'}</div>
+          <div className="rounded-lg bg-slate-800/70 p-2 text-slate-300">Privacy: {user.privacyAccepted?'Accepted':'Not accepted'}</div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><CalendarDays size={13}/> Joined: {date(user.createdAt)}</span><span>Last active: {date(user.lastSeenAt)}</span><span>VIP expires: {date(user.vipExpiresAt)}</span></div>
+        {(user.profile?.city||user.profile?.country||user.profile?.gender||user.profile?.birthday)&&<p className="mt-2 break-words text-xs text-slate-400">Profile: {[user.profile?.city,user.profile?.country,user.profile?.gender,user.profile?.birthday?new Date(user.profile.birthday).toLocaleDateString():null].filter(Boolean).join(' · ')}</p>}
+      </article>)}
+      {data.items.length===0&&<p className="rounded-xl bg-slate-900 p-8 text-center text-slate-400">No matching users in the database.</p>}
+    </div>}
   </div>;
 };
