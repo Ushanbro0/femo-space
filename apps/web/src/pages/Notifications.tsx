@@ -83,7 +83,10 @@ export const Notifications = () => {
 
     const openNotification = async (item: NotificationItem) => {
         if (!item.isRead) await markRead(item._id);
-        if (item.entityType === 'chat') navigate('/chat');
+        if (item.type === 'email_verification_requested') navigate('/verify/contact?type=email');
+        else if (item.type === 'phone_verification_requested') navigate('/verify/contact?type=phone');
+        else if (item.type === 'kyc_verification_requested' || item.type === 'additional_document_required' || item.type === 'kyc_rejected' || item.type === 'kyc_approved' || item.type === 'document_resubmission_required') navigate('/monetization/kyc');
+        else if (item.entityType === 'chat') navigate('/chat');
         else if (item.entityType === 'video' || item.entityType === 'reel' || item.entityType === 'live') navigate('/videos');
         else if (item.entityType === 'post') navigate('/home');
         else if (item.senderUsername) navigate(`/profile/${encodeURIComponent(item.senderUsername)}`);
