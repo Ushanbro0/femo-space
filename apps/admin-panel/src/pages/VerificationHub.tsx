@@ -30,7 +30,6 @@ export const VerificationHub: React.FC = () => {
   useEffect(()=>{void load();},[load]);
   const requests=useMemo(()=>data?.requests.filter(x=>x.verificationType===tab)||[],[data,tab]);
   const kycRows=data?.kyc||[];
-  const Icon=tab==='EMAIL'?Mail:tab==='PHONE'?Phone:FileCheck2;
   return <div className="min-w-0 space-y-5 animate-fade-in">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h2 className="text-2xl font-black text-white">Verification</h2><p className="mt-1 text-sm text-slate-400">Live verification requests and KYC records from MongoDB.</p></div>
