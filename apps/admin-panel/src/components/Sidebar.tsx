@@ -13,7 +13,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     const { admin, logout } = useAdminAuth();
     const menuItems = [
         { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER, AdminRole.SUPPORT_AGENT, AdminRole.GENERAL_STAFF] },
-        { name: 'Personnel', path: '/staff', icon: <UserCog size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER] },
+        { name: 'Personnel', path: '/staff', icon: <UserCog size={20} />, roles: [AdminRole.SUPER_ADMIN] },
         { name: 'User Management', path: '/users', icon: <Users size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER] },
         { name: 'Complaints', path: '/complaints', icon: <AlertOctagon size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER, AdminRole.COMPLAINT_SPECIALIST, AdminRole.SUPPORT_AGENT, AdminRole.GENERAL_STAFF] },
         { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} />, roles: [AdminRole.SUPER_ADMIN, AdminRole.MANAGER] },
