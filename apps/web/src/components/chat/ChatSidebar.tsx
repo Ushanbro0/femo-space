@@ -61,23 +61,31 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         const settings = getSettings(chat);
         if (activeFilter === 'archived') return Boolean(settings.archived);
         if (settings.archived) return false;
-        // Live search: update results on every keystroke across chat name,
-        // participant identity fields and the latest message preview.
-        const other = getOtherParticipant(chat) as any;
-        const searchableText = [
-            getChatName(chat),
-            other?.username,
-            other?.femoId,
-            other?.email,
-            other?.displayName,
-            other?.firstName,
-            other?.lastName,
-            other?.profile?.firstName,
-            other?.profile?.lastName,
-            chat.lastMessage?.text
-        ].filter(Boolean).join(' ').toLocaleLowerCase();
-        const searchWords = searchTerm.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
-        const matchesSearch = searchWords.every(word => searchableText.includes(word));
+        // Search every participant in the loaded chat list. Profile names may be
+        // stored at the user root or under profile, depending on API population.
+        const currentId = currentUserId;
+        const participants = (chat.participants || [])
+            .map((entry: any) => entry?.user || entry)
+            .filter((person: any) => person && String(person._id || person.id || person.userId || '') !== currentId);
+        const searchableValues: any[] = [
+            chat.name,
+            chat.lastMessage?.text,
+            ...participants.flatMap((person: any) => [
+                person.username, person.femoId, person.email, person.displayName,
+                person.fullName, person.name, person.firstName, person.lastName,
+                person.profile?.username, person.profile?.femoId,
+                person.profile?.displayName, person.profile?.fullName,
+                person.profile?.name, person.profile?.firstName,
+                person.profile?.lastName
+            ])
+        ];
+        const searchableText = searchableValues
+            .filter((value) => value !== null && value !== undefined)
+            .join(' ')
+            .normalize('NFKC')
+            .toLocaleLowerCase();
+        const searchWords = searchTerm.trim().normalize('NFKC').toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+        const matchesSearch = searchWords.every((word) => searchableText.includes(word));
 
         // Type Filter
         if (!matchesSearch) return false;
