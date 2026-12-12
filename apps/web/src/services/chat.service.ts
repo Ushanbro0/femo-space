@@ -69,6 +69,11 @@ export const chatService = {
         return response.data;
     },
 
+    updateSetting: async (chatId: string, key: 'muted' | 'pinned' | 'archived', value: boolean) => { const response = await api.put('/chat/' + chatId + '/settings', { key, value }); return response.data; },
+    deleteForMe: async (chatId: string) => { const response = await api.delete('/chat/' + chatId + '/me'); return response.data; },
+    clearForMe: async (chatId: string) => { const response = await api.delete('/chat/' + chatId + '/clear'); return response.data; },
+    setBlocked: async (chatId: string, blocked: boolean) => { const response = await api.put('/chat/' + chatId + '/block', { blocked }); return response.data; },
+
     leaveChat: async (chatId: string): Promise<void> => {
         await api.put(`/chat/${chatId}/leave`);
     },
