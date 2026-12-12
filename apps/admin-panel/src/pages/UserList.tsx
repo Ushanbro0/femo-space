@@ -25,6 +25,17 @@ export const UserList: React.FC = () => {
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(false);
   const [selectedUser,setSelectedUser] = useState<string|null>(null);
+  const [actionState,setActionState] = useState<Record<string,string>>({});
+  const requestVerification = async (userId:string, verificationType:'EMAIL'|'PHONE'|'KYC') => {
+    const key = userId + ':' + verificationType;
+    setActionState(prev=>({...prev,[key]:'Sending request…'}));
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/users/${userId}/verification-request`, { method:'POST', headers:{ Authorization:`Bearer ${adminAuthService.getToken()||''}`, 'Content-Type':'application/json' }, body:JSON.stringify({verificationType}) });
+      const result = await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message || `Request failed (${response.status})`);
+      setActionState(prev=>({...prev,[key]:'Request sent · notification created'}));
+    } catch(e) { setActionState(prev=>({...prev,[key]:e instanceof Error?e.message:'Request failed'})); }
+  };
   const load = async (q=query) => {
     setLoading(true); setError('');
     try {
@@ -69,6 +80,13 @@ export const UserList: React.FC = () => {
           </div>
           {user.profile?.skills?.length ? <div className="mt-3 flex flex-wrap gap-2">{user.profile.skills.map(skill=><span key={skill} className="rounded-full bg-blue-500/10 px-3 py-1 text-xs text-blue-200">{skill}</span>)}</div>:null}
         </div>}
+        <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-950/20 p-3">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-200">Request verification</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(['EMAIL','PHONE','KYC'] as const).map(type=><button key={type} type="button" onClick={()=>void requestVerification(user._id,type)} className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:border-blue-400 hover:bg-blue-950/50">Request {type==='KYC'?'KYC':type==='EMAIL'?'Email':'Phone'} Verification</button>)}
+          </div>
+          {(['EMAIL','PHONE','KYC'] as const).map(type=>actionState[user._id+':'+type]?<p key={type} className="mt-2 break-words text-xs text-slate-300">{type}: {actionState[user._id+':'+type]}</p>:null)}
+        </div>
         <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 flex items-center gap-2 text-xs text-slate-500"><Mail size={14}/> Email</div><p className="break-all text-sm text-slate-200">{user.email||'Not provided'}</p><div className="mt-2"><Badge ok={!!user.isEmailVerified} yes="Email verified" no="Email not verified"/></div></div>
           <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 text-xs text-slate-500">FemoMail</div><p className="break-all text-sm text-slate-200">{user.femoMail||'Not assigned'}</p></div>
