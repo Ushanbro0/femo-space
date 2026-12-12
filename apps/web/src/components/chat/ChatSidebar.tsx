@@ -76,7 +76,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
             other?.profile?.lastName,
             chat.lastMessage?.text
         ].filter(Boolean).join(' ').toLocaleLowerCase();
-        const searchWords = searchTerm.trim().toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+        const searchWords = searchTerm.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
         const matchesSearch = searchWords.every(word => searchableText.includes(word));
 
         // Type Filter
