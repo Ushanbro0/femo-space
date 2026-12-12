@@ -335,7 +335,7 @@ export const Profile: React.FC = () => {
 
     const profilePresenceId = String(profile?._id || profile?.id || profile?.userId || '');
     const profileOnline = Boolean(profilePresenceId && onlineUserIds.has(profilePresenceId));
-    const profileLastSeen = lastSeenByUser[profilePresenceId] || profile?.lastSeenAt || profile?.createdAt;
+    const profileLastSeen = lastSeenByUser[profilePresenceId] || profile?.lastSeenAt;
     const profileOfflineLabel = (() => { if (!profileLastSeen) return 'Offline'; const mins = Math.floor(Math.max(0, presenceNow - new Date(profileLastSeen).getTime()) / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; return `Offline ${Math.floor(hours / 24)}d ago`; })();
 
     const resolveProfileVideoUrl = (value: string) => {
