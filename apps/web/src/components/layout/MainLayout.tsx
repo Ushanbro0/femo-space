@@ -54,11 +54,20 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
 
     useEffect(() => {
         refreshUnreadChatCount();
-        const timer = window.setInterval(refreshUnreadChatCount, 15000);
-        const onRefresh = () => refreshUnreadChatCount();
-        window.addEventListener('femo:chat-unread-refresh', onRefresh);
-        return () => { window.clearInterval(timer); window.removeEventListener('femo:chat-unread-refresh', onRefresh); };
-    }, [refreshUnreadChatCount]);
+        refreshUnreadNotificationCount();
+        const chatTimer = window.setInterval(refreshUnreadChatCount, 15000);
+        const notificationTimer = window.setInterval(refreshUnreadNotificationCount, 10000);
+        const onChatRefresh = () => refreshUnreadChatCount();
+        const onNotificationRefresh = () => refreshUnreadNotificationCount();
+        window.addEventListener('femo:chat-unread-refresh', onChatRefresh);
+        window.addEventListener('femo:notification-refresh', onNotificationRefresh);
+        return () => {
+            window.clearInterval(chatTimer);
+            window.clearInterval(notificationTimer);
+            window.removeEventListener('femo:chat-unread-refresh', onChatRefresh);
+            window.removeEventListener('femo:notification-refresh', onNotificationRefresh);
+        };
+    }, [refreshUnreadChatCount, refreshUnreadNotificationCount]);
 
     // Render logic configuration
     const isProfile = path.startsWith('/profile');
