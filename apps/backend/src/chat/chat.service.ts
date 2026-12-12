@@ -4,6 +4,7 @@ import { Model, Types } from 'mongoose';
 import { Chat, ChatDocument, Message } from './schemas/chat.schema';
 import { AISession, AISessionDocument } from './schemas/ai-session.schema';
 import { NotificationsService } from '../notifications/notifications.service';
+import { User, UserDocument } from '../users/schemas/user.schema';
 
 @Injectable()
 export class ChatService implements OnModuleInit {
@@ -11,6 +12,7 @@ export class ChatService implements OnModuleInit {
         @InjectModel(Chat.name) private chatModel: Model<ChatDocument>,
         @InjectModel(Message.name) private messageModel: Model<Message>,
         @InjectModel(AISession.name) private aiSessionModel: Model<AISessionDocument>,
+        @InjectModel(User.name) private userModel: Model<UserDocument>,
         private notificationsService: NotificationsService,
     ) { }
 
@@ -121,9 +123,17 @@ export class ChatService implements OnModuleInit {
         if (chat && senderId !== 'system_support_bot') {
             const recipients = (chat.participants || []).map((id: any) => id.toString()).filter((id: string) => id !== senderId && Types.ObjectId.isValid(id));
             const preview = type === 'text' ? (content || '').slice(0, 100) : `Sent a ${type}`;
+            const sender = Types.ObjectId.isValid(senderId)
+                ? await this.userModel.findById(senderId).select('username profile').lean().exec()
+                : null;
+            const senderName = [sender?.profile?.firstName, sender?.profile?.lastName].filter(Boolean).join(' ') || sender?.username || 'Femo Space member';
+            for (const recipientId of recipients) {
+                await this.chatModel.updateOne({ _id: chatId }, { $inc: { [`unreadCounts.${recipientId}`]: 1 } }).exec();
+            }
             await this.notificationsService.createMany(recipients.map(userId => ({
                 userId, type: 'message', category: 'social', title: 'New message',
-                message: `You received a message: ${preview}`, senderId, entityType: 'chat', entityId: chatId, priority: 'medium' as const,
+                message: `${senderName}: ${preview}`, senderId, senderName, senderUsername: sender?.username,
+                senderAvatarUrl: sender?.profile?.avatarUrl, entityType: 'chat', entityId: chatId, priority: 'medium' as const,
             })));
         }
 
