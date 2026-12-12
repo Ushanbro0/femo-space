@@ -217,7 +217,7 @@ export const Chat = () => {
         }
     };
 
-    const handleSendMessage = async (text: string, file?: File) => {
+    const handleSendMessage = async (text: string, file?: File, extraMetadata?: { duration?: number }) => {
         if (!selectedChat) return;
 
         try {
