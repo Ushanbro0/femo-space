@@ -38,7 +38,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         if (chat.name) return chat.name;
         const other = getOtherParticipant(chat);
         if (!other) return 'FemoSpace chat';
-        return [other.firstName, other.lastName].filter(Boolean).join(' ').trim() || other.displayName || other.fullName || other.username || other.name || other.femoId || 'FemoSpace user';
+        return [other.firstName || other.profile?.firstName, other.lastName || other.profile?.lastName].filter(Boolean).join(' ').trim() || other.displayName || other.fullName || other.username || other.name || other.femoId || 'FemoSpace user';
     };
 
     const getChatImage = (chat: Chat) => {
