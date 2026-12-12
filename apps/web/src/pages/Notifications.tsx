@@ -38,7 +38,7 @@ export const Notifications = () => {
             if (response.ok) setNotifications(await response.json());
         } catch (error) { console.error('Failed to fetch notifications:', error); }
         finally { if (showLoading) setLoading(false); }
-    }, [token, activeTab]);
+    }, [token]);
 
     useEffect(() => { fetchNotifications(activeTab); }, [activeTab, fetchNotifications]);
     useEffect(() => {
