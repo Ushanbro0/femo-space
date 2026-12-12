@@ -75,8 +75,6 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 return chat.type === 'group';
             case 'channels':
                 return chat.type === 'channel';
-            case 'archived':
-                return Boolean(settings.archived);
             default:
                 return true;
         }
