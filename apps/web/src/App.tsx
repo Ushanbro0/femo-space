@@ -31,6 +31,7 @@ import { MonetizationDashboard } from './pages/MonetizationDashboard';
 import { KYCVerification } from './pages/KYCVerification';
 import { AdManager } from './pages/AdManager';
 import { VerificationPortal } from './pages/VerificationPortal';
+import { ContactVerification } from './pages/ContactVerification';
 import { LiveStudio } from './pages/videos/studio/LiveStudio';
 import { MarketplaceRoutes } from './pages/marketplace/MarketplaceRoutes';
 import { WalletDashboard } from './pages/wallet/WalletDashboard';
@@ -124,6 +125,7 @@ function App() {
                   <Route path="/security" element={<SecurityCenter />} />
                   <Route path="/vip-badge" element={<VipBadge />} />
                   <Route path="/verify" element={<VerificationPortal />} />
+                  <Route path="/verify/contact" element={<ContactVerification />} />
                   <Route path="/creator-certification" element={<CreatorCertification />} />
                   <Route path="/admin/creator-applications" element={<AdminCreatorReview />} />
                   <Route path="/admin/payments/approvals" element={<AdminPaymentApprovals />} />
