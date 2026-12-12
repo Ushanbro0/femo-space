@@ -22,7 +22,7 @@ import { AdminLogin } from './pages/Login';
 import { EmployeeManagement } from './pages/EmployeeManagement';
 import { AdminInbox } from './pages/AdminInbox';
 import { EmployeePerformance } from './pages/Performance';
-import { ComplaintsEscalation } from './pages/Complaints';
+import { ComplaintsEscalation } from './pages/Complaints';\nimport { StaffTasks } from './pages/StaffTasks';
 import { ShieldAlert } from 'lucide-react';
 
 function App() {
@@ -44,7 +44,7 @@ function App() {
           <Route path="/login" element={<AdminLogin />} />
           <Route element={<ProtectedRoute />}>
             <Route path="/" element={<Layout />}>
-              <Route index element={<Dashboard />} />
+              <Route index element={<Dashboard />} />\n              <Route path="tasks" element={<StaffTasks />} />
               <Route path="staff" element={<EmployeeManagement />} />
               <Route path="inbox" element={<AdminInbox />} />
               <Route path="users" element={<UserList />} />
