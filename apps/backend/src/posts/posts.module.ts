@@ -6,7 +6,7 @@ import { Post, PostSchema } from './schemas/post.schema';
 import { Comment, CommentSchema } from './schemas/comment.schema';
 import { Reaction, ReactionSchema } from './schemas/reaction.schema';
 import { UsersModule } from '../users/users.module';
-import { Follows, FollowsSchema } from '../follows/schemas/follows.schema';
+import { Follows, FollowsSchema } from '../follows/schemas/follows.schema';\nimport { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
     imports: [
