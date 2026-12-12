@@ -19,6 +19,36 @@ export interface AdminUser {
   role: AdminRoleType; department?: string; jobTitle?: string; notes?: string; language?: string;
 }
 
+export const canAccessAdminPath = (admin: AdminUser | null, path: string): boolean => {
+  if (!admin) return false;
+  if (admin.role === AdminRole.SUPER_ADMIN) return true;
+  if (path === '/staff-salary' || path.startsWith('/staff-salary/')) return admin.role === AdminRole.A_PLUS_ACCOUNTANT;
+  if (path === '/tasks' || path.startsWith('/tasks/')) return true;
+  if (path === '/staff' || path.startsWith('/staff/')) return false;
+  const leadershipRoles: AdminRoleType[] = [AdminRole.MANAGER_1, AdminRole.MANAGER_2, AdminRole.CEO, AdminRole.ADMIN, AdminRole.MANAGER];
+  if (leadershipRoles.includes(admin.role)) return true;
+  if (path === '/' || path === '/inbox') return true;
+  const department = (admin.department || '').toLowerCase();
+  const access: Record<string, string[]> = {
+    '/users': ['customer support', 'trust & safety', 'trust and safety', 'operations'],
+    '/complaints': ['customer support', 'trust & safety', 'trust and safety', 'legal & compliance', 'legal and compliance'],
+    '/kyc': ['kyc & verification', 'trust & safety', 'trust and safety', 'customer support', 'legal & compliance'],
+    '/verifications': ['kyc & verification', 'trust & safety', 'trust and safety', 'customer support', 'legal & compliance'],
+    '/marketplace': ['creator partnerships', 'sales & business development', 'sales and business development', 'operations'],
+    '/payments': ['finance & accounting', 'finance and accounting'],
+    '/ads': ['marketing', 'content & community', 'content and community', 'creator partnerships'],
+    '/creators': ['creator partnerships', 'content & community', 'content and community', 'marketing'],
+    '/ai-tools': ['engineering & development', 'engineering and development', 'product & design', 'product and design'],
+    '/analytics': ['data & analytics', 'data and analytics', 'marketing', 'finance & accounting'],
+    '/security': ['security', 'engineering & development', 'engineering and development', 'trust & safety', 'trust and safety'],
+    '/settings': ['administration', 'operations', 'human resources'],
+    '/performance': ['human resources', 'administration', 'operations'],
+    '/moderation': ['trust & safety', 'trust and safety', 'content & community', 'content and community'],
+  };
+  const allowed = access[path];
+  return !!allowed && allowed.some(value => department.includes(value));
+};
+
 const TOKEN_KEY = 'femospace_admin_access_token';
 const SESSION_KEY = 'admin_session';
 
