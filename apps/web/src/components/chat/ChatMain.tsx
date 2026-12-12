@@ -10,6 +10,8 @@ interface ChatMainProps {
     messages: Message[];
     typingUser: string | null;
     onBack?: () => void;
+    isOtherOnline?: boolean;
+    otherLastSeenAt?: string | Date;
     onSendMessage: (text: string, file?: File, extraMetadata?: { duration?: number }) => void;
     onCall: (type: 'voice' | 'video') => void;
     onTyping: (isTyping: boolean) => void;
@@ -21,6 +23,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     messages,
     typingUser,
     onBack,
+    isOtherOnline = false,
+    otherLastSeenAt,
     onSendMessage,
     onCall,
     onTyping,
@@ -33,6 +37,9 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [files, setFiles] = useState<File[]>([]);
     const [sendingBatch, setSendingBatch] = useState(false);
     const [emojiOpen, setEmojiOpen] = useState(false);
+    const [presenceNow, setPresenceNow] = useState(Date.now());
+    useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
+    const offlineLabel = (() => { if (!otherLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(otherLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
     const [recording, setRecording] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const recorderRef = useRef<MediaRecorder | null>(null);
@@ -125,12 +132,12 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                     </button>
                     <button type="button" onClick={() => other?.username && navigate(`/profile/${encodeURIComponent(other.username)}`)} className="relative shrink-0" aria-label={`Open ${participantName} profile`}>
                         <img src={image} alt={participantName} onError={(event) => { event.currentTarget.src = '/icons/Favicon.png'; }} className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700" />
-                        <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full"></div>
+                        {isOtherOnline && <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full" />}
                     </button>
                     <button type="button" onClick={() => other?.username && navigate(`/profile/${other.username}`)} className="text-left min-w-0">
                         <h2 className="font-bold dark:text-white leading-tight text-sm md:text-base">{title}</h2>
-                        <p className="text-[11px] text-green-500 font-semibold flex items-center gap-1">
-                            {typingUser ? <span className="animate-pulse">Typing...</span> : 'Online'}
+                        <p className={`text-[11px] font-semibold flex items-center gap-1 ${isOtherOnline ? "text-green-500" : "text-gray-400"}`}>
+                            {typingUser ? <span className="animate-pulse">Typing...</span> : isOtherOnline ? <><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />Online</> : offlineLabel}
                         </p>
                     </button>
                 </div>
