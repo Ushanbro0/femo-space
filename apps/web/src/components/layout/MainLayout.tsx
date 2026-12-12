@@ -17,7 +17,14 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
     const location = useLocation();
     const navigate = useNavigate();
     const path = location.pathname;
-    const [unreadChatCount, setUnreadChatCount] = useState(0);\n    const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);\n    const refreshUnreadNotificationCount = useCallback(async () => {\n        try {\n            const response = await api.get('/notifications/unread-count');\n            setUnreadNotificationCount(Math.max(0, Number(response.data?.count) || 0));\n        } catch (error) { console.warn('Could not refresh unread notification count', error); }\n    }, []);
+    const [unreadChatCount, setUnreadChatCount] = useState(0);
+    const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
+    const refreshUnreadNotificationCount = useCallback(async () => {
+        try {
+            const response = await api.get('/notifications/unread-count');
+            setUnreadNotificationCount(Math.max(0, Number(response.data?.count) || 0));
+        } catch (error) { console.warn('Could not refresh unread notification count', error); }
+    }, []);
     const refreshUnreadChatCount = useCallback(async () => {
         const userId = String(user?.id || (user as any)?._id || '');
         if (!userId) { setUnreadChatCount(0); return; }
