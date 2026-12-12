@@ -2,7 +2,8 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Follows, FollowsDocument } from './schemas/follows.schema';
-import { User, UserDocument } from '../users/schemas/user.schema';\nimport { NotificationsService } from '../notifications/notifications.service';
+import { User, UserDocument } from '../users/schemas/user.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class FollowsService {
@@ -16,13 +17,28 @@ export class FollowsService {
       throw new BadRequestException('Cannot follow yourself');
     }
 
-    const existing = await this.followsModel.findOne({ followerId: new Types.ObjectId(followerId), followingId: new Types.ObjectId(followingId) });\n    const follow = await this.followsModel.findOneAndUpdate(
+    const existing = await this.followsModel.findOne({ followerId: new Types.ObjectId(followerId), followingId: new Types.ObjectId(followingId) });
+    const follow = await this.followsModel.findOneAndUpdate(
       { followerId: new Types.ObjectId(followerId), followingId: new Types.ObjectId(followingId) },
       { followerId: new Types.ObjectId(followerId), followingId: new Types.ObjectId(followingId) },
       { upsert: true, new: true },
     );
 
-    if (!existing) {\n      const [follower, target] = await Promise.all([\n        this.userModel.findById(followerId).select('username profile avatarUrl').lean().exec(),\n        this.userModel.findById(followingId).select('_id').lean().exec(),\n      ]);\n      if (target) {\n        const senderName = [follower?.profile?.firstName, follower?.profile?.lastName].filter(Boolean).join(' ') || follower?.username || 'Someone';\n        await this.notificationsService.createNotification({\n          userId: followingId, type: 'follow', category: 'social', title: 'New follower',\n          message: `${senderName} started following you.`, senderId: followerId, senderName,\n          senderUsername: follower?.username, senderAvatarUrl: follower?.profile?.avatarUrl || follower?.avatarUrl, priority: 'medium',\n        });\n      }\n    }\n    return follow;
+    if (!existing) {
+      const [follower, target] = await Promise.all([
+        this.userModel.findById(followerId).select('username profile avatarUrl').lean().exec(),
+        this.userModel.findById(followingId).select('_id').lean().exec(),
+      ]);
+      if (target) {
+        const senderName = [follower?.profile?.firstName, follower?.profile?.lastName].filter(Boolean).join(' ') || follower?.username || 'Someone';
+        await this.notificationsService.createNotification({
+          userId: followingId, type: 'follow', category: 'social', title: 'New follower',
+          message: `${senderName} started following you.`, senderId: followerId, senderName,
+          senderUsername: follower?.username, senderAvatarUrl: follower?.profile?.avatarUrl || follower?.avatarUrl, priority: 'medium',
+        });
+      }
+    }
+    return follow;
   }
 
   async unfollow(followerId: string, followingId: string): Promise<boolean> {
