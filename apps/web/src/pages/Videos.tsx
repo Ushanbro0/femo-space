@@ -271,7 +271,7 @@ export const Videos = () => {
     ];
 
     return (
-        <div className="fixed inset-x-0 top-[58px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:top-16 md:bottom-24 z-40 flex min-h-0 w-full 
+        <div className="fixed inset-x-0 top-[58px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:top-16 md:bottom-24 z-40 flex min-h-0 w-full max-w-full flex-col overflow-hidden bg-[#080b12] text-white">
             {/* Compact, touch-friendly video navigation */}
             <div className="relative z-30 w-full shrink-0 border-b border-white/[0.08] bg-[#10141e]/95 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-3">
                 <div className="mx-auto flex w-full max-w-7xl items-center gap-2 sm:gap-3">
