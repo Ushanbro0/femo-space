@@ -61,9 +61,23 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         const settings = getSettings(chat);
         if (activeFilter === 'archived') return Boolean(settings.archived);
         if (settings.archived) return false;
-        // Search Filter
-        const name = getChatName(chat).toLowerCase();
-        const matchesSearch = name.includes(searchTerm.toLowerCase());
+        // Live search: update results on every keystroke across chat name,
+        // participant identity fields and the latest message preview.
+        const other = getOtherParticipant(chat) as any;
+        const searchableText = [
+            getChatName(chat),
+            other?.username,
+            other?.femoId,
+            other?.email,
+            other?.displayName,
+            other?.firstName,
+            other?.lastName,
+            other?.profile?.firstName,
+            other?.profile?.lastName,
+            chat.lastMessage?.text
+        ].filter(Boolean).join(' ').toLocaleLowerCase();
+        const searchWords = searchTerm.trim().toLocaleLowerCase().split(/\\s+/).filter(Boolean);
+        const matchesSearch = searchWords.every(word => searchableText.includes(word));
 
         // Type Filter
         if (!matchesSearch) return false;
