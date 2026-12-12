@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, Mail, ShieldCheck, Settings, LogOut, Package, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet } from 'lucide-react';
+import { LayoutDashboard, Users, Mail, ShieldCheck, Settings, LogOut, Package, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet, Banknote } from 'lucide-react';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { canAccessAdminPath } from '../services/adminAuth.service';
 
@@ -18,6 +18,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     { name: 'Verification Hub', path: '/verifications', icon: <ShieldCheck size={20} /> },
     { name: 'Marketplace', path: '/marketplace', icon: <Package size={20} /> },
     { name: 'Finance & Payments', path: '/payments', icon: <Wallet size={20} /> },
+    { name: 'Staff Salary', path: '/staff-salary', icon: <Banknote size={20} /> },
     { name: 'Ad Moderation', path: '/ads', icon: <Megaphone size={20} /> },
     { name: 'Creator Economy', path: '/creators', icon: <Star size={20} /> },
     { name: 'AI System Tools', path: '/ai-tools', icon: <Cpu size={20} /> },
