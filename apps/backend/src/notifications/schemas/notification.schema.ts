@@ -29,6 +29,15 @@ export class Notification {
     @Prop()
     senderId?: string;
 
+    @Prop()
+    senderName?: string;
+
+    @Prop()
+    senderUsername?: string;
+
+    @Prop()
+    senderAvatarUrl?: string;
+
     @Prop({ default: false })
     isRead: boolean;
 
