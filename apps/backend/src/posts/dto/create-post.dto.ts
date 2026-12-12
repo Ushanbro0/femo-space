@@ -64,6 +64,11 @@ export class CreatePostDto {
     scheduledAt?: Date;
 
     @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    mentions?: string[];
+
+    @IsOptional()
     @IsString()
     parentId?: string;
 }
