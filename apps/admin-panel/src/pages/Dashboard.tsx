@@ -1,114 +1,37 @@
-import React from 'react';
-import { motion } from 'framer-motion';
-import { Users, CreditCard, Activity, TrendingUp, Cpu, Server, Database, Globe } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Users, UserCheck, UserX, MailCheck, UserPlus, RefreshCw } from 'lucide-react';
+import { API_BASE_URL } from '../config';
+import { adminAuthService } from '../services/adminAuth.service';
 
+type Summary = { source: string; generatedAt: string; users: { total: number; active: number; suspended: number; emailVerified: number; creators: number; newToday: number } };
 export const Dashboard: React.FC = () => {
-    const stats = [
-        { label: 'New Registrations', value: '1,284', trend: '+18.5%', icon: <Users className="text-blue-400" />, color: 'blue' },
-        { label: 'Marketplace Orders', value: '842', trend: '+12.2%', icon: <Activity className="text-emerald-400" />, color: 'emerald' },
-        { label: 'Total Revenue', value: '$124,500', trend: '+24.1%', icon: <CreditCard className="text-amber-400" />, color: 'amber' },
-        { label: 'Wallet Balances', value: '$1.92M', trend: '+4.5%', icon: <TrendingUp className="text-indigo-400" />, color: 'indigo' }
-    ];
-
-    const serverHealth = [
-        { name: 'API Services', status: 'Optimal', load: '32%', icon: <Server size={18} /> },
-        { name: 'User Database', status: 'Stable', load: '45%', icon: <Database size={18} /> },
-        { name: 'Media Storage', status: 'Heavy', load: '78%', icon: <Cpu size={18} /> },
-        { name: 'CDN Nodes', status: 'Global', load: '12%', icon: <Globe size={18} /> }
-    ];
-
-    return (
-        <div className="space-y-12 animate-fade-in">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-                {stats.map((stat, i) => (
-                    <motion.div
-                        key={stat.label}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.1 }}
-                        className="glass-card p-6 border border-slate-700/30"
-                    >
-                        <div className="flex justify-between items-start mb-6">
-                            <div className="w-12 h-12 bg-slate-800/50 rounded-2xl flex items-center justify-center border border-slate-700/30">
-                                {stat.icon}
-                            </div>
-                            <span className={`text-xs font-black ${stat.trend.startsWith('+') ? 'text-emerald-400' : 'text-red-400'} bg-black/20 px-2 py-1 rounded-lg`}>
-                                {stat.trend}
-                            </span>
-                        </div>
-                        <p className="text-sm font-bold text-slate-400 mb-1">{stat.label}</p>
-                        <h3 className="text-3xl font-black text-white tracking-tight">{stat.value}</h3>
-                    </motion.div>
-                ))}
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                <div className="lg:col-span-2 glass-card p-8 border border-slate-700/30">
-                    <div className="flex justify-between items-center mb-10">
-                        <h3 className="text-xl font-black text-white">Platform Activity Chart</h3>
-                        <div className="flex gap-4">
-                            <button className="text-xs font-bold text-slate-400 hover:text-white px-3 py-1 bg-white/5 rounded-lg border border-transparent transition-all">Hourly</button>
-                            <button className="text-xs font-bold text-white px-3 py-1 bg-blue-600 rounded-lg border border-blue-500/50 shadow-lg shadow-blue-500/20 transition-all">Today</button>
-                            <button className="text-xs font-bold text-slate-400 hover:text-white px-3 py-1 bg-white/5 rounded-lg border border-transparent transition-all">Monthly</button>
-                        </div>
-                    </div>
-                    <div className="h-[300px] w-full bg-gradient-to-b from-blue-600/5 to-transparent border-b border-l border-slate-700/30 flex items-end px-12 pb-8 gap-8">
-                        {[45, 67, 43, 89, 56, 78, 92, 45, 63, 72, 54, 81].map((val, i) => (
-                            <motion.div
-                                key={i}
-                                initial={{ height: 0 }}
-                                animate={{ height: `${val}%` }}
-                                transition={{ delay: 0.3 + (i * 0.05), duration: 0.8 }}
-                                className="flex-1 bg-gradient-to-t from-blue-600 to-indigo-500 rounded-t-lg relative group"
-                            >
-                                <div className="absolute top-[-30px] left-1/2 -translate-x-1/2 bg-slate-900 text-[10px] font-bold text-white px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity border border-slate-700 shadow-xl pointer-events-none">
-                                    {val}K
-                                </div>
-                            </motion.div>
-                        ))}
-                    </div>
-                    <div className="flex justify-between mt-6 px-4 text-[11px] font-bold text-slate-500 uppercase tracking-widest">
-                        <span>00:00</span>
-                        <span>06:00</span>
-                        <span>12:00</span>
-                        <span>18:00</span>
-                        <span>23:59</span>
-                    </div>
-                </div>
-
-                <div className="space-y-8">
-                    <div className="glass-card p-8 border border-slate-700/30 h-full">
-                        <h3 className="text-xl font-black text-white mb-10">Infrastructure Status</h3>
-                        <div className="space-y-8">
-                            {serverHealth.map((item) => (
-                                <div key={item.name} className="flex justify-between items-center group">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-10 h-10 bg-slate-800/40 rounded-xl flex items-center justify-center text-slate-400 group-hover:bg-slate-700/40 group-hover:text-white transition-all">
-                                            {item.icon}
-                                        </div>
-                                        <div>
-                                            <p className="font-bold text-white text-sm">{item.name}</p>
-                                            <p className="text-[10px] uppercase font-black tracking-widest text-slate-500 mt-0.5">{item.status}</p>
-                                        </div>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-lg font-black text-white">{item.load}</p>
-                                        <div className="w-20 h-1.5 bg-slate-800 rounded-full mt-1.5 overflow-hidden">
-                                            <div
-                                                className={`h-full bg-gradient-to-r ${parseFloat(item.load) > 70 ? 'from-amber-400 to-orange-500' : 'from-blue-400 to-indigo-500'} rounded-full`}
-                                                style={{ width: item.load }}
-                                            />
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                        <button className="w-full mt-12 py-4 bg-slate-800/60 hover:bg-slate-700 rounded-2xl font-black text-sm text-slate-300 transition-all border border-slate-700/30">
-                            Run Advanced Diagnostics
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+  const [data, setData] = useState<Summary | null>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const load = async () => {
+    setLoading(true); setError('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/dashboard`, { headers: { Authorization: `Bearer ${adminAuthService.getToken() || ''}` } });
+      if (!response.ok) throw new Error(response.status === 503 ? 'Database is unavailable' : `Dashboard request failed (${response.status})`);
+      const result = await response.json();
+      if (result.source !== 'mongodb') throw new Error('Unexpected data source');
+      setData(result);
+    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to load live dashboard data'); setData(null); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { void load(); }, []);
+  const cards = data ? [
+    ['Total registered users', data.users.total, Users],
+    ['Active users', data.users.active, UserCheck],
+    ['Suspended users', data.users.suspended, UserX],
+    ['Email verified', data.users.emailVerified, MailCheck],
+    ['Creators', data.users.creators, Users],
+    ['New users today', data.users.newToday, UserPlus],
+  ] as const : [];
+  return <div className="space-y-8 animate-fade-in">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-black text-white">Live platform overview</h2><p className="mt-1 text-sm text-slate-400">Metrics are queried directly from MongoDB.</p></div><button onClick={() => void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><RefreshCw size={16} className={loading ? 'animate-spin' : ''}/>Refresh</button></div>
+    {loading && <p className="rounded-2xl border border-slate-700 bg-slate-900 p-6 text-slate-300">Loading live database metrics…</p>}
+    {error && <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-amber-200"><p className="font-bold">Live data unavailable</p><p className="mt-2 text-sm">{error}</p></div>}
+    {data && <><div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">{cards.map(([label,value,Icon]) => <div key={label} className="glass-card min-w-0 p-6"><div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400"><Icon size={22}/></div><p className="text-sm font-semibold text-slate-400">{label}</p><p className="mt-2 text-3xl font-black text-white">{value.toLocaleString()}</p></div>)}</div><p className="text-xs text-slate-500">Source: MongoDB · Updated: {new Date(data.generatedAt).toLocaleString()}</p></>}
+  </div>;
 };
