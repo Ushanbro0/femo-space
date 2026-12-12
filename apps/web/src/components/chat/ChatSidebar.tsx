@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Search, Plus, Users } from 'lucide-react';
 import { Chat } from '../../services/chat.service';
 import { format } from 'date-fns';
@@ -28,6 +28,9 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     const navigate = useNavigate();
     const [searchTerm, setSearchTerm] = useState('');
     const [activeFilter, setActiveFilter] = useState<FilterType>('all');
+    const [presenceNow, setPresenceNow] = useState(Date.now());
+    useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
+    const getOfflineLabel = (lastSeenAt?: string | Date) => { if (!lastSeenAt) return 'Offline'; const mins = Math.floor(Math.max(0, presenceNow - new Date(lastSeenAt).getTime()) / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; return `Offline ${Math.floor(hours / 24)}d ago`; };
 
     const getOtherParticipant = (chat: Chat) => {
         if (!chat.participants) return null;
@@ -128,7 +131,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                     filteredChats.map(chat => {
                         const other = getOtherParticipant(chat);
                         const isTyping = typingUsers[chat._id];
-                        const isOnline = other && onlineUsers.has(other._id);
+                        const otherId = String(other?._id || other?.id || other?.userId || '');
+                        const isOnline = Boolean(otherId && onlineUsers.has(otherId));
                         const unread = chat.unreadCounts?.[user?.id || (user as any)._id] || 0;
 
                         return (
@@ -170,6 +174,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                             </>
                                         )}
                                     </p>
+                                    {chat.type === 'direct' && <p className={`mt-0.5 text-[10px] font-semibold ${isOnline ? 'text-green-500' : 'text-gray-400'}`}>{isOnline ? '● Online' : getOfflineLabel(other?.lastSeenAt)}</p>}
                                 </div>
                                 {unread > 0 && (
                                     <div className="min-w-[20px] h-5 px-1.5 bg-blue-600 rounded-full flex items-center justify-center text-[10px] text-white font-bold shadow-lg shadow-blue-500/30">
