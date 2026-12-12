@@ -24,6 +24,7 @@ export const UserList: React.FC = () => {
   const [data,setData] = useState<Result|null>(null);
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(false);
+  const [selectedUser,setSelectedUser] = useState<string|null>(null);
   const load = async (q=query) => {
     setLoading(true); setError('');
     try {
@@ -50,10 +51,24 @@ export const UserList: React.FC = () => {
       <div className="rounded-xl border border-slate-700/60 bg-slate-900/80 p-4 text-sm font-bold text-slate-300">{data.total.toLocaleString()} real records · Page {data.page} of {Math.max(data.pages,1)}</div>
       {data.items.map(user=><article key={user._id} className="min-w-0 overflow-hidden rounded-2xl border border-slate-700/60 bg-slate-900/80 p-4 sm:p-5">
         <div className="flex min-w-0 items-start gap-3">
-          {user.profile?.avatarUrl?<img src={user.profile.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full object-cover"/>:<div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-slate-400"><UserRound/></div>}
-          <div className="min-w-0 flex-1"><h3 className="break-words font-bold text-white">{[user.profile?.firstName,user.profile?.lastName].filter(Boolean).join(' ')||user.username}</h3><p className="break-all text-sm text-slate-400">@{user.username?.replace(/^@/,'')}</p><p className="mt-1 font-mono text-sm text-blue-300">Femo ID: {user.femoId}</p></div>
+          {user.profile?.avatarUrl?<button type="button" onClick={()=>setSelectedUser(selectedUser===user._id?null:user._id)} className="h-12 w-12 shrink-0 overflow-hidden rounded-full ring-1 ring-slate-600 hover:ring-2 hover:ring-blue-400"><img src={user.profile.avatarUrl} alt="" className="h-full w-full object-cover"/></button>:<button type="button" onClick={()=>setSelectedUser(selectedUser===user._id?null:user._id)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:ring-2 hover:ring-blue-400"><UserRound/></button>}
+          <div className="min-w-0 flex-1"><button type="button" onClick={()=>setSelectedUser(selectedUser===user._id?null:user._id)} className="break-words text-left font-bold text-white hover:text-blue-300 hover:underline">{[user.profile?.firstName,user.profile?.lastName].filter(Boolean).join(' ')||user.username}</button><p className="break-all text-sm text-slate-400">@{user.username?.replace(/^@/,'')}</p><p className="mt-1 font-mono text-sm text-blue-300">Femo ID: {user.femoId}</p></div>
           <span className="shrink-0 rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-200">{user.status||'Unknown'}</span>
         </div>
+        {selectedUser===user._id && <div className="mt-4 rounded-xl border border-blue-500/30 bg-slate-950 p-4">
+          <div className="mb-3 flex items-center justify-between"><h4 className="font-bold text-blue-200">Real user profile</h4><button onClick={()=>setSelectedUser(null)} className="rounded-lg bg-slate-800 px-3 py-1 text-xs text-white">Close</button></div>
+          {user.profile?.coverImage && <img src={user.profile.coverImage} alt="" className="mb-3 h-28 w-full rounded-lg object-cover"/>}
+          <p className="whitespace-pre-wrap break-words text-sm text-slate-200">{user.profile?.bio||'No bio provided'}</p>
+          <div className="mt-3 grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+            <p className="text-slate-300">Location: {[user.profile?.city,user.profile?.country].filter(Boolean).join(', ')||'Not provided'}</p>
+            <p className="text-slate-300">Gender: {user.profile?.gender||'Not provided'}</p>
+            <p className="text-slate-300">Birthday: {user.profile?.birthday?new Date(user.profile.birthday).toLocaleDateString():'Not provided'}</p>
+            <p className="text-slate-300">Joined: {date(user.createdAt)}</p>
+            <p className="text-slate-300">Last active: {date(user.lastSeenAt)}</p>
+            <p className="text-slate-300">KYC: {user.kyc?.status||'NOT_STARTED'}</p>
+          </div>
+          {user.profile?.skills?.length ? <div className="mt-3 flex flex-wrap gap-2">{user.profile.skills.map(skill=><span key={skill} className="rounded-full bg-blue-500/10 px-3 py-1 text-xs text-blue-200">{skill}</span>)}</div>:null}
+        </div>}
         <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 flex items-center gap-2 text-xs text-slate-500"><Mail size={14}/> Email</div><p className="break-all text-sm text-slate-200">{user.email||'Not provided'}</p><div className="mt-2"><Badge ok={!!user.isEmailVerified} yes="Email verified" no="Email not verified"/></div></div>
           <div className="min-w-0 rounded-xl bg-slate-950/70 p-3"><div className="mb-1 text-xs text-slate-500">FemoMail</div><p className="break-all text-sm text-slate-200">{user.femoMail||'Not assigned'}</p></div>
