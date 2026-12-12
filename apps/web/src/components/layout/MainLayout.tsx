@@ -23,10 +23,22 @@ export const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
         if (!userId) { setUnreadChatCount(0); return; }
         try {
             const response = await api.get('/chat');
-            const chats = Array.isArray(response.data) ? response.data : (response.data?.chats || response.data?.items || []);
+            const unwrapChats = (value: any, depth = 0): any[] => {
+                if (depth > 6 || value == null) return [];
+                if (Array.isArray(value)) return value;
+                if (typeof value !== 'object') return [];
+                for (const key of ['chats', 'items', 'data', 'result', 'results']) {
+                    const rows = unwrapChats(value[key], depth + 1);
+                    if (rows.length || Array.isArray(value[key])) return rows;
+                }
+                return [];
+            };
+            const chats = unwrapChats(response.data);
             const total = chats.reduce((sum: number, chat: any) => {
                 const counts = chat?.unreadCounts;
-                const unread = counts instanceof Map ? counts.get(userId) : counts?.[userId];
+                let unread: any = 0;
+                if (counts instanceof Map) unread = counts.get(userId);
+                else if (counts && typeof counts === 'object') unread = counts[userId] ?? counts[String(userId)];
                 return sum + Math.max(0, Number(unread) || 0);
             }, 0);
             setUnreadChatCount(total);
