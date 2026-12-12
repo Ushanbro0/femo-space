@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Search, Plus, Users } from 'lucide-react';
+import { Search, Plus, Users, Pin, VolumeX, Archive } from 'lucide-react';
 import { Chat } from '../../services/chat.service';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
@@ -15,7 +15,7 @@ interface ChatSidebarProps {
     onCreateGroup: () => void;
 }
 
-type FilterType = 'all' | 'unread' | 'groups' | 'channels';
+type FilterType = 'all' | 'unread' | 'groups' | 'channels' | 'archived';
 
 export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     chats,
@@ -54,7 +54,13 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
         return other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';
     };
 
+    const currentUserId = String(user?.id || (user as any)?._id || '');
+    const getSettings = (chat: Chat) => (chat as any).userSettings?.[currentUserId] || {};
+
     const filteredChats = chats.filter(chat => {
+        const settings = getSettings(chat);
+        if (activeFilter === 'archived') return Boolean(settings.archived);
+        if (settings.archived) return false;
         // Search Filter
         const name = getChatName(chat).toLowerCase();
         const matchesSearch = name.includes(searchTerm.toLowerCase());
@@ -69,10 +75,12 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                 return chat.type === 'group';
             case 'channels':
                 return chat.type === 'channel';
+            case 'archived':
+                return Boolean(settings.archived);
             default:
                 return true;
         }
-    });
+    }).sort((a, b) => Number(Boolean(getSettings(b).pinned)) - Number(Boolean(getSettings(a).pinned)) || new Date(b.lastMessage?.createdAt || b.updatedAt || 0).getTime() - new Date(a.lastMessage?.createdAt || a.updatedAt || 0).getTime());
 
     return (
         <div className={`w-full md:w-80 border-r border-gray-100 dark:border-gray-800 flex flex-col bg-white dark:bg-[#0f172a] ${selectedChatId ? 'hidden md:flex' : 'flex'}`}>
@@ -107,7 +115,8 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         { id: 'all', label: 'All' },
                         { id: 'unread', label: 'Unread' },
                         { id: 'groups', label: 'Groups' },
-                        { id: 'channels', label: 'Channels' }
+                        { id: 'channels', label: 'Channels' },
+                        { id: 'archived', label: 'Archived' }
                     ].map(f => (
                         <button
                             key={f.id}
@@ -136,6 +145,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                         const otherId = String(other?._id || other?.id || other?.userId || '');
                         const isOnline = Boolean(otherId && onlineUsers.has(otherId));
                         const unread = chat.unreadCounts?.[user?.id || (user as any)._id] || 0;
+                        const settings = getSettings(chat);
 
                         return (
                             <div
@@ -162,6 +172,11 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                         <button type="button" onClick={(event) => { event.stopPropagation(); if (other?.username) navigate(`/profile/${encodeURIComponent(other.username)}`); }} className="font-bold text-gray-900 dark:text-gray-100 truncate text-sm text-left">
                                             {getChatName(chat)}
                                         </button>
+                                        <div className="flex items-center gap-1 shrink-0 ml-1" aria-label={[settings.pinned && 'Pinned', settings.muted && 'Muted', settings.archived && 'Archived'].filter(Boolean).join(', ')}>
+                                            {settings.pinned && <Pin size={12} className="text-blue-600" aria-label="Pinned" />}
+                                            {settings.muted && <VolumeX size={12} className="text-gray-500" aria-label="Muted" />}
+                                            {settings.archived && <Archive size={12} className="text-gray-500" aria-label="Archived" />}
+                                        </div>
                                         <span className={`text-[10px] font-medium ${unread > 0 ? 'text-blue-600' : 'text-gray-400'}`}>
                                             {chat.lastMessage ? format(new Date(chat.lastMessage.createdAt), 'HH:mm') : ''}
                                         </span>
@@ -183,6 +198,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                         {unread > 99 ? '99+' : unread}
                                     </div>
                                 )}
+                                {(settings.pinned || settings.muted || settings.archived) && <span className="sr-only">{[settings.pinned && 'Pinned', settings.muted && 'Muted', settings.archived && 'Archived'].filter(Boolean).join(', ')}</span>}
                             </div>
                         );
                     })
