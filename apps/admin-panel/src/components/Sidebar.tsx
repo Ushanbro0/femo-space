@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, Mail, ShieldCheck, Settings, LogOut, Package, CreditCard, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet } from 'lucide-react';
+import { LayoutDashboard, Users, Mail, ShieldCheck, Settings, LogOut, Package, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet } from 'lucide-react';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { canAccessAdminPath } from '../services/adminAuth.service';
 
@@ -39,7 +39,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
       </div>
       <div className="shrink-0 space-y-3 border-t border-slate-800 p-4 sm:p-5">
         <button onClick={() => document.dispatchEvent(new CustomEvent('open-language-selector'))} className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/5 px-3 py-3 text-sm font-bold text-white transition-all hover:bg-white/10"><Globe size={16} className="text-blue-400" />CHANGE LANGUAGE</button>
-        <div className="flex items-center gap-3 px-2"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-[10px] font-black text-blue-400">{admin?.firstName?.[0]}{admin?.lastName?.[0]}</div><div className="min-w-0 flex-1 overflow-hidden"><p className="truncate text-xs font-black uppercase italic text-white">{admin?.firstName} {admin?.lastName}</p><p className="truncate text-[9px] font-black uppercase tracking-tighter text-slate-500">{admin?.role?.replaceAll('_', ' ')}{admin?.department ? ' · '+admin.department : ''}</p></div></div>
+        <div className="flex items-center gap-3 px-2"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/5 bg-white/5 text-[10px] font-black text-blue-400">{admin?.firstName?.[0]}{admin?.lastName?.[0]}</div><div className="min-w-0 flex-1 overflow-hidden"><p className="truncate text-xs font-black uppercase italic text-white">{admin?.firstName} {admin?.lastName}</p><p className="truncate text-[9px] font-black uppercase tracking-tighter text-slate-500">{admin?.role?.replace(/_/g, ' ')}{admin?.department ? ' · '+admin.department : ''}</p></div></div>
         <button onClick={logout} className="flex w-full items-center gap-4 rounded-2xl px-4 py-3 text-xs font-black uppercase italic tracking-widest text-slate-400 outline-none transition-all hover:bg-rose-500/5 hover:text-rose-500"><LogOut size={20} />SECURITY_EXIT</button>
         <p className="text-center text-[9px] font-black uppercase tracking-widest text-slate-600">© 2026 SS Corporate Inc</p>
       </div>
