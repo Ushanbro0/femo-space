@@ -271,11 +271,11 @@ export const Videos = () => {
     ];
 
     return (
-        <div className="fixed inset-x-0 top-[58px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:top-16 md:bottom-24 z-40 flex min-h-0 w-full max-w-full flex-col overflow-hidden bg-[#080b12] text-white">
+        <div className="fixed inset-x-0 top-[58px] bottom-[calc(64px+env(safe-area-inset-bottom))] md:top-16 md:bottom-24 z-40 flex min-h-0 w-full max-w-full flex-col overflow-hidden bg-[#f8fafc] text-slate-900 dark:bg-[#0f172a] dark:text-white">
             {/* Compact, touch-friendly video navigation */}
-            <div className="relative z-30 w-full shrink-0 border-b border-white/[0.08] bg-[#10141e]/95 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-3">
+            <div className="relative z-30 w-full shrink-0 border-b border-gray-200 bg-white/90 dark:border-gray-700/60 dark:bg-gray-900/90 px-3 py-2 backdrop-blur-xl sm:px-5 sm:py-3">
                 <div className="mx-auto flex w-full max-w-7xl items-center gap-2 sm:gap-3">
-                    <div className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.045] p-1">
+                    <div className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl border border-gray-100 bg-gray-100 dark:border-gray-700 dark:bg-gray-800 p-1">
                         {tabs.map((tab) => (
                             <button
                                 key={tab.id}
@@ -283,8 +283,8 @@ export const Videos = () => {
                                 onClick={() => setActiveTab(tab.id as any)}
                                 aria-pressed={activeTab === tab.id}
                                 className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 text-[11px] font-semibold transition-colors sm:gap-2 sm:px-4 sm:text-sm ${activeTab === tab.id
-                                    ? 'bg-blue-600 text-white shadow-md shadow-blue-950/40'
-                                    : 'text-slate-300 hover:bg-white/[0.06] hover:text-white'
+                                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/20'
+                                    : 'text-gray-600 hover:bg-white hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white'
                                     }`}
                             >
                                 <tab.icon size={15} strokeWidth={2.2} />
@@ -293,12 +293,12 @@ export const Videos = () => {
                         ))}
                     </div>
                     <button type="button" onClick={() => setGoLiveOpen(true)} aria-label={t('video.goLive', 'Go Live')}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-600 text-white shadow-md shadow-rose-950/30 transition-colors hover:bg-rose-500 sm:w-auto sm:px-4">
+                        className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-xl bg-rose-600 sm:h-10 sm:w-auto text-white shadow-md shadow-rose-950/30 transition-colors hover:bg-rose-500 sm:w-auto sm:px-4">
                         <Radio size={17} />
                         <span className="hidden text-sm font-semibold sm:inline">{t('video.goLive', 'Go Live')}</span>
                     </button>
                     <button type="button" onClick={() => setUploadOpen(true)} aria-label={t('video.upload', 'Upload')}
-                        className="flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.07] text-white transition-colors hover:bg-white/[0.13] sm:w-auto sm:px-4">
+                        className="flex h-9 w-9 shrink-0 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-white sm:h-10 sm:w-auto transition-colors hover:bg-white/[0.13] sm:w-auto sm:px-4">
                         <Upload size={17} />
                         <span className="hidden text-sm font-semibold sm:inline">{t('video.upload', 'Upload')}</span>
                     </button>
@@ -308,9 +308,9 @@ export const Videos = () => {
             {/* Main Content Area */}
             <div className="flex-1 min-h-0 min-w-0 w-full relative overflow-hidden">
                 {activeTab === 'reels' ? (
-                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden snap-y snap-mandatory overscroll-y-contain bg-[#080b12] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden snap-y snap-mandatory overscroll-y-contain bg-[#f8fafc] dark:bg-[#0f172a] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                         {loading && videos.length === 0 ? (
-                            <div className="h-full flex items-center justify-center bg-[#0a0a0a]">
+                            <div className="h-full flex items-center justify-center bg-[#f8fafc] dark:bg-[#0f172a]">
                                 <div className="space-y-4 text-center">
                                     <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto" />
                                     <p className="text-gray-400 font-bold tracking-widest uppercase text-xs">{t('auth.common.loading', 'Loading...')}</p>
@@ -333,24 +333,24 @@ export const Videos = () => {
                         )}
                     </div>
                 ) : (
-                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-[#0b1019] px-3 py-4 sm:px-5 md:px-8 md:py-8">
+                    <div className="h-full min-h-0 w-full overflow-y-auto overflow-x-hidden bg-[#f8fafc] dark:bg-[#0f172a] px-3 py-4 sm:px-5 md:px-8 md:py-8">
                         <div className="w-full max-w-7xl mx-auto space-y-5 md:space-y-10">
                             {/* Featured Header */}
                             <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                                 <div className="space-y-2">
-                                    <h2 className="text-3xl font-black text-white tracking-tight uppercase">
+                                    <h2 className="text-2xl font-bold text-gray-900 tracking-tight dark:text-white sm:text-3xl">
                                         {activeTab === 'videos' ? t('video.videos', 'Videos') : t('video.live', 'Live')}
                                     </h2>
                                     <div className="w-20 h-1.5 bg-blue-600 rounded-full" />
                                 </div>
                                 <div className="flex gap-2">
-                                    <button className="p-3 bg-white/5 hover:bg-white/10 rounded-xl text-white transition-all"><Filter size={20} /></button>
+                                    <button className="p-2.5 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-700 rounded-xl text-gray-600 dark:text-gray-200 border border-gray-100 dark:border-gray-700 transition-all"><Filter size={18} /></button>
                                     <div className="relative">
                                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500" size={18} />
                                         <input
                                             type="text"
                                             placeholder={t('marketplace.searchPlaceholder', 'Search...')}
-                                            className="pl-12 pr-4 py-3 bg-white/5 border border-white/10 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-white w-full md:w-64"
+                                            className="pl-12 pr-4 py-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-gray-900 dark:text-white placeholder:text-gray-400 w-full md:w-64"
                                         />
                                     </div>
                                 </div>
@@ -449,7 +449,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
     };
 
     return (
-        <div ref={containerRef} className="relative mx-auto flex h-full min-h-full w-full max-w-[480px] snap-start snap-always items-center justify-center overflow-hidden bg-black">
+        <div ref={containerRef} className="relative mx-auto flex h-full min-h-full w-full max-w-[480px] snap-start snap-always items-center justify-center overflow-hidden bg-[#f8fafc] dark:bg-[#0b1220]">
             <video
                 ref={videoRef}
                 src={video.videoUrl || (video as any).url}
@@ -468,9 +468,9 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                 <div className="flex flex-col items-center gap-1 group">
                     <button
                         onClick={onLike}
-                        className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center transition-all ${isLiked ? 'bg-red-500 text-white' : 'bg-black/35 backdrop-blur-md text-white hover:bg-white/20'}`}
+                        className={`h-9 w-9 sm:h-10 sm:w-10 rounded-full flex items-center justify-center transition-all ${isLiked ? 'bg-red-500 text-white' : 'bg-black/35 backdrop-blur-md text-white hover:bg-white/20'}`}
                     >
-                        <Heart size={21} className={isLiked ? 'fill-white' : ''} />
+                        <Heart size={19} className={isLiked ? 'fill-white' : ''} />
                     </button>
                     <span className="text-xs font-bold text-white shadow-sm">{video.likes.length}</span>
                 </div>
@@ -490,7 +490,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                 </div>
 
                 <button onClick={onSave} className={'h-10 w-10 sm:h-11 sm:w-11 rounded-full flex items-center justify-center transition-all ' + (video.isSaved ? 'bg-blue-600 text-white' : 'bg-black/35 backdrop-blur-md text-white hover:bg-white/20')} aria-label="Save reel">
-                    <Bookmark size={24} className={video.isSaved ? 'fill-white' : ''} />
+                    <Bookmark size={20} className={video.isSaved ? 'fill-white' : ''} />
                 </button>
                 <button
                     onClick={onToggleMute}
