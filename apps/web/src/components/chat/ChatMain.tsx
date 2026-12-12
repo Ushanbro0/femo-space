@@ -18,6 +18,7 @@ interface ChatMainProps {
     onCall: (type: 'voice' | 'video') => void;
     onTyping: (isTyping: boolean) => void;
     onReact: (messageId: string, emoji: string) => void;
+    onMenuAction: (action: string) => void;
 }
 
 export const ChatMain: React.FC<ChatMainProps> = ({
@@ -32,7 +33,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     onSendMessage,
     onCall,
     onTyping,
-    onReact
+    onReact,
+    onMenuAction
 }) => {
     const { user } = useAuth();
     const navigate = useNavigate();
@@ -41,6 +43,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const [files, setFiles] = useState<File[]>([]);
     const [sendingBatch, setSendingBatch] = useState(false);
     const [emojiOpen, setEmojiOpen] = useState(false);
+    const [menuOpen, setMenuOpen] = useState(false);
     const [presenceNow, setPresenceNow] = useState(Date.now());
     useEffect(() => { const timer = window.setInterval(() => setPresenceNow(Date.now()), 30000); return () => window.clearInterval(timer); }, []);
     const [recording, setRecording] = useState(false);
