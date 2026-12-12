@@ -11,7 +11,9 @@ import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
     imports: [
+        NotificationsModule,
         MongooseModule.forFeature([
+            { name: Follows.name, schema: FollowsSchema },
             { name: Video.name, schema: VideoSchema },
             { name: LiveStream.name, schema: LiveStreamSchema },
             { name: StudioScene.name, schema: StudioSceneSchema },
