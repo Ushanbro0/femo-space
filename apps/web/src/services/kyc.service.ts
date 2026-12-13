@@ -52,10 +52,10 @@ export const kycService = {
     uploadDocument: async (type: string, file: File) => {
         const formData = new FormData();
         formData.append('file', file);
-        const response = await api.post(`/kyc/document/${type}`, formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
+        // Do not set Content-Type manually in the browser. Axios must generate
+        // the multipart boundary so NestJS/Multer can parse the uploaded file.
+        const response = await api.post(`/kyc/document/${encodeURIComponent(type)}`, formData, {
+            timeout: 60000,
         });
         return response.data;
     },
