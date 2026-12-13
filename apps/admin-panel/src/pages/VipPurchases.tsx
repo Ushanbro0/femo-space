@@ -5,7 +5,7 @@ import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 
 type Purchase = {
-  _id: string; amount: number; paymentMethod: string; status: string;
+  _id: string; amount: number; paymentMethod: string; status: string; isIntroOffer?: boolean;
   transactionId?: string; proofUrl?: string; durationMonths: number;
   createdAt?: string; updatedAt?: string; approvedAt?: string; rejectedAt?: string;
   expiresAt?: string; reviewReason?: string; reviewedById?: string;
@@ -108,7 +108,7 @@ export const VipPurchases: React.FC = () => {
               {u.profile?.avatarUrl?<img src={u.profile.avatarUrl} alt="" className="h-12 w-12 shrink-0 rounded-full border border-slate-700 object-cover"/>:<span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-200"><UserRound size={22}/></span>}
               <span className="min-w-0"><span className="block break-words font-bold text-white group-hover:text-blue-300">{fullName(u)}</span><span className="mt-0.5 block break-all text-xs text-slate-400">@{u.username||'unknown'} · Femo ID: {u.femoId??'—'}</span><span className="block break-all text-xs text-slate-500">{u.femoMail||'No FemoMail'} · {u.email||'No email'}</span></span>
             </button>
-            <div className="ml-auto text-right"><p className="text-2xl font-black text-emerald-300">${Number(p.amount||0).toFixed(2)}</p><p className="text-xs text-slate-400">{p.durationMonths} months · {p.paymentMethod}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${isApproved?'bg-emerald-500/15 text-emerald-300':isPending?'bg-amber-500/15 text-amber-200':'bg-rose-500/15 text-rose-200'}`}>{isApproved?<ShieldCheck size={13}/>:isPending?<Clock3 size={13}/>:<ShieldX size={13}/>} {isApproved?'Approved':isPending?'Pending':'Rejected'}</span></div>
+            <div className="ml-auto text-right"><p className="text-2xl font-black text-emerald-300">${Number(p.amount||0).toFixed(2)}</p><p className="text-xs text-slate-400">{p.durationMonths} month{p.durationMonths===1?'':'s'}{p.isIntroOffer?' · First-purchase offer':''} · {p.paymentMethod}</p><span className={`mt-2 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ${isApproved?'bg-emerald-500/15 text-emerald-300':isPending?'bg-amber-500/15 text-amber-200':'bg-rose-500/15 text-rose-200'}`}>{isApproved?<ShieldCheck size={13}/>:isPending?<Clock3 size={13}/>:<ShieldX size={13}/>} {isApproved?'Approved':isPending?'Pending':'Rejected'}</span></div>
           </div>
           <div className="grid gap-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
             <div className="rounded-xl bg-slate-950/80 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Payment ID / Transaction</p><p className="mt-1 break-all text-sm text-slate-200">{p.transactionId||p._id}</p></div>
