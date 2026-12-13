@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService, AdminRole } from '../services/adminAuth.service';
-import { ClipboardList, Plus, Users, Search, RefreshCw, Clock3, UserRound, ArrowLeft, Trash2, Upload } from 'lucide-react';
+import { ClipboardList, Plus, Users, Search, RefreshCw, UserRound, ArrowLeft, Trash2, Upload } from 'lucide-react';
 
 type Activity = { _id:string; action:string; category:string; status:string; createdAt:string; metadata?:Record<string,any> };
 type Employee = { _id:string; firstName:string; lastName:string; email?:string; phone?:string; avatarUrl?:string; serviceNumber:string; role:string; department?:string; jobTitle?:string; status:string; hiredAt?:string; address?:string; dateOfBirth?:string; gender?:string; nationalId?:string; emergencyContactName?:string; emergencyContactPhone?:string; education?:string; experience?:string; skills?:string; notes?:string; taskCounts?:{total:number;currentMonth:number;previousMonth:number} };
