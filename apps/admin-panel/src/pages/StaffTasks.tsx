@@ -20,7 +20,10 @@ export const StaffTasks:React.FC=()=>{
  const [query,setQuery]=useState('');
  const [title,setTitle]=useState('');
  const [description,setDescription]=useState('');
- const [assignToGroup,setAssignToGroup]=useState('ALL');\n const [taskSource,setTaskSource]=useState('ASSIGNED');\n const [priority,setPriority]=useState('NORMAL');\n const [dueAt,setDueAt]=useState('');
+ const [assignToGroup,setAssignToGroup]=useState('ALL');
+ const [taskSource,setTaskSource]=useState('ASSIGNED');
+ const [priority,setPriority]=useState('NORMAL');
+ const [dueAt,setDueAt]=useState('');
  const [error,setError]=useState('');
  const [notice,setNotice]=useState('');
  const [loading,setLoading]=useState(false);
