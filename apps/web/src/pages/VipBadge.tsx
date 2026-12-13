@@ -11,7 +11,10 @@ export const VipBadge: React.FC = () => {
     const { user, refreshUser } = useAuth();
     const [loading, setLoading] = useState(true);
     const [buying, setBuying] = useState(false);
-    const [selectedPlan] = useState<number>(1);
+    const [selectedPlan] = useState<number>(12);
+    const [selectedMethod, setSelectedMethod] = useState('stripe');
+    const [proofUrl, setProofUrl] = useState('');
+    const [transactionId, setTransactionId] = useState('');
     const [success, setSuccess] = useState(false);
 
     useEffect(() => {
@@ -25,12 +28,15 @@ export const VipBadge: React.FC = () => {
     const handleBuy = async () => {
         setBuying(true);
         try {
-            await vipService.buyVip(selectedPlan, 'card'); // Default to card for now
+            if (selectedMethod === 'stripe') {
+                const checkout = await vipService.createStripeCheckout(selectedPlan);
+                if (!checkout?.url) throw new Error('Secure checkout URL unavailable');
+                window.location.href = checkout.url;
+                return;
+            }
+            await vipService.buyVip(selectedPlan, selectedMethod, proofUrl, transactionId);
             setSuccess(true);
             if (refreshUser) refreshUser();
-            setTimeout(() => {
-                navigate('/profile');
-            }, 3000);
         } catch (error) {
             console.error('Buy failed', error);
             alert('Purchase failed. Please try again.');
@@ -62,7 +68,7 @@ export const VipBadge: React.FC = () => {
                 <Check size={48} className="text-white" />
             </motion.div>
             <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Welcome to VIP!</h1>
-            <p className="text-gray-500 dark:text-gray-400 max-w-md">Your VIP badge is now active. You will be redirected to your profile in a few seconds.</p>
+            <p className="text-gray-500 dark:text-gray-400 max-w-md">Your payment proof has been submitted. Your VIP badge will activate after Admin confirms the payment.</p>
         </div>
     );
 
@@ -138,21 +144,29 @@ export const VipBadge: React.FC = () => {
                         ].map((method) => (
                             <button
                                 key={method.id}
-                                className="p-3 border border-gray-100 dark:border-gray-800 rounded-xl hover:border-blue-500 hover:bg-blue-50/10 transition-all text-xs font-bold text-gray-600 dark:text-gray-400 text-center"
+                                onClick={() => setSelectedMethod(method.id === 'card' ? 'stripe' : method.id === 'binance' ? 'binance' : method.id)}
+                                className={`p-3 border rounded-xl transition-all text-xs font-bold text-center ${selectedMethod === (method.id === 'card' ? 'stripe' : method.id === 'binance' ? 'binance' : method.id) ? 'border-blue-500 bg-blue-50/20 text-blue-600' : 'border-gray-100 dark:border-gray-800 text-gray-600 dark:text-gray-400'}`}
                             >
                                 {method.name}
                             </button>
                         ))}
                     </div>
 
+                    {selectedMethod !== 'stripe' && (
+                        <div className="mt-5 space-y-3">
+                            <input value={transactionId} onChange={e => setTransactionId(e.target.value)} placeholder="Payment reference / transaction ID" className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm" />
+                            <input value={proofUrl} onChange={e => setProofUrl(e.target.value)} placeholder="HTTPS payment receipt / proof URL" className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm" />
+                            <p className="text-xs text-gray-500">Manual payments remain pending until Admin verifies the proof.</p>
+                        </div>
+                    )}
                     <button
-                        disabled={buying || user?.isVip}
+                        disabled={buying || user?.isVip || (selectedMethod !== 'stripe' && (!proofUrl.startsWith('https://') || transactionId.trim().length < 3))}
                         onClick={handleBuy}
                         className="w-full mt-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl font-bold text-lg shadow-xl shadow-blue-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-3"
                     >
                         {buying ? (
                             <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : user?.isVip ? 'Already VIP' : 'Buy Now - $29'}
+                        ) : user?.isVip ? 'Already VIP' : selectedMethod === 'stripe' ? 'Pay securely - $29' : 'Submit payment for review'}
                     </button>
                 </div>
             </main>
