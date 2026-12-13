@@ -258,6 +258,7 @@ export const KYCVerification = () => {
     let active=true;
     let timer:ReturnType<typeof setInterval>|undefined;
     let faceCheckBusy=false;
+    let startupStage='requesting camera';
     if(!navigator.mediaDevices?.getUserMedia){
       setCameraError('This browser does not provide secure camera access. Open FemoSpace in the latest Chrome browser over HTTPS and allow camera permission.');
       return ()=>{active=false;stopStream();};
@@ -266,15 +267,18 @@ export const KYCVerification = () => {
       video:{facingMode:cameraMode==='selfie'?'user':{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},
       audio:false,
     }).then(async stream=>{
+      startupStage='attaching camera stream';
       if(!active){stream.getTracks().forEach(t=>t.stop());return;}
       streamRef.current=stream;
       const video=videoRef.current;
       if(!video){stream.getTracks().forEach(t=>t.stop());return;}
       video.srcObject=stream;
+      startupStage='starting camera preview';
       try{await video.play();}catch{
         setCameraError('The camera preview could not start. Check browser camera permission and tap Try camera again.');
         stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
       }
+      startupStage='waiting for camera frame';
       // Wait for a real decoded camera frame before initializing FaceMesh.
       // Starting inference while videoWidth is still zero made Android selfie
       // startup fail intermittently and bounce users out of the capture flow.
@@ -288,6 +292,7 @@ export const KYCVerification = () => {
         setCameraError('The camera did not provide a video frame. Close other camera apps, check permission, then retry.');
         stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
       }
+      startupStage='preparing face-detection frame';
       // Run face inference on a small, aspect-ratio-preserving frame. Sending
       // the full 720p/1080p camera stream to FaceMesh every half-second can
       // stall WebGL/WASM on older Android phones (including Android 8.x).
@@ -300,6 +305,7 @@ export const KYCVerification = () => {
         stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
       }
       if(cameraMode==='selfie'){
+        startupStage='initializing MediaPipe FaceMesh';
         // Use a lightweight camera frame for FaceMesh and retry from a second CDN.
         const cdnBases=[
           'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619',
@@ -309,7 +315,9 @@ export const KYCVerification = () => {
         for(const base of cdnBases){
           if(!active)break;
           const candidate=new FaceMesh({locateFile:(file:string)=>`${base}/${file}`});
+          startupStage='configuring MediaPipe FaceMesh';
           candidate.setOptions({maxNumFaces:1,refineLandmarks:false,selfieMode:true,minDetectionConfidence:0.35,minTrackingConfidence:0.35});
+          startupStage='registering face-detection callback';
           candidate.onResults((results:any)=>{
             const points=results?.multiFaceLandmarks?.[0];
             const detected=faceIsLargeAndCentered(points);
@@ -318,6 +326,7 @@ export const KYCVerification = () => {
             faceDetectedRef.current=faceHistoryRef.current.some(Boolean);
           });
           try{
+            startupStage='running first face-detection frame';
             faceInputContext!.drawImage(video,0,0,faceInputCanvas.width,faceInputCanvas.height);
             await candidate.send({image:faceInputCanvas});
             readyMesh=candidate;
@@ -334,6 +343,7 @@ export const KYCVerification = () => {
           return;
         }
         faceMeshRef.current=readyMesh;
+        startupStage='starting image-quality checks';
       }else{
         faceDetectedRef.current=false;
       }
@@ -441,8 +451,17 @@ export const KYCVerification = () => {
       },550);
     }).catch((cameraStartError:any)=>{
       if(active){
-        const reason=cameraStartError?.name||cameraStartError?.message||'Unknown camera error';
-        setCameraError(`Camera could not start (${reason}). Allow camera permission for femospace.space, close other apps using the camera, then tap Try camera again.`);
+        const reason=cameraStartError?.message||cameraStartError?.name||'Unknown error';
+        // Stop every partially-started resource. The previous handler left
+        // the stream attached, so Android kept showing a frozen camera frame.
+        if(timer)clearInterval(timer);
+        faceMeshRef.current?.close?.();faceMeshRef.current=null;
+        streamRef.current?.getTracks().forEach(track=>track.stop());streamRef.current=null;
+        const video=videoRef.current;
+        if(video){video.pause();video.srcObject=null;}
+        faceDetectedRef.current=false;
+        setQuality(initialQuality);
+        setCameraError(`Selfie camera setup failed during ${startupStage}: ${reason}. Tap Try camera again. If it repeats, this stage identifies the failing component.`);
       }
     });
     return()=>{active=false;if(timer)clearInterval(timer);faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;stopStream();};
