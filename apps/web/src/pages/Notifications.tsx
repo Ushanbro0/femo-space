@@ -1,60 +1,64 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import { Bell, Heart, MessageCircle, UserPlus, DollarSign, ShieldAlert, Trash2, Filter, Settings as SettingsIcon, ChevronRight, Info, ArrowRight } from 'lucide-react';
+import { Bell, Heart, MessageCircle, UserPlus, DollarSign, ShieldCheck, Trash2, CheckCheck, ArrowUpRight, Video, AtSign, X, Settings2, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config';
 
-type NotifCategory = 'all' | 'mentions' | 'follows' | 'monetization' | 'system';
-interface NotificationItem { _id: string; type: string; category: string; title: string; message: string; isRead: boolean; priority: string; createdAt: string; senderId?: string; entityType?: string; entityId?: string; }
+type Tab = 'all' | 'social' | 'following' | 'system' | 'monetization';
+interface NotificationItem {
+ _id:string; type:string; category:string; title:string; message:string; isRead:boolean; priority:string;
+ createdAt:string; senderId?:string; senderName?:string; senderUsername?:string; senderAvatarUrl?:string;
+ entityType?:string; entityId?:string;
+}
+const timeAgo=(value:string)=>{const seconds=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/1000));if(seconds<60)return 'Just now';if(seconds<3600)return Math.floor(seconds/60)+'m';if(seconds<86400)return Math.floor(seconds/3600)+'h';if(seconds<7*86400)return Math.floor(seconds/86400)+'d';return new Date(value).toLocaleDateString();};
 
-export const Notifications = () => {
-  const { t } = useTranslation();
-  const { token } = useAuth();
-  const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState<NotifCategory>('all');
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const fetchNotifications = async (category: NotifCategory) => {
-    setLoading(true);
-    try {
-      const response = await fetch(`${API_BASE_URL}/notifications?category=${category}`, { headers: { Authorization: `Bearer ${token}` } });
-      if (response.ok) setNotifications(await response.json());
-    } catch (err) { console.error('Failed to fetch notifications:', err); }
-    finally { setLoading(false); }
-  };
-  useEffect(() => { void fetchNotifications(activeTab); }, [activeTab, token]);
-  const markRead = async (id: string) => {
-    try { await fetch(`${API_BASE_URL}/notifications/${id}/read`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } }); setNotifications(prev => prev.map(n => n._id === id ? { ...n, isRead: true } : n)); }
-    catch (err) { console.error(err); }
-  };
-  const deleteNotification = async (id: string) => {
-    try { const response = await fetch(`${API_BASE_URL}/notifications/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } }); if (response.ok) setNotifications(prev => prev.filter(n => n._id !== id)); }
-    catch (err) { console.error(err); }
-  };
-  const openNotification = async (notif: NotificationItem) => {
-    if (!notif.isRead) await markRead(notif._id);
-    if (notif.entityType === 'verification' || /verification|kyc|identity|document/i.test(`${notif.type} ${notif.title} ${notif.message}`)) {
-      navigate(notif.type.toLowerCase().includes('kyc') || /kyc|identity|document/i.test(`${notif.title} ${notif.message}`) ? '/monetization/kyc' : `/verify/contact?type=${notif.type.toLowerCase().includes('phone') ? 'phone' : 'email'}`);
-    }
-  };
-  const getIcon = (category: string, type: string) => {
-    if (category === 'social') { if (type === 'like') return <Heart size={20} className="text-red-500 fill-red-500"/>; if (type === 'follow') return <UserPlus size={20} className="text-blue-500"/>; return <MessageCircle size={20} className="text-green-500"/>; }
-    if (category === 'monetization') return <DollarSign size={20} className="text-yellow-500"/>;
-    if (category === 'system') return <ShieldAlert size={20} className="text-orange-500"/>;
-    return <Bell size={20} className="text-gray-400"/>;
-  };
-  const tabs = [{id:'all',label:t('notifications.all','All')},{id:'mentions',label:t('notifications.mentions','Mentions')},{id:'follows',label:t('notifications.follows','Follows')},{id:'monetization',label:t('notifications.monetization','Monetization')},{id:'system',label:t('notifications.system','System')}];
-  return <div className="flex min-h-screen max-w-2xl mx-auto flex-col border-x border-gray-100 bg-white dark:border-gray-800 dark:bg-[#0f172a]">
-    <div className="sticky top-0 z-20 border-b border-gray-100 bg-white/80 p-4 backdrop-blur-md dark:border-gray-800 dark:bg-[#0f172a]/80">
-      <div className="mb-6 flex items-center justify-between"><h1 className="flex items-center gap-2 text-2xl font-black dark:text-white">{t('notifications.title','Notifications')}{notifications.filter(n=>!n.isRead).length>0&&<span className="rounded-full bg-red-500 px-2 py-0.5 text-[10px] text-white">{notifications.filter(n=>!n.isRead).length} {t('notifications.new','NEW')}</span>}</h1><div className="flex gap-2"><button className="rounded-full p-2 text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"><SettingsIcon size={20}/></button><button className="rounded-full p-2 text-gray-500 transition-colors hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"><Filter size={20}/></button></div></div>
-      <div className="no-scrollbar flex gap-2 overflow-x-auto pb-2">{tabs.map(tab=><button key={tab.id} onClick={()=>setActiveTab(tab.id as NotifCategory)} className={`whitespace-nowrap rounded-xl px-4 py-2 text-sm font-bold transition-all ${activeTab===tab.id?'bg-blue-600 text-white shadow-lg shadow-blue-500/20':'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'}`}>{tab.label}</button>)}</div>
-    </div>
-    <div className="flex-1">{loading?<div className="flex flex-col gap-4 p-4">{[1,2,3,4].map(i=><div key={i} className="h-24 animate-pulse rounded-2xl bg-gray-50 dark:bg-gray-800/50"/>)}</div>:<div className="flex flex-col"><AnimatePresence mode="popLayout">{notifications.length>0?notifications.map(notif=><motion.div key={notif._id} layout initial={{opacity:0,y:10}} animate={{opacity:1,y:0}} exit={{opacity:0,scale:0.9}} className={`group relative flex cursor-pointer gap-4 border-b border-gray-50 p-4 transition-all hover:bg-gray-50/50 dark:border-gray-800/50 dark:hover:bg-gray-800/30 ${!notif.isRead?'bg-blue-50/30 dark:bg-blue-900/10':''}`} onClick={()=>void openNotification(notif)}>
-      <div className="relative shrink-0"><div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${notif.category==='system'?'bg-orange-100 dark:bg-orange-900/20':notif.category==='monetization'?'bg-yellow-100 dark:bg-yellow-900/20':'bg-blue-100 dark:bg-blue-900/20'}`}>{getIcon(notif.category,notif.type)}</div>{!notif.isRead&&<div className="absolute -right-1 -top-1 h-3 w-3 rounded-full border-2 border-white bg-blue-600 dark:border-[#0f172a]"/>}</div>
-      <div className="flex flex-1 flex-col gap-1"><div className="flex items-start justify-between"><h3 className={`text-sm font-bold ${notif.isRead?'text-gray-700 dark:text-gray-300':'text-gray-900 dark:text-white'}`}>{notif.title}</h3><span className="text-[10px] font-medium text-gray-400">{new Date(notif.createdAt).toLocaleString()}</span></div><p className="text-xs leading-relaxed text-gray-500 dark:text-gray-400">{notif.message}</p>{notif.entityType==='verification'&&<span className="mt-1 inline-flex items-center gap-1 text-xs font-bold text-blue-600 dark:text-blue-400">Open verification <ArrowRight size={13}/></span>}</div>
-      <div className="flex shrink-0 items-center opacity-0 transition-opacity group-hover:opacity-100"><button onClick={e=>{e.stopPropagation();void deleteNotification(notif._id);}} className="rounded-xl p-2 text-gray-400 hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-900/20"><Trash2 size={18}/></button></div>
-    </motion.div>):<div className="flex flex-col items-center justify-center px-8 py-20 text-center"><div className="mb-6 flex h-20 w-20 items-center justify-center rounded-full bg-gray-50 text-gray-300 dark:bg-gray-800/50"><Bell size={40}/></div><h2 className="mb-2 text-xl font-bold dark:text-white">{t('notifications.noNotifs','No notifications yet')}</h2><p className="text-sm text-gray-500 dark:text-gray-400">{t('notifications.noNotifsSubtitle',"When people interact with your content or there are system updates, they'll show up here.")}</p></div>}</AnimatePresence></div>}</div>
-  </div>;
+export const Notifications=()=>{
+ const {t}=useTranslation(); const {token}=useAuth(); const navigate=useNavigate();
+ const [tab,setTab]=useState<Tab>('all'); const [items,setItems]=useState<NotificationItem[]>([]);
+ const [loading,setLoading]=useState(true); const [detail,setDetail]=useState<NotificationItem|null>(null);
+ const [busy,setBusy]=useState(false);
+ const headers={Authorization:`Bearer ${token}`};
+ const load=async()=>{setLoading(true);try{
+   const response=await fetch(`${API_BASE_URL}/notifications?category=all`,{headers});
+   if(response.ok){const data=await response.json();setItems(Array.isArray(data)?data:[]);}
+ }catch(e){console.error('Notifications load failed',e);}finally{setLoading(false);}};
+ useEffect(()=>{void load();},[token]);
+ const visible=items.filter(n=>tab==='all'||(tab==='social'&&['social','community'].includes(n.category))||(tab==='following'&&n.type==='new_content')||(tab==='system'&&n.category==='system')||(tab==='monetization'&&['monetization','business'].includes(n.category)));
+ const unread=items.filter(n=>!n.isRead).length;
+ const markRead=async(n:NotificationItem)=>{if(n.isRead)return;try{await fetch(`${API_BASE_URL}/notifications/${n._id}/read`,{method:'POST',headers});setItems(old=>old.map(x=>x._id===n._id?{...x,isRead:true}:x));window.dispatchEvent(new Event('femo:notification-refresh'));}catch(e){console.error(e);}};
+ const markAll=async()=>{setBusy(true);try{const r=await fetch(`${API_BASE_URL}/notifications/read-all`,{method:'POST',headers});if(r.ok){setItems(old=>old.map(n=>({...n,isRead:true})));window.dispatchEvent(new Event('femo:notification-refresh'));}}finally{setBusy(false);}};
+ const remove=async(id:string)=>{try{const r=await fetch(`${API_BASE_URL}/notifications/${id}`,{method:'DELETE',headers});if(r.ok)setItems(old=>old.filter(n=>n._id!==id));}catch(e){console.error(e);}};
+ const goToTarget=(n:NotificationItem)=>{
+   const type=(n.type||'').toLowerCase();const title=(n.title||'').toLowerCase();const message=(n.message||'').toLowerCase();
+   if(n.entityType==='verification'||/verification|kyc|identity|document/.test(type+' '+title+' '+message)){
+     navigate(/kyc|identity|document/.test(type+' '+title+' '+message)?'/monetization/kyc':`/verify/contact?type=${/phone|mobile/.test(type+' '+title+' '+message)?'phone':'email'}`);return;
+   }
+   if(type==='follow'&&n.senderUsername){navigate('/profile/'+encodeURIComponent(n.senderUsername));return;}
+   if(n.entityId&&['post','comment','reply'].includes(type)){navigate('/home?post='+encodeURIComponent(n.entityId));return;}
+   if(n.entityId&&['video','reel'].includes(n.entityType||'')){navigate('/videos?video='+encodeURIComponent(n.entityId)+'&tab='+(n.entityType==='reel'?'reels':'videos'));return;}
+   if(type==='message'&&n.entityId){navigate('/chat?chat='+encodeURIComponent(n.entityId));return;}
+   if(n.senderUsername&&['follow','mention'].includes(type)){navigate('/profile/'+encodeURIComponent(n.senderUsername));return;}
+   setDetail(n);
+ };
+ const open=async(n:NotificationItem)=>{await markRead(n);goToTarget(n);};
+ const icon=(n:NotificationItem)=>{if(n.type==='like')return <Heart size={20} className="fill-rose-500 text-rose-500"/>;if(n.type==='follow')return <UserPlus size={20} className="text-blue-600"/>;if(n.type==='message'||n.type==='comment'||n.type==='reply')return <MessageCircle size={20} className="text-emerald-600"/>;if(n.type==='new_content')return <Video size={20} className="text-violet-600"/>;if(n.category==='monetization')return <DollarSign size={20} className="text-amber-600"/>;if(n.category==='system')return <ShieldCheck size={20} className="text-orange-500"/>;if(n.type==='mention')return <AtSign size={20} className="text-blue-600"/>;return <Bell size={20} className="text-blue-600"/>;};
+ const tabs:{id:Tab;label:string}[]=[{id:'all',label:t('notifications.all','All')},{id:'social',label:'Social'},{id:'following',label:'Following'},{id:'system',label:'System'},{id:'monetization',label:'Monetization'}];
+ return <main className="min-h-screen w-full bg-[#f0f2f5] px-0 pb-24 pt-3 text-[#1c1e21] dark:bg-[#0b1220] dark:text-slate-100 sm:px-4 sm:pt-6">
+  <section className="mx-auto max-w-2xl overflow-hidden bg-white shadow-sm dark:bg-[#111c2e] sm:rounded-2xl sm:border sm:border-gray-200 dark:sm:border-slate-800">
+   <header className="border-b border-gray-100 px-4 pb-3 pt-5 dark:border-slate-800 sm:px-5">
+    <div className="flex items-center justify-between gap-3"><div><div className="flex items-center gap-2"><h1 className="text-[25px] font-extrabold tracking-tight">{t('notifications.title','Notifications')}</h1>{unread>0&&<span className="rounded-full bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white">{unread} new</span>}</div><p className="mt-1 text-sm text-gray-500 dark:text-slate-400">Your latest Femo Space updates</p></div><button onClick={()=>void markAll()} disabled={!unread||busy} className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-xs font-bold text-blue-600 hover:bg-blue-50 disabled:opacity-40 dark:text-blue-400 dark:hover:bg-blue-950/40"><CheckCheck size={16}/>Mark all read</button></div>
+    <div className="mt-5 flex gap-2 overflow-x-auto pb-1">{tabs.map(x=><button key={x.id} onClick={()=>setTab(x.id)} className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition ${tab===x.id?'bg-blue-600 text-white shadow-sm':'bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'}`}>{x.label}</button>)}</div>
+   </header>
+   {loading?<div className="space-y-3 p-4">{[1,2,3,4].map(i=><div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-slate-800"/>)}</div>:
+   visible.length?<div className="divide-y divide-gray-100 dark:divide-slate-800">{visible.map(n=><motion.article key={n._id} initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} className={`group relative flex cursor-pointer items-start gap-3 px-4 py-4 transition-colors hover:bg-gray-50 dark:hover:bg-slate-800/60 sm:px-5 ${!n.isRead?'bg-blue-50/65 dark:bg-blue-950/25':''}`} onClick={()=>void open(n)}>
+    <div className="relative mt-0.5 h-12 w-12 shrink-0">{n.senderAvatarUrl?<img src={n.senderAvatarUrl} alt="" className="h-12 w-12 rounded-full border border-gray-100 object-cover dark:border-slate-700"/>:<div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 dark:bg-slate-800">{icon(n)}</div>}<span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm dark:border-[#111c2e] dark:bg-[#111c2e]">{icon(n)}</span></div>
+    <div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><p className="text-[14px] leading-5"><strong className="font-bold text-gray-900 dark:text-white">{n.senderName||n.title}</strong>{n.senderName&&<span className="text-gray-700 dark:text-slate-300"> · {n.title}</span>}</p><time className="shrink-0 pt-0.5 text-[11px] text-gray-400">{timeAgo(n.createdAt)}</time></div><p className="mt-1 line-clamp-2 text-[13px] leading-5 text-gray-600 dark:text-slate-300">{n.message}</p><div className="mt-2 flex items-center gap-3"><span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">View update <ChevronRight size={13} className="inline"/></span>{!n.isRead&&<span className="h-2.5 w-2.5 rounded-full bg-blue-600" aria-label="Unread"/>}</div></div>
+    <button aria-label="Delete notification" onClick={e=>{e.stopPropagation();void remove(n._id);}} className="rounded-full p-2 text-gray-400 opacity-100 hover:bg-rose-50 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={16}/></button>
+   </motion.article>)}</div>:
+   <div className="flex flex-col items-center px-6 py-16 text-center"><div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-blue-50 text-blue-500 dark:bg-slate-800"><Bell size={30}/></div><h2 className="text-lg font-bold">You're all caught up</h2><p className="mt-1 max-w-xs text-sm text-gray-500 dark:text-slate-400">When people interact with you, updates will appear here.</p></div>}
+  </section>
+  <AnimatePresence>{detail&&<motion.div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onClick={()=>setDetail(null)}><motion.section initial={{y:18,scale:.97}} animate={{y:0,scale:1}} exit={{y:18,scale:.97}} onClick={e=>e.stopPropagation()} className="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl dark:bg-[#142136]"><div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">{detail.title}</h2><button onClick={()=>setDetail(null)} className="rounded-full p-2 hover:bg-gray-100 dark:hover:bg-slate-800"><X size={19}/></button></div><p className="mt-4 text-sm leading-6 text-gray-600 dark:text-slate-300">{detail.message}</p><p className="mt-3 text-xs text-gray-400">{new Date(detail.createdAt).toLocaleString()}</p><button onClick={()=>{const n=detail;setDetail(null);goToTarget(n);}} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-3 font-bold text-white">Open details <ArrowUpRight size={17}/></button></motion.section></motion.div>}</AnimatePresence>
+ </main>;
 };
