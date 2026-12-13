@@ -34,7 +34,7 @@ export class NotificationsController {
     @Post('read-all')
     @ApiOperation({ summary: 'Mark all as read' })
     async markReadAll(@Request() req: any) {
-        const userId = req.user.sub || req.user.id;
+        const userId = req.user.sub || req.user.id || req.user.userId;
         return this.notificationsService.markAllAsRead(userId);
     }
 
