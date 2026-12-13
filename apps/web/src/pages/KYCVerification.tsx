@@ -23,50 +23,59 @@ const initialQuality:Quality={good:false,light:false,sharp:false,documentPresent
  * This is a capture-quality gate, not identity/authenticity verification.
  */
 function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number):boolean {
-  // Search for a complete, landscape identity-card/passport-page rectangle.
-  // Score the four perimeter edges independently; do not require perfectly
-  // sharp corners because laminated cards, glare and camera perspective soften them.
+  // Accept only a card/page-shaped object with four independently visible
+  // perimeter edges and visible detail inside it. A table edge or floor tile
+  // must never be enough to trigger an automatic KYC capture.
   const gray=new Float32Array(width*height);
   for(let i=0,p=0;i<data.length;i+=4,p++)gray[p]=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
   const gx=(x:number,y:number)=>Math.abs(gray[y*width+x+1]-gray[y*width+x-1]);
   const gy=(x:number,y:number)=>Math.abs(gray[(y+1)*width+x]-gray[(y-1)*width+x]);
-  const xCandidates:number[]=[],yCandidates:number[]=[];
-  const rank=(axis:'x'|'y')=>{
-    const max=axis==='x'?width:height,arr:{p:number,s:number}[]=[];
-    for(let p=Math.floor(max*.04);p<max*.96;p+=2){
-      let hit=0,n=0;
-      if(axis==='x'){
-        for(let y=Math.floor(height*.08);y<height*.92;y+=3){let v=0;for(let d=-2;d<=2;d++)v=Math.max(v,gx(p+d,y));if(v>13)hit++;n++;}
-      }else{
-        for(let x=Math.floor(width*.04);x<width*.96;x+=3){let v=0;for(let d=-2;d<=2;d++)v=Math.max(v,gy(x,p+d));if(v>13)hit++;n++;}
-      }
-      arr.push({p,s:hit/Math.max(1,n)});
-    }
-    return arr.sort((a,b)=>b.s-a.s).slice(0,28).map(v=>v.p);
+  const xs:{p:number;s:number}[]=[],ys:{p:number;s:number}[]=[];
+  for(let x=Math.floor(width*.04);x<width*.96;x+=2){
+    let hits=0,n=0;
+    for(let y=Math.floor(height*.08);y<height*.92;y+=3){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gx(x+d,y));if(g>16)hits++;n++;}
+    xs.push({p:x,s:hits/Math.max(1,n)});
+  }
+  for(let y=Math.floor(height*.04);y<height*.96;y+=2){
+    let hits=0,n=0;
+    for(let x=Math.floor(width*.04);x<width*.96;x+=3){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gy(x,y+d));if(g>16)hits++;n++;}
+    ys.push({p:y,s:hits/Math.max(1,n)});
+  }
+  const xCandidates=xs.sort((a,b)=>b.s-a.s).slice(0,18).map(v=>v.p);
+  const yCandidates=ys.sort((a,b)=>b.s-a.s).slice(0,18).map(v=>v.p);
+  const vScore=(x:number,t:number,b:number)=>{
+    let hits=0,n=0;
+    for(let y=t+5;y<b-5;y+=2){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gx(x+d,y));if(g>16)hits++;n++;}
+    return hits/Math.max(1,n);
   };
-  xCandidates.push(...rank('x'));yCandidates.push(...rank('y'));
-  const vertical=(x:number,top:number,bottom:number)=>{
-    let hit=0,n=0;
-    for(let y=top+4;y<bottom-4;y+=3){let v=0;for(let d=-4;d<=4;d++)v=Math.max(v,gx(x+d,y));if(v>13)hit++;n++;}
-    return hit/Math.max(1,n);
-  };
-  const horizontal=(y:number,left:number,right:number)=>{
-    let hit=0,n=0;
-    for(let x=left+4;x<right-4;x+=3){let v=0;for(let d=-4;d<=4;d++)v=Math.max(v,gy(x,y+d));if(v>13)hit++;n++;}
-    return hit/Math.max(1,n);
+  const hScore=(y:number,l:number,r:number)=>{
+    let hits=0,n=0;
+    for(let x=l+5;x<r-5;x+=2){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gy(x,y+d));if(g>16)hits++;n++;}
+    return hits/Math.max(1,n);
   };
   for(let i=0;i<xCandidates.length;i++)for(let j=i+1;j<xCandidates.length;j++){
-    const left=Math.min(xCandidates[i],xCandidates[j]),right=Math.max(xCandidates[i],xCandidates[j]),w=right-left;
-    if(w<width*.30||w>width*.96)continue;
+    const left=Math.min(xCandidates[i],xCandidates[j]),right=Math.max(xCandidates[i],xCandidates[j]);
+    const w=right-left;
+    if(w<width*.34||w>width*.96)continue;
     for(let a=0;a<yCandidates.length;a++)for(let b=a+1;b<yCandidates.length;b++){
-      const top=Math.min(yCandidates[a],yCandidates[b]),bottom=Math.max(yCandidates[a],yCandidates[b]),h=bottom-top;
-      if(h<height*.18||h>height*.90)continue;
-      const ratio=w/h;
-      if(ratio<1.0||ratio>2.65)continue;
-      const scores=[vertical(left,top,bottom),vertical(right,top,bottom),horizontal(top,left,right),horizontal(bottom,left,right)];
-      const strong=scores.filter(v=>v>=.13).length;
-      const average=scores.reduce((sum,v)=>sum+v,0)/4;
-      if(strong>=3&&average>=.19)return true;
+      const top=Math.min(yCandidates[a],yCandidates[b]),bottom=Math.max(yCandidates[a],yCandidates[b]);
+      const h=bottom-top,ratio=w/h;
+      if(h<height*.20||h>height*.88||ratio<1.20||ratio>2.05)continue;
+      const scores=[vScore(left,top,bottom),vScore(right,top,bottom),hScore(top,left,right),hScore(bottom,left,right)];
+      // Require all four sides; three-sided furniture/table outlines are rejected.
+      if(scores.some(s=>s<.22))continue;
+      const avg=scores.reduce((sum,s)=>sum+s,0)/4;
+      if(avg<.30)continue;
+      // A genuine ID/passport page contains printed/photo detail inside the border.
+      let texture=0,samples=0;
+      for(let y=top+Math.floor(h*.18);y<bottom-Math.floor(h*.18);y+=3){
+        for(let x=left+Math.floor(w*.12);x<right-Math.floor(w*.12);x+=3){
+          const g=Math.abs(gray[y*width+x+1]-gray[y*width+x-1])+Math.abs(gray[(y+1)*width+x]-gray[(y-1)*width+x]);
+          if(g>12)texture++;
+          samples++;
+        }
+      }
+      if(texture/Math.max(1,samples)>=.055)return true;
     }
   }
   return false;
@@ -95,6 +104,7 @@ export const KYCVerification = () => {
   const [capturedPreview,setCapturedPreview] = useState('');
   const [quality,setQuality] = useState<Quality>(initialQuality);
   const [autoReady,setAutoReady] = useState(false);
+  const [cameraError,setCameraError] = useState('');
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream|null>(null);
   const stableSinceRef = useRef<number|null>(null);
@@ -115,7 +125,7 @@ export const KYCVerification = () => {
   },[]);
   const closeCamera=useCallback(()=>{
     stopStream();faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;setCameraOpen(false);setCapturedFile(null);setCapturedPreview('');
-    setQuality(initialQuality);setAutoReady(false);stableSinceRef.current=null;captureLockRef.current=false;
+    setQuality(initialQuality);setAutoReady(false);setCameraError('');stableSinceRef.current=null;captureLockRef.current=false;
   },[stopStream]);
 
   const captureFromVideo=useCallback(()=>{
@@ -179,7 +189,7 @@ export const KYCVerification = () => {
         if(!active){readyMesh?.close?.();return;}
         if(!readyMesh){
           faceDetectedRef.current=false;
-          setError('FemoSpace face detection could not load. Check mobile data/Wi-Fi, then reopen the selfie camera.');
+          setCameraError('FemoSpace face detection could not start. Check your internet connection and tap Try camera again.');
           stream.getTracks().forEach(t=>t.stop());streamRef.current=null;
           return;
         }
@@ -248,7 +258,7 @@ export const KYCVerification = () => {
         }else{stableSinceRef.current=null;setAutoReady(false);}
       },550);
     }).catch(()=>{
-      if(active){setError('Camera access is required. Please allow camera permission in your browser and try again.');setCameraOpen(false);}
+      if(active){setCameraError('Camera could not start. Allow camera permission for femospace.space, close other apps using the camera, then tap Try camera again.');}
     });
     return()=>{active=false;if(timer)clearInterval(timer);faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;stopStream();};
   },[cameraOpen,cameraMode,capturedFile,documentTarget,stopStream]);
@@ -263,7 +273,7 @@ export const KYCVerification = () => {
   };
   const openCamera=(mode:'selfie'|'document',target='')=>{
     if(!canUpload){setError('FemoSpace Admin has not requested KYC verification for this account. Camera capture is disabled.');return;}
-    setError('');setMessage('');setCameraMode(mode);setDocumentTarget(target);
+    setError('');setMessage('');setCameraError('');setCameraMode(mode);setDocumentTarget(target);
     setCapturedFile(null);setCapturedPreview('');setQuality(initialQuality);
     stableSinceRef.current=null;captureLockRef.current=false;setAutoReady(false);setCameraOpen(true);
   };
@@ -326,6 +336,7 @@ export const KYCVerification = () => {
             {!capturedFile&&<><div className={cameraMode==='selfie'?`pointer-events-none absolute left-[16%] right-[16%] top-[9%] bottom-[13%] rounded-[48%] border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`:`pointer-events-none absolute inset-[8%] rounded-2xl border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`}/><div className="pointer-events-none absolute inset-x-0 bottom-3 text-center"><span className="rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-semibold text-white">{cameraMode==='selfie'?'Keep your full face inside the oval guide':'Fit all four document corners inside the frame'}</span></div></>}
           </div>
         </div>
+        {cameraError&&!capturedFile&&<div className="w-full max-w-xl rounded-2xl border border-rose-400/40 bg-rose-400/10 p-4 text-sm text-rose-100"><p>{cameraError}</p><button type="button" onClick={()=>{setCameraError('');setQuality(initialQuality);stableSinceRef.current=null;captureLockRef.current=false;setCameraOpen(false);window.setTimeout(()=>setCameraOpen(true),80);}} className="mt-3 rounded-xl bg-rose-500 px-4 py-2 font-bold text-white">Try camera again</button></div>}
         {!capturedFile?<div className="w-full max-w-xl space-y-3">
           <div className={`rounded-2xl border p-4 ${quality.good?'border-emerald-400/40 bg-emerald-400/10':'border-rose-400/40 bg-rose-400/10'}`}>
             <div className="flex items-center gap-2"><span className={`h-3 w-3 rounded-full ${quality.good?'bg-emerald-400 shadow-[0_0_12px_#34d399]':'bg-rose-500 shadow-[0_0_12px_#f43f5e]'}`}/><p className={`text-sm font-bold ${quality.good?'text-emerald-200':'text-rose-200'}`}>{quality.message}</p></div>
