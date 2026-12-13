@@ -313,7 +313,7 @@ export const KYCVerification = () => {
             const fullCtx=full.getContext('2d');
             if(fullCtx){
               fullCtx.drawImage(v,0,0,full.width,full.height);
-              full.toBlob(blob=>{
+              full.toBlob(async blob=>{
                 if(!blob){captureLockRef.current=false;return;}
                 const type=cameraMode==='selfie'?'SELFIE':documentTarget;
                 const prefix=cameraMode==='selfie'?'selfie':documentTarget.toLowerCase().replace(/_/g,'-');
