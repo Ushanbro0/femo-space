@@ -130,3 +130,51 @@
     font-size: 12px;
     cursor: pointer;
 }
+
+/* Theme-aware contrast fixes: the original dark-only text was unreadable in light mode. */
+:global(html.light) .securityContainer {
+    color: #111827;
+}
+:global(html.light) .title {
+    background: none;
+    color: #111827;
+    -webkit-text-fill-color: #111827;
+}
+:global(html.light) .subtitle {
+    color: #4b5563;
+}
+:global(html.light) .card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+}
+:global(html.light) .cardTitle {
+    color: #111827;
+}
+:global(html.light) .cardDesc {
+    color: #4b5563;
+}
+:global(html.light) .sessionItem {
+    background: #f3f4f6;
+    border: 1px solid #e5e7eb;
+}
+:global(html.light) .sessionInfo h4 {
+    color: #111827;
+}
+:global(html.light) .sessionInfo p {
+    color: #6b7280;
+}
+:global(html.light) .secondaryBtn {
+    background: #e5e7eb;
+    color: #111827;
+}
+:global(html.light) .revokeBtn {
+    color: #dc2626;
+}
+
+:global(html.dark) .securityContainer {
+    color: #f9fafb;
+}
+:global(html.dark) .cardTitle {
+    color: #f9fafb;
+}
