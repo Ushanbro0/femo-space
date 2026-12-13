@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { RefreshCw, CheckCircle, XCircle, Clock3, Search, CreditCard, ArrowLeft, ExternalLink, X, UserRound, ShieldCheck, ShieldX } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
-import { useAdminAuth } from '../hooks/useAdminAuth';
 
 type Purchase = {
   _id: string; amount: number; paymentMethod: string; status: string; isIntroOffer?: boolean;
@@ -21,7 +20,6 @@ const fullName = (u?: Purchase['userId']) => [u?.profile?.firstName,u?.profile?.
 
 export const VipPurchases: React.FC = () => {
   const navigate = useNavigate();
-  const { admin } = useAdminAuth();
   const [items,setItems] = useState<Purchase[]>([]);
   const [loading,setLoading] = useState(false);
   const [busy,setBusy] = useState('');
