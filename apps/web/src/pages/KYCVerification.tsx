@@ -1,7 +1,52 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FaceMesh } from '@mediapipe/face_mesh';
+
 import { Camera, CheckCircle2, FileText, Loader2, ShieldCheck, X, RotateCcw, UploadCloud, Lightbulb, ScanLine, CircleCheck, CircleX } from 'lucide-react';
 import { kycService, KYCProfile } from '../services/kyc.service';
+
+// Load the MediaPipe legacy browser bundle directly. This avoids the
+// Vite/ESM named-export mismatch that produced "FaceMesh is not a constructor"
+// on Android Chrome. The bundle exposes the constructor on window.FaceMesh.
+let faceMeshConstructorPromise: Promise<any> | null = null;
+const loadFaceMeshConstructor = (): Promise<any> => {
+  const w = window as any;
+  if (typeof w.FaceMesh === 'function') return Promise.resolve(w.FaceMesh);
+  if (!faceMeshConstructorPromise) {
+    faceMeshConstructorPromise = (async () => {
+      const cdns = [
+        'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js',
+        'https://unpkg.com/@mediapipe/face_mesh@0.4.1633559619/face_mesh.js',
+      ];
+      let lastError: any;
+      for (const src of cdns) {
+        try {
+          await new Promise<void>((resolve, reject) => {
+            const existing = document.querySelector(`script[data-femospace-facemesh="${src}"]`) as HTMLScriptElement | null;
+            if (existing?.dataset.loaded === 'true' && typeof w.FaceMesh === 'function') return resolve();
+            const script = existing || document.createElement('script');
+            const timeout = window.setTimeout(() => reject(new Error('MediaPipe script load timed out')), 15000);
+            const done = () => { window.clearTimeout(timeout); resolve(); };
+            const fail = () => { window.clearTimeout(timeout); script.remove(); reject(new Error('Could not load MediaPipe FaceMesh script')); };
+            script.onload = () => { script.dataset.loaded = 'true'; done(); };
+            script.onerror = fail;
+            if (!existing) {
+              script.src = src;
+              script.async = true;
+              script.dataset.femospaceFacemesh = src;
+              document.head.appendChild(script);
+            }
+          });
+          if (typeof w.FaceMesh === 'function') return w.FaceMesh;
+          throw new Error('MediaPipe script loaded but window.FaceMesh constructor is unavailable');
+        } catch (error) { lastError = error; }
+      }
+      throw lastError || new Error('Unable to load MediaPipe FaceMesh');
+    })().catch(error => {
+      faceMeshConstructorPromise = null;
+      throw error;
+    });
+  }
+  return faceMeshConstructorPromise;
+};
 
 type KycView = KYCProfile & { documents?: { _id?:string; type:string; status?:string; uploadedAt?:string; originalName?:string }[]; requestedDocuments?:string[]; requestReason?:string; requestStatus?:string };
 type Quality = { good:boolean; light:boolean; sharp:boolean; documentPresent:boolean; facePresent:boolean; brightness:number; sharpness:number; message:string };
@@ -312,9 +357,16 @@ export const KYCVerification = () => {
           'https://unpkg.com/@mediapipe/face_mesh@0.4.1633559619',
         ];
         let readyMesh:any=null;
+        let FaceMeshCtor:any;
+        try {
+          startupStage='loading MediaPipe FaceMesh browser runtime';
+          FaceMeshCtor=await loadFaceMeshConstructor();
+        } catch (loadError:any) {
+          throw new Error(`MediaPipe runtime load failed: ${loadError?.message||loadError}`);
+        }
         for(const base of cdnBases){
           if(!active)break;
-          const candidate=new FaceMesh({locateFile:(file:string)=>`${base}/${file}`});
+          const candidate=new FaceMeshCtor({locateFile:(file:string)=>`${base}/${file}`});
           startupStage='configuring MediaPipe FaceMesh';
           candidate.setOptions({maxNumFaces:1,refineLandmarks:false,selfieMode:true,minDetectionConfidence:0.35,minTrackingConfidence:0.35});
           startupStage='registering face-detection callback';
