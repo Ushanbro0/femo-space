@@ -26,7 +26,7 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
   for(let i=0,p=0;i<data.length;i+=4,p++) gray[p]=data[i]*0.299+data[i+1]*0.587+data[i+2]*0.114;
   const vertical:{pos:number;score:number}[]=[];
   const horizontal:{pos:number;score:number}[]=[];
-  const threshold=19;
+  const threshold=12;
   for(let x=12;x<width-12;x+=2){
     let hits=0,total=0;
     for(let y=18;y<height-18;y+=2){if(Math.abs(gray[y*width+x+3]-gray[y*width+x-3])>threshold)hits++;total++;}
@@ -37,7 +37,7 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
     for(let x=18;x<width-18;x+=2){if(Math.abs(gray[(y+3)*width+x]-gray[(y-3)*width+x])>threshold)hits++;total++;}
     horizontal.push({pos:y,score:hits/Math.max(1,total)});
   }
-  const top=(items:{pos:number;score:number}[])=>items.sort((a,b)=>b.score-a.score).slice(0,9).map(x=>x.pos);
+  const top=(items:{pos:number;score:number}[])=>items.sort((a,b)=>b.score-a.score).slice(0,20).map(x=>x.pos);
   const xs=top(vertical),ys=top(horizontal);
   const coverageV=(x:number,y1:number,y2:number)=>{
     let hits=0,total=0;for(let y=y1;y<=y2;y+=2){if(Math.abs(gray[y*width+x+3]-gray[y*width+x-3])>threshold)hits++;total++;}
@@ -48,14 +48,14 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
     return hits/Math.max(1,total);
   };
   for(const x1 of xs)for(const x2 of xs){
-    const w=Math.abs(x2-x1);if(w<width*0.28)continue;
+    const w=Math.abs(x2-x1);if(w<width*0.32)continue;
     for(const y1 of ys)for(const y2 of ys){
-      const h=Math.abs(y2-y1);if(h<height*0.28)continue;
-      const ratio=w/h;if(ratio<0.48||ratio>2.05)continue;
+      const h=Math.abs(y2-y1);if(h<height*0.24)continue;
+      const ratio=w/h;if(ratio<0.42||ratio>2.5)continue;
       const left=Math.min(x1,x2),right=Math.max(x1,x2),topY=Math.min(y1,y2),bottomY=Math.max(y1,y2);
       if(left<width*0.06||right>width*0.94||topY<height*0.06||bottomY>height*0.94)continue;
       const edges=[coverageV(left,topY,bottomY),coverageV(right,topY,bottomY),coverageH(topY,left,right),coverageH(bottomY,left,right)];
-      if(edges.every(score=>score>=0.48))return true;
+      if(edges.every(score=>score>=0.24))return true;
     }
   }
   return false;
@@ -147,8 +147,10 @@ export const KYCVerification = () => {
         }
         const brightness=sum/Math.max(1,count);
         const sharpness=edge/Math.max(1,edgeCount);
-        const light=brightness>=48&&brightness<=208;
-        const sharp=sharpness>=8.5;
+        const light=brightness>=42&&brightness<=220;
+        // The former 8.5 threshold was too strict for normal front-camera selfies
+        // and caused the indicator to flicker. Use a calibrated mode-specific threshold.
+        const sharp=sharpness>=(cameraMode==='selfie'?3.6:5.2);
         const documentPresent=cameraMode==='selfie'?true:detectDocumentOutline(pixels,sample.width,sample.height);
         const good=light&&sharp&&documentPresent;
         const message=!light?(brightness<48?'Too dark — move to brighter light.':'Too bright — avoid direct glare.') : !sharp?'Image looks blurry — hold your phone steady.' : cameraMode==='document'&&!documentPresent?'No document detected — place the actual ID/passport fully inside the frame.':'Image quality looks good. Hold still for automatic capture.';
@@ -249,9 +251,9 @@ export const KYCVerification = () => {
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-4">
         <div className="w-full max-w-xl">
           <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2 text-sm font-semibold"><ScanLine size={17} className="text-blue-300"/>{capturedFile?'Capture preview':'Align inside the guide'}</div><span className={`rounded-full px-3 py-1 text-xs font-bold ${capturedFile?'bg-emerald-500/20 text-emerald-300':quality.good?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}`}>{capturedFile?'CAPTURED':quality.good?'GOOD QUALITY':'ADJUST CAMERA'}</span></div>
-          <div className="relative mx-auto aspect-[4/3] w-full overflow-hidden rounded-3xl border-2 border-white/15 bg-black shadow-2xl">
+          <div className={`relative mx-auto w-full overflow-hidden border-2 border-white/15 bg-black shadow-2xl ${cameraMode==='selfie'?'aspect-[3/4] max-w-sm rounded-[2rem]':'aspect-[4/3] rounded-3xl'}`}>
             {capturedPreview?<img src={capturedPreview} alt="Captured verification preview" className="h-full w-full object-contain"/>:<video ref={videoRef} autoPlay muted playsInline className={`h-full w-full object-cover ${cameraMode==='selfie'?'scale-x-[-1]':''}`}/>}
-            {!capturedFile&&<><div className={`pointer-events-none absolute inset-[8%] rounded-2xl border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'} `}/><div className="pointer-events-none absolute inset-x-0 bottom-3 text-center"><span className="rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-semibold text-white">{cameraMode==='selfie'?'Keep your full face inside the oval guide':'Fit all four document corners inside the frame'}</span></div></>}
+            {!capturedFile&&<><div className={cameraMode==='selfie'?`pointer-events-none absolute left-[16%] right-[16%] top-[9%] bottom-[13%] rounded-[48%] border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`:`pointer-events-none absolute inset-[8%] rounded-2xl border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`}/><div className="pointer-events-none absolute inset-x-0 bottom-3 text-center"><span className="rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-semibold text-white">{cameraMode==='selfie'?'Keep your full face inside the oval guide':'Fit all four document corners inside the frame'}</span></div></>}
           </div>
         </div>
         {!capturedFile?<div className="w-full max-w-xl space-y-3">
