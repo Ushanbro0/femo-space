@@ -23,70 +23,75 @@ const initialQuality:Quality={good:false,light:false,sharp:false,documentPresent
  * This is a capture-quality gate, not identity/authenticity verification.
  */
 function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number):boolean {
-  // Detect a landscape ID/passport-sized quadrilateral, not arbitrary room/table edges.
+  // Tolerant local-gradient quadrilateral detector. Edges are sampled with a
+  // small neighbourhood so camera noise, perspective and slight rotation do
+  // not make a genuine ID card flicker red.
   const gray=new Float32Array(width*height);
   for(let i=0,p=0;i<data.length;i+=4,p++) gray[p]=data[i]*0.299+data[i+1]*0.587+data[i+2]*0.114;
   const gx=new Float32Array(width*height),gy=new Float32Array(width*height);
-  for(let y=2;y<height-2;y++)for(let x=2;x<width-2;x++){
+  for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
     const p=y*width+x;
     gx[p]=Math.abs(gray[p+1]-gray[p-1]);
     gy[p]=Math.abs(gray[p+width]-gray[p-width]);
   }
-  const vertical:{pos:number;score:number}[]=[];
-  const horizontal:{pos:number;score:number}[]=[];
-  const edgeThreshold=30;
-  for(let x=4;x<width-4;x++){
+  const threshold=17;
+  const verticalScore=(x:number,y1:number,y2:number)=>{
     let hits=0,total=0;
-    for(let y=8;y<height-8;y+=2){if(gx[y*width+x]>edgeThreshold)hits++;total++;}
-    vertical.push({pos:x,score:hits/Math.max(1,total)});
-  }
-  for(let y=4;y<height-4;y++){
-    let hits=0,total=0;
-    for(let x=8;x<width-8;x+=2){if(gy[y*width+x]>edgeThreshold)hits++;total++;}
-    horizontal.push({pos:y,score:hits/Math.max(1,total)});
-  }
-  const top=(items:{pos:number;score:number}[])=>items.sort((a,b)=>b.score-a.score).slice(0,18).map(v=>v.pos);
-  const xs=top(vertical),ys=top(horizontal);
-  const vCoverage=(x:number,y1:number,y2:number)=>{
-    let hits=0,total=0;for(let y=y1;y<=y2;y+=2){if(gx[y*width+x]>edgeThreshold)hits++;total++;}
-    return hits/Math.max(1,total);
-  };
-  const hCoverage=(y:number,x1:number,x2:number)=>{
-    let hits=0,total=0;for(let x=x1;x<=x2;x+=2){if(gy[y*width+x]>edgeThreshold)hits++;total++;}
-    return hits/Math.max(1,total);
-  };
-  const cornerHasBothEdges=(x:number,y:number)=>{
-    let vx=0,hy=0;
-    for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
-      const p=(y+dy)*width+(x+dx);
-      if(p<0||p>=gray.length)continue;
-      if(gx[p]>edgeThreshold)vx++;
-      if(gy[p]>edgeThreshold)hy++;
+    for(let y=y1+3;y<y2-3;y+=2){
+      let best=0;for(let dx=-3;dx<=3;dx++)best=Math.max(best,gx[y*width+x+dx]||0);
+      if(best>threshold)hits++;total++;
     }
-    return vx>=5&&hy>=5;
+    return hits/Math.max(1,total);
   };
-  for(const x1 of xs)for(const x2 of xs){
-    const left=Math.min(x1,x2),right=Math.max(x1,x2),w=right-left;
-    if(w<width*0.46||w>width*0.94)continue;
-    for(const y1 of ys)for(const y2 of ys){
-      const topY=Math.min(y1,y2),bottomY=Math.max(y1,y2),h=bottomY-topY;
-      if(h<height*0.25||h>height*0.86)continue;
-      const ratio=w/h;
-      // Standard identity cards and passport identity pages are landscape.
-      if(ratio<1.12||ratio>2.02)continue;
-      if(left<width*0.025||right>width*0.975||topY<height*0.025||bottomY>height*0.975)continue;
-      const edges=[vCoverage(left,topY,bottomY),vCoverage(right,topY,bottomY),hCoverage(topY,left,right),hCoverage(bottomY,left,right)];
-      if(edges.filter(v=>v>=0.52).length<4)continue;
-      const corners=[
-        cornerHasBothEdges(left,topY),cornerHasBothEdges(right,topY),
-        cornerHasBothEdges(left,bottomY),cornerHasBothEdges(right,bottomY),
+  const horizontalScore=(y:number,x1:number,x2:number)=>{
+    let hits=0,total=0;
+    for(let x=x1+3;x<x2-3;x+=2){
+      let best=0;for(let dy=-3;dy<=3;dy++)best=Math.max(best,gy[(y+dy)*width+x]||0);
+      if(best>threshold)hits++;total++;
+    }
+    return hits/Math.max(1,total);
+  };
+  const candidates=(axis:'x'|'y')=>{
+    const max=axis==='x'?width:height,values:{pos:number;score:number}[]=[];
+    for(let pos=Math.floor(max*0.06);pos<max*0.94;pos+=2){
+      let hits=0,total=0;
+      if(axis==='x'){
+        for(let y=Math.floor(height*.12);y<height*.88;y+=3){let best=0;for(let d=-2;d<=2;d++)best=Math.max(best,gx[y*width+pos+d]||0);if(best>threshold)hits++;total++;}
+      }else{
+        for(let x=Math.floor(width*.08);x<width*.92;x+=3){let best=0;for(let d=-2;d<=2;d++)best=Math.max(best,gy[(pos+d)*width+x]||0);if(best>threshold)hits++;total++;}
+      }
+      values.push({pos,score:hits/Math.max(1,total)});
+    }
+    return values.sort((a,b)=>b.score-a.score).slice(0,16).map(v=>v.pos);
+  };
+  const xs=candidates('x'),ys=candidates('y');
+  const corner=(x:number,y:number)=>{
+    let vx=0,hy=0;
+    for(let dy=-7;dy<=7;dy+=2)for(let dx=-7;dx<=7;dx+=2){
+      const p=(y+dy)*width+(x+dx);if(p<0||p>=gray.length)continue;
+      if(gx[p]>threshold)vx++;if(gy[p]>threshold)hy++;
+    }
+    return vx>=3&&hy>=3;
+  };
+  for(let i=0;i<xs.length;i++)for(let j=i+1;j<xs.length;j++){
+    const left=Math.min(xs[i],xs[j]),right=Math.max(xs[i],xs[j]),w=right-left;
+    if(w<width*.34||w>width*.94)continue;
+    for(let a=0;a<ys.length;a++)for(let b=a+1;b<ys.length;b++){
+      const top=Math.min(ys[a],ys[b]),bottom=Math.max(ys[a],ys[b]),h=bottom-top;
+      if(h<height*.22||h>height*.88)continue;
+      const ratio=w/h;if(ratio<1.05||ratio>2.25)continue;
+      if(left<width*.025||right>width*.975||top<height*.025||bottom>height*.975)continue;
+      const edges=[
+        verticalScore(left,top,bottom),verticalScore(right,top,bottom),
+        horizontalScore(top,left,right),horizontalScore(bottom,left,right),
       ];
-      if(corners.filter(Boolean).length>=3)return true;
+      if(edges.every(score=>score>=.20)&&[
+        corner(left,top),corner(right,top),corner(left,bottom),corner(right,bottom),
+      ].filter(Boolean).length>=3)return true;
     }
   }
   return false;
 }
-
 function faceIsLargeAndCentered(landmarks:any[]|undefined):boolean {
   if(!landmarks||landmarks.length<100)return false;
   const xs=landmarks.map(p=>p.x),ys=landmarks.map(p=>p.y);
@@ -165,21 +170,38 @@ export const KYCVerification = () => {
       const video=videoRef.current;
       if(video){video.srcObject=stream;await video.play().catch(()=>{});}
       if(cameraMode==='selfie'){
-        try{
-          const mesh=new FaceMesh({locateFile:(file:string)=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}`});
-          mesh.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:0.7,minTrackingConfidence:0.7});
-          mesh.onResults((results:any)=>{
+        // Use the documented FaceMesh send() initialization path and retry
+        // from a second CDN. The old explicit initialize() call failed on
+        // some Android browsers before the first camera frame was processed.
+        const cdnBases=[
+          'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619',
+          'https://unpkg.com/@mediapipe/face_mesh@0.4.1633559619',
+        ];
+        let readyMesh:any=null;
+        for(const base of cdnBases){
+          if(!active)break;
+          const candidate=new FaceMesh({locateFile:(file:string)=>`${base}/${file}`});
+          candidate.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+          candidate.onResults((results:any)=>{
             const points=results?.multiFaceLandmarks?.[0];
             faceDetectedRef.current=faceIsLargeAndCentered(points);
           });
-          await mesh.initialize();
-          if(!active){mesh.close();return;}
-          faceMeshRef.current=mesh;
-        }catch{
+          try{
+            await candidate.send({image:video});
+            readyMesh=candidate;
+            break;
+          }catch{
+            candidate.close?.();
+          }
+        }
+        if(!active){readyMesh?.close?.();return;}
+        if(!readyMesh){
           faceDetectedRef.current=false;
-          if(active)setError('FemoSpace face detection could not start. Check your internet connection and reopen the selfie camera.');
+          setError('FemoSpace face detection could not load. Check mobile data/Wi-Fi, then reopen the selfie camera.');
+          stream.getTracks().forEach(t=>t.stop());streamRef.current=null;
           return;
         }
+        faceMeshRef.current=readyMesh;
       }else{
         faceDetectedRef.current=false;
       }
