@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, RefreshCw, ShieldCheck, ShieldAlert, Mail, Phone, UserRound, CalendarDays, Pencil, Save, X } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
@@ -27,6 +28,7 @@ const Badge = ({ok,yes='Verified',no='Not verified'}:{ok:boolean;yes?:string;no?
   </span>;
 
 export const UserList: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const [query,setQuery] = useState('');
   const [data,setData] = useState<Result|null>(null);
   const [error,setError] = useState('');
@@ -179,7 +181,7 @@ export const UserList: React.FC = () => {
     } catch(e) { setData(null); setError(e instanceof Error?e.message:'Unable to load users'); }
     finally { setLoading(false); }
   };
-  useEffect(()=>{void load('');},[]);
+  useEffect(()=>{const initial=searchParams.get('q')||'';if(initial)setQuery(initial);void load(initial);},[]);
   useEffect(()=>{const timer=setTimeout(()=>{void load(query);},300);return()=>clearTimeout(timer);},[query]);
   return <div className="space-y-5 animate-fade-in min-w-0">
     <div><h2 className="text-2xl font-black text-white">Real user records</h2><p className="mt-1 text-sm text-slate-400">Live records from the production MongoDB users and KYC collections. No demo or generated values.</p></div>
