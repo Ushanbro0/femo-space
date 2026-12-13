@@ -160,7 +160,7 @@ export const KYCVerification = () => {
   const identityUploads=identity==='DRIVING_LICENSE'?['DRIVING_LICENSE_FRONT','DRIVING_LICENSE_BACK']:identity==='PASSPORT'?['PASSPORT']:['NIC_FRONT','NIC_BACK'];
   // Fail closed: only an explicit pending KYC request or a resubmission request may open the camera.
   // A newly-created NOT_STARTED profile is not permission to capture or submit documents.
-  const canUpload=profile?.status==='PENDING'||profile?.status==='REQUIRES_RESUBMISSION';
+  const canUpload=profile?.requestStatus==='PENDING'&&profile?.status!=='APPROVED'&&profile?.status!=='REJECTED';
   if(loading)return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-900 dark:bg-[#080d19] dark:text-white"><Loader2 className="animate-spin" size={36}/></div>;
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 dark:bg-[#080d19] dark:text-white sm:py-12">
     <section className="mx-auto max-w-2xl space-y-6">
