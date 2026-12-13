@@ -143,11 +143,13 @@ export const KYCVerification = () => {
     finally{setBusy('');}
   };
   const openCamera=(mode:'selfie'|'document',target='')=>{
+    if(!canUpload){setError('FemoSpace Admin has not requested KYC verification for this account. Camera capture is disabled.');return;}
     setError('');setMessage('');setCameraMode(mode);setDocumentTarget(target);
     setCapturedFile(null);setCapturedPreview('');setQuality(initialQuality);
     stableSinceRef.current=null;captureLockRef.current=false;setAutoReady(false);setCameraOpen(true);
   };
   const submitCapture=async()=>{
+    if(!canUpload){setError('KYC capture cannot be submitted because there is no active administrator request.');closeCamera();return;}
     if(!capturedFile)return;
     const type=cameraMode==='selfie'?'SELFIE':documentTarget;
     if(await upload(type,capturedFile))closeCamera();
@@ -156,7 +158,9 @@ export const KYCVerification = () => {
   const docs=profile?.documents||[];
   const has=(type:string)=>docs.some(doc=>doc.type===type);
   const identityUploads=identity==='DRIVING_LICENSE'?['DRIVING_LICENSE_FRONT','DRIVING_LICENSE_BACK']:identity==='PASSPORT'?['PASSPORT']:['NIC_FRONT','NIC_BACK'];
-  const canUpload=profile?.requestStatus==='PENDING'&&profile?.status!=='APPROVED';
+  // Fail closed: only an explicit pending KYC request or a resubmission request may open the camera.
+  // A newly-created NOT_STARTED profile is not permission to capture or submit documents.
+  const canUpload=profile?.status==='PENDING'||profile?.status==='REQUIRES_RESUBMISSION';
   if(loading)return <div className="flex min-h-screen items-center justify-center bg-slate-50 text-slate-900 dark:bg-[#080d19] dark:text-white"><Loader2 className="animate-spin" size={36}/></div>;
   return <main className="min-h-screen bg-slate-50 px-4 py-8 text-slate-900 dark:bg-[#080d19] dark:text-white sm:py-12">
     <section className="mx-auto max-w-2xl space-y-6">
@@ -165,7 +169,7 @@ export const KYCVerification = () => {
       {profile?.requestReason&&<div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">Admin note: {profile.requestReason}</div>}
       {error&&<p className="rounded-xl bg-rose-500/10 p-4 text-sm text-rose-700 dark:text-rose-300">{error}</p>}
       {message&&<p className="rounded-xl bg-emerald-500/10 p-4 text-sm text-emerald-700 dark:text-emerald-300">{message}</p>}
-      {!canUpload&&profile?.status!=='APPROVED'&&<div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-[#111a2b] dark:text-amber-100">There is no pending KYC request from an administrator. You can capture documents after FemoSpace Admin requests KYC verification.</div>}
+      {!canUpload&&profile?.status!=='APPROVED'&&<div className="rounded-2xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-800 dark:border-amber-500/20 dark:bg-[#111a2b] dark:text-amber-100">There is no active KYC request from FemoSpace Admin. Live camera capture and document submission are disabled until an administrator requests verification.</div>}
       {profile?.status==='APPROVED'&&<div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-700 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-200"><CheckCircle2 className="mb-2" size={22}/>Your KYC has been approved by an administrator.</div>}
       {canUpload&&<div className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#111a2b] dark:shadow-none sm:p-7">
         <div><h2 className="flex items-center gap-2 text-lg font-black"><FileText size={20}/>1. Identity document</h2><p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Choose one document type. Driving License and NIC require front and back captures; Passport requires its identity page.</p></div>
