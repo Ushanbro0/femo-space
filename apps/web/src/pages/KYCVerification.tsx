@@ -216,6 +216,10 @@ export const KYCVerification = () => {
   const stopStream=useCallback(()=>{
     streamRef.current?.getTracks().forEach(track=>track.stop());
     streamRef.current=null;
+    // Remove the stopped stream so Android Chrome cannot display a frozen
+    // frame from an earlier camera attempt when a retry fails.
+    const video=videoRef.current;
+    if(video){video.pause();video.srcObject=null;}
   },[]);
   const closeCamera=useCallback(()=>{
     stopStream();faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];documentOcrPresentRef.current=false;documentOcrBusyRef.current=false;documentOcrLastCheckRef.current=0;setCameraOpen(false);setCapturedFile(null);setCapturedPreview('');
@@ -435,8 +439,11 @@ export const KYCVerification = () => {
           }
         }else{stableSinceRef.current=null;setAutoReady(false);}
       },550);
-    }).catch(()=>{
-      if(active){setCameraError('Camera could not start. Allow camera permission for femospace.space, close other apps using the camera, then tap Try camera again.');}
+    }).catch((cameraStartError:any)=>{
+      if(active){
+        const reason=cameraStartError?.name||cameraStartError?.message||'Unknown camera error';
+        setCameraError(`Camera could not start (${reason}). Allow camera permission for femospace.space, close other apps using the camera, then tap Try camera again.`);
+      }
     });
     return()=>{active=false;if(timer)clearInterval(timer);faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;stopStream();};
   },[cameraOpen,cameraMode,capturedFile,documentTarget,stopStream]);
@@ -513,7 +520,7 @@ export const KYCVerification = () => {
         <div className="w-full max-w-xl">
           <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2 text-sm font-semibold"><ScanLine size={17} className="text-blue-300"/>{capturedFile?'Capture preview':'Align inside the guide'}</div><span className={`rounded-full px-3 py-1 text-xs font-bold ${capturedFile?'bg-emerald-500/20 text-emerald-300':quality.good?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}`}>{capturedFile?'CAPTURED':quality.good?'GOOD QUALITY':'ADJUST CAMERA'}</span></div>
           <div className={`relative mx-auto w-full overflow-hidden border-2 border-white/15 bg-black shadow-2xl ${cameraMode==='selfie'?'aspect-[3/4] max-w-sm rounded-[2rem]':'aspect-[4/3] rounded-3xl'}`}>
-            {capturedPreview?<img src={capturedPreview} alt="Captured verification preview" className="h-full w-full object-contain"/>:<video ref={videoRef} autoPlay muted playsInline className={`h-full w-full object-cover ${cameraMode==='selfie'?'scale-x-[-1]':''}`}/>}
+            {capturedPreview?<img src={capturedPreview} alt="Captured verification preview" className="h-full w-full object-contain"/>:<video ref={videoRef} autoPlay muted playsInline className={`h-full w-full object-contain bg-black ${cameraMode==='selfie'?'scale-x-[-1]':''}`}/>}
             {!capturedFile&&<><div className={cameraMode==='selfie'?`pointer-events-none absolute left-[16%] right-[16%] top-[9%] bottom-[13%] rounded-[48%] border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`:`pointer-events-none absolute inset-[8%] rounded-2xl border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`}/><div className="pointer-events-none absolute inset-x-0 bottom-3 text-center"><span className="rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-semibold text-white">{cameraMode==='selfie'?'Keep your full face inside the oval guide':'Fit all four document corners inside the frame'}</span></div></>}
           </div>
         </div>
