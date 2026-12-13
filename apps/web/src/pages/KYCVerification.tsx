@@ -168,7 +168,9 @@ export const KYCVerification = () => {
       if(!active){stream.getTracks().forEach(t=>t.stop());return;}
       streamRef.current=stream;
       const video=videoRef.current;
-      if(video){video.srcObject=stream;await video.play().catch(()=>{});}
+      if(!video){stream.getTracks().forEach(t=>t.stop());return;}
+      video.srcObject=stream;
+      await video.play().catch(()=>{});
       if(cameraMode==='selfie'){
         // Use the documented FaceMesh send() initialization path and retry
         // from a second CDN. The old explicit initialize() call failed on
