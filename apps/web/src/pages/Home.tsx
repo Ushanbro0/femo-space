@@ -127,7 +127,7 @@ export const Home = () => {
                         <AnimatePresence mode='popLayout'>
                             {posts.length > 0 ? (
                                 posts.map((post) => (
-                                    <PostCard key={post._id} post={post} onUpdate={fetchPosts} />
+                                    <div id={'femo-post-' + post._id} key={post._id} className="scroll-mt-24"><PostCard post={post} onUpdate={fetchPosts} /></div>
                                 ))
                             ) : (
                                 /* Empty State / Welcome for new users */
