@@ -109,10 +109,10 @@ async function readDocumentText(blob:Blob):Promise<string>{
   }
   const Tesseract=await tesseractModulePromise;
   const result=await Tesseract.recognize(blob,'eng');
-  return String(result?.data?.text||'').toUpperCase().replace(/[^A-Z0-9\\s]/g,' ').replace(/\s+/g,' ').trim();
+  return String(result?.data?.text||'').toUpperCase().replace(/[^A-Z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
 }
 function hasExpectedDocumentText(text:string,expectedType:string):boolean{
-  const words=text.split(/\\s+/).filter(Boolean);
+  const words=text.split(/\s+/).filter(Boolean);
   if(words.length<4||text.replace(/\D/g,'').length<2)return false;
   const has=(...terms:string[])=>terms.some(term=>text.includes(term));
   if(expectedType==='DRIVING_LICENSE_FRONT')return has('DRIVING')&&has('LICENCE','LICENSE');
