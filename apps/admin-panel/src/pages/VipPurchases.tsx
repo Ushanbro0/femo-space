@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { RefreshCw, CheckCircle, XCircle, Clock3, Search, CreditCard, ArrowLeft, ExternalLink, X, UserRound, ShieldCheck, ShieldX } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
+import { useAdminAuth } from '../hooks/useAdminAuth';
 
 type Purchase = {
   _id: string; amount: number; paymentMethod: string; status: string; isIntroOffer?: boolean;
+  reviewedByName?: string; reviewedByPosition?: string; reviewedByRole?: string;
   transactionId?: string; proofUrl?: string; durationMonths: number;
   createdAt?: string; updatedAt?: string; approvedAt?: string; rejectedAt?: string;
   expiresAt?: string; reviewReason?: string; reviewedById?: string;
@@ -19,6 +21,7 @@ const fullName = (u?: Purchase['userId']) => [u?.profile?.firstName,u?.profile?.
 
 export const VipPurchases: React.FC = () => {
   const navigate = useNavigate();
+  const { admin } = useAdminAuth();
   const [items,setItems] = useState<Purchase[]>([]);
   const [loading,setLoading] = useState(false);
   const [busy,setBusy] = useState('');
@@ -115,6 +118,7 @@ export const VipPurchases: React.FC = () => {
             <div className="rounded-xl bg-slate-950/80 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Payment submitted</p><p className="mt-1 text-sm text-slate-200">{dateTime(p.createdAt)}</p></div>
             <div className="rounded-xl bg-slate-950/80 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">Phone</p><p className="mt-1 break-all text-sm text-slate-200">{[u.phone?.countryCode,u.phone?.number].filter(Boolean).join(' ')||'Not provided'}</p></div>
             {p.approvedAt&&<div className="rounded-xl bg-emerald-950/30 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">Approved at</p><p className="mt-1 text-sm text-emerald-100">{dateTime(p.approvedAt)}</p></div>}
+            {(isApproved||p.status==='failed')&&<div className="rounded-xl border border-blue-500/20 bg-blue-950/30 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-blue-300">Reviewed by admin</p><p className="mt-1 break-words text-sm font-bold text-white">{p.reviewedByName||'Reviewer details unavailable'}</p><p className="mt-1 break-words text-xs text-blue-200">{p.reviewedByPosition||p.reviewedByRole||'Admin position not recorded'}</p></div>}
             {p.rejectedAt&&<div className="rounded-xl bg-rose-950/30 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">Rejected at</p><p className="mt-1 text-sm text-rose-100">{dateTime(p.rejectedAt)}</p><p className="mt-1 break-words text-xs text-rose-200">Reason: {p.reviewReason||'Not provided'}</p></div>}
             {p.expiresAt&&<div className="rounded-xl bg-blue-950/30 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">VIP expiry</p><p className="mt-1 text-sm text-blue-100">{dateTime(p.expiresAt)}</p></div>}
           </div>
