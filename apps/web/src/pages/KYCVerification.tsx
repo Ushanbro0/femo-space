@@ -175,7 +175,7 @@ function faceIsLargeAndCentered(landmarks:any[]|undefined):boolean {
   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
   const w=maxX-minX,h=maxY-minY,cx=(minX+maxX)/2,cy=(minY+maxY)/2;
   // Allow typical Android front-camera framing while still rejecting distant/background faces.
-  return w>=0.075&&h>=0.12&&w<=0.98&&h<=0.99&&cx>=0.06&&cx<=0.94&&cy>=0.06&&cy<=0.96;
+  return w>=0.045&&h>=0.08&&w<=0.99&&h<=0.995&&cx>=0.02&&cx<=0.98&&cy>=0.02&&cy<=0.98;
 }
 
 
@@ -259,7 +259,7 @@ export const KYCVerification = () => {
       return ()=>{active=false;stopStream();};
     }
     navigator.mediaDevices.getUserMedia({
-      video:{facingMode:cameraMode==='selfie'?'user':{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},
+      video:{facingMode:cameraMode==='selfie'?'user':{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},
       audio:false,
     }).then(async stream=>{
       if(!active){stream.getTracks().forEach(t=>t.stop());return;}
@@ -296,13 +296,13 @@ export const KYCVerification = () => {
         for(const base of cdnBases){
           if(!active)break;
           const candidate=new FaceMesh({locateFile:(file:string)=>`${base}/${file}`});
-          candidate.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
+          candidate.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:0.4,minTrackingConfidence:0.4});
           candidate.onResults((results:any)=>{
             const points=results?.multiFaceLandmarks?.[0];
             const detected=faceIsLargeAndCentered(points);
-            faceHistoryRef.current=[...faceHistoryRef.current,detected].slice(-4);
+            faceHistoryRef.current=[...faceHistoryRef.current,detected].slice(-3);
             // Ignore one-frame MediaPipe tracking drops on Android front cameras.
-            faceDetectedRef.current=faceHistoryRef.current.filter(Boolean).length>=2;
+            faceDetectedRef.current=faceHistoryRef.current.some(Boolean);
           });
           try{
             await candidate.send({image:video});
@@ -352,8 +352,8 @@ export const KYCVerification = () => {
         }
         const brightness=sum/Math.max(1,count);
         const sharpness=edge/Math.max(1,edgeCount);
-        const light=brightness>=28&&brightness<=238;
-        const sharp=sharpness>=(cameraMode==='selfie'?0.95:1.65);
+        const light=brightness>=18&&brightness<=245;
+        const sharp=sharpness>=(cameraMode==='selfie'?0.45:1.65);
         const rawFacePresent=cameraMode==='selfie'&&faceDetectedRef.current;
         const rawDocumentPresent=cameraMode==='document'&&detectDocumentOutline(pixels,sample.width,sample.height,documentTarget);
         if(cameraMode==='document'){
