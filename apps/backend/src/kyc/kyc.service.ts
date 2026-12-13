@@ -50,6 +50,12 @@ export class KycService {
     async uploadDocument(userId: string, type: KYCDocumentType, filePath: string) {
         const profile = await this.getProfile(userId);
 
+        // Fail closed: users cannot upload KYC evidence until an administrator has
+        // explicitly moved their profile into PENDING or requested resubmission.
+        if (![KYCStatus.PENDING, KYCStatus.REQUIRES_RESUBMISSION].includes(profile.status)) {
+            throw new BadRequestException('There is no active KYC request for this account. Contact FemoSpace Admin before submitting identity documents.');
+        }
+
         const doc = await this.documentModel.create({
             userId,
             type,
