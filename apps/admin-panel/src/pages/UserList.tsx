@@ -200,7 +200,7 @@ export const UserList: React.FC = () => {
           <button type="button" onClick={()=>openRestriction(user,'SUSPENDED')} className="rounded-lg bg-red-800 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Suspended</button>
           <button type="button" onClick={()=>openRestriction(user,'BLOCKED')} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600">Block</button>
           <button type="button" onClick={()=>openRestriction(user,'ACTIVE')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">Active</button>
-          <button type="button" onClick={()=>{setFemoIdUser(user);setFemoIdValue(String(user.femoId));setActionError('');}} className="rounded-lg border border-cyan-500/40 bg-cyan-950/50 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-900">Change Femo ID</button>
+          {adminAuthService.getCurrentUser()?.role==='SUPER_ADMIN' && <button type="button" onClick={()=>{setFemoIdUser(user);setFemoIdValue(String(user.femoId));setActionError('');}} className="rounded-lg border border-cyan-500/40 bg-cyan-950/50 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-900">Change Femo ID</button>}
           <button type="button" onClick={()=>void permanentlyDeleteUser(user)} disabled={actionBusy} className="rounded-lg bg-black px-3 py-2 text-xs font-bold text-red-300 ring-1 ring-red-700 hover:bg-red-950 disabled:opacity-50">Delete permanently</button>
         </div>
         {(['EMAIL','PHONE','KYC'] as const).map(type=>actionState[user._id+':'+type]?<p key={type} className="mt-2 break-words text-xs text-slate-300">{type}: {actionState[user._id+':'+type]}</p>:null)}
