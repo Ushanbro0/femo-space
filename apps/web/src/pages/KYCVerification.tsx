@@ -284,10 +284,19 @@ export const KYCVerification = () => {
         setCameraError('The camera did not provide a video frame. Close other camera apps, check permission, then retry.');
         stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
       }
+      // Run face inference on a small, aspect-ratio-preserving frame. Sending
+      // the full 720p/1080p camera stream to FaceMesh every half-second can
+      // stall WebGL/WASM on older Android phones (including Android 8.x).
+      const faceInputCanvas=document.createElement('canvas');
+      faceInputCanvas.width=480;
+      faceInputCanvas.height=Math.max(270,Math.round(480*video.videoHeight/video.videoWidth));
+      const faceInputContext=faceInputCanvas.getContext('2d');
+      if(cameraMode==='selfie'&&!faceInputContext){
+        setCameraError('Face detection could not prepare the camera frame. Please reload FemoSpace and try again.');
+        stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
+      }
       if(cameraMode==='selfie'){
-        // Use the documented FaceMesh send() initialization path and retry
-        // from a second CDN. The old explicit initialize() call failed on
-        // some Android browsers before the first camera frame was processed.
+        // Use a lightweight camera frame for FaceMesh and retry from a second CDN.
         const cdnBases=[
           'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh@0.4.1633559619',
           'https://unpkg.com/@mediapipe/face_mesh@0.4.1633559619',
@@ -296,7 +305,7 @@ export const KYCVerification = () => {
         for(const base of cdnBases){
           if(!active)break;
           const candidate=new FaceMesh({locateFile:(file:string)=>`${base}/${file}`});
-          candidate.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:0.4,minTrackingConfidence:0.4});
+          candidate.setOptions({maxNumFaces:1,refineLandmarks:false,selfieMode:true,minDetectionConfidence:0.35,minTrackingConfidence:0.35});
           candidate.onResults((results:any)=>{
             const points=results?.multiFaceLandmarks?.[0];
             const detected=faceIsLargeAndCentered(points);
@@ -305,7 +314,8 @@ export const KYCVerification = () => {
             faceDetectedRef.current=faceHistoryRef.current.some(Boolean);
           });
           try{
-            await candidate.send({image:video});
+            faceInputContext!.drawImage(video,0,0,faceInputCanvas.width,faceInputCanvas.height);
+            await candidate.send({image:faceInputCanvas});
             readyMesh=candidate;
             break;
           }catch{
@@ -333,7 +343,10 @@ export const KYCVerification = () => {
         if(!active||!v||!ctx||!v.videoWidth||v.readyState<2)return;
         if(cameraMode==='selfie'&&faceMeshRef.current&&!faceCheckBusy){
           faceCheckBusy=true;
-          try{await faceMeshRef.current.send({image:v});}catch{faceDetectedRef.current=false;}
+          try{
+            faceInputContext?.drawImage(v,0,0,faceInputCanvas.width,faceInputCanvas.height);
+            await faceMeshRef.current.send({image:faceInputCanvas});
+          }catch{faceDetectedRef.current=false;}
           finally{faceCheckBusy=false;}
         }
         ctx.drawImage(v,0,0,sample.width,sample.height);
