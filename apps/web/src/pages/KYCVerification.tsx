@@ -74,7 +74,8 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
       // ID cards are landscape; passport identity pages may be closer to square/portrait.
       if(passport?(ratio<.55||ratio>2.15):(ratio<1.15||ratio>2.15))continue;
       const sides=[vScore(left,top,bottom),vScore(right,top,bottom),hScore(top,left,right),hScore(bottom,left,right)];
-      if(sides.some(s=>s<.16)||sides.reduce((sum,s)=>sum+s,0)/4<.23)continue;
+      if(sides.some(s=>s<.25)||sides.reduce((sum,s)=>sum+s,0)/4<.32)continue;
+      if((w*h)/(width*height)<.09)continue;
       // Look for several printed-text-like horizontal bands inside the document.
       // This helps reject tables, bags, clothing and other plain rectangular objects.
       let textRows=0,texture=0,samples=0;
@@ -91,11 +92,27 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
           const g=gx(x,y)+gy(x,y);if(g>10)texture++;samples++;
         }
       }
-      if(textRows>=2&&texture/Math.max(1,samples)>.035)return true;
+      if(textRows>=3&&texture/Math.max(1,samples)>.045)return true;
     }
   }
   return false;
 }
+async function imageContainsDocument(blob:Blob,expectedType:string):Promise<boolean> {
+  const bitmap=await createImageBitmap(blob);
+  try {
+    // Preserve the camera's real aspect ratio. Stretching portrait Android
+    // frames into 320x240 made tables/clothes look like ID-card rectangles.
+    const width=320;
+    const height=Math.max(180,Math.round(width*bitmap.height/bitmap.width));
+    const canvas=document.createElement('canvas');
+    canvas.width=width;canvas.height=height;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    if(!ctx)return false;
+    ctx.drawImage(bitmap,0,0,width,height);
+    return detectDocumentOutline(ctx.getImageData(0,0,width,height).data,width,height,expectedType);
+  } finally { bitmap.close(); }
+}
+
 function faceIsLargeAndCentered(landmarks:any[]|undefined):boolean {
   if(!landmarks||landmarks.length<100)return false;
   const xs=landmarks.map(p=>p.x),ys=landmarks.map(p=>p.y);
@@ -239,7 +256,9 @@ export const KYCVerification = () => {
         faceDetectedRef.current=false;
       }
       const sample=document.createElement('canvas');
-      sample.width=320;sample.height=240;
+      sample.width=320;
+      // Keep portrait/landscape sensor geometry intact for document detection.
+      sample.height=Math.max(180,Math.round(320*video.videoHeight/video.videoWidth));
       const ctx=sample.getContext('2d',{willReadFrequently:true});
       timer=setInterval(async()=>{
         const v=videoRef.current;
@@ -299,6 +318,17 @@ export const KYCVerification = () => {
                 const type=cameraMode==='selfie'?'SELFIE':documentTarget;
                 const prefix=cameraMode==='selfie'?'selfie':documentTarget.toLowerCase().replace(/_/g,'-');
                 const file=new File([blob],`femospace-${prefix}-${Date.now()}.jpg`,{type:'image/jpeg'});
+                // A green quality lamp alone is not enough: re-check the actual
+                // full-resolution capture before showing CAPTURED or enabling Submit.
+                if(cameraMode==='document'){
+                  let valid=false;
+                  try{valid=await imageContainsDocument(blob,documentTarget);}catch{valid=false;}
+                  if(!valid){
+                    captureLockRef.current=false;stableSinceRef.current=null;setAutoReady(false);
+                    setQuality(q=>({...q,good:false,documentPresent:false,message:'No complete identity document detected. Place the actual card/passport fully inside the guide.'}));
+                    return;
+                  }
+                }
                 setCapturedFile(file);setCapturedPreview(URL.createObjectURL(file));stopStream();
               },'image/jpeg',0.94);
             }else captureLockRef.current=false;
@@ -330,14 +360,8 @@ export const KYCVerification = () => {
     if(!capturedFile)return;
     if(cameraMode==='document'){
       try{
-        const bitmap=await createImageBitmap(capturedFile);
-        const check=document.createElement('canvas');check.width=320;check.height=240;
-        const ctx=check.getContext('2d',{willReadFrequently:true});
-        if(!ctx){setError('Could not validate the captured document. Please retake it.');return;}
-        ctx.drawImage(bitmap,0,0,320,240);bitmap.close();
-        const frame=ctx.getImageData(0,0,320,240);
-        if(!detectDocumentOutline(frame.data,320,240,documentTarget)){
-          setError('No identity document was detected in this capture. A real, complete ID card or passport identity page must be visible. Please retake the photo.');
+        if(!(await imageContainsDocument(capturedFile,documentTarget))){
+          setError('No complete identity document was detected. A real ID card/passport page must be fully visible inside the guide. Please retake the photo.');
           return;
         }
       }catch{setError('Could not validate the document image. Please retake it.');return;}
