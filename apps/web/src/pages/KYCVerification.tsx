@@ -3,7 +3,7 @@ import { Camera, CheckCircle2, FileText, Loader2, ShieldCheck, X, RotateCcw, Upl
 import { kycService, KYCProfile } from '../services/kyc.service';
 
 type KycView = KYCProfile & { documents?: { _id?:string; type:string; status?:string; uploadedAt?:string; originalName?:string }[]; requestedDocuments?:string[]; requestReason?:string; requestStatus?:string };
-type Quality = { good:boolean; light:boolean; sharp:boolean; brightness:number; sharpness:number; message:string };
+type Quality = { good:boolean; light:boolean; sharp:boolean; documentPresent:boolean; brightness:number; sharpness:number; message:string };
 const documentLabels:Record<string,string> = {
   DRIVING_LICENSE_FRONT:'Driving License — Front', DRIVING_LICENSE_BACK:'Driving License — Back',
   PASSPORT:'Passport', NIC_FRONT:'National Identity Card — Front', NIC_BACK:'National Identity Card — Back',
@@ -14,7 +14,53 @@ const statusText:Record<string,string> = {
   ADDITIONAL_DOCUMENTS_REQUESTED:'Additional documents requested', IN_REVIEW:'Under review',
   APPROVED:'Verified', REJECTED:'Rejected', REQUIRES_RESUBMISSION:'Requires resubmission',
 };
-const initialQuality:Quality={good:false,light:false,sharp:false,brightness:0,sharpness:0,message:'Position the camera and wait for the quality check.'};
+const initialQuality:Quality={good:false,light:false,sharp:false,documentPresent:false,brightness:0,sharpness:0,message:'Position the camera and wait for the quality check.'};
+
+/**
+ * Conservative document-outline detector. A document capture is accepted only
+ * when four long, straight, high-contrast edges form a plausible rectangle.
+ * This is a capture-quality gate, not identity/authenticity verification.
+ */
+function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number):boolean {
+  const gray=new Float32Array(width*height);
+  for(let i=0,p=0;i<data.length;i+=4,p++) gray[p]=data[i]*0.299+data[i+1]*0.587+data[i+2]*0.114;
+  const vertical:{pos:number;score:number}[]=[];
+  const horizontal:{pos:number;score:number}[]=[];
+  const threshold=19;
+  for(let x=12;x<width-12;x+=2){
+    let hits=0,total=0;
+    for(let y=18;y<height-18;y+=2){if(Math.abs(gray[y*width+x+3]-gray[y*width+x-3])>threshold)hits++;total++;}
+    vertical.push({pos:x,score:hits/Math.max(1,total)});
+  }
+  for(let y=12;y<height-12;y+=2){
+    let hits=0,total=0;
+    for(let x=18;x<width-18;x+=2){if(Math.abs(gray[(y+3)*width+x]-gray[(y-3)*width+x])>threshold)hits++;total++;}
+    horizontal.push({pos:y,score:hits/Math.max(1,total)});
+  }
+  const top=(items:{pos:number;score:number}[])=>items.sort((a,b)=>b.score-a.score).slice(0,9).map(x=>x.pos);
+  const xs=top(vertical),ys=top(horizontal);
+  const coverageV=(x:number,y1:number,y2:number)=>{
+    let hits=0,total=0;for(let y=y1;y<=y2;y+=2){if(Math.abs(gray[y*width+x+3]-gray[y*width+x-3])>threshold)hits++;total++;}
+    return hits/Math.max(1,total);
+  };
+  const coverageH=(y:number,x1:number,x2:number)=>{
+    let hits=0,total=0;for(let x=x1;x<=x2;x+=2){if(Math.abs(gray[(y+3)*width+x]-gray[(y-3)*width+x])>threshold)hits++;total++;}
+    return hits/Math.max(1,total);
+  };
+  for(const x1 of xs)for(const x2 of xs){
+    const w=Math.abs(x2-x1);if(w<width*0.28)continue;
+    for(const y1 of ys)for(const y2 of ys){
+      const h=Math.abs(y2-y1);if(h<height*0.28)continue;
+      const ratio=w/h;if(ratio<0.48||ratio>2.05)continue;
+      const left=Math.min(x1,x2),right=Math.max(x1,x2),topY=Math.min(y1,y2),bottomY=Math.max(y1,y2);
+      if(left<width*0.06||right>width*0.94||topY<height*0.06||bottomY>height*0.94)continue;
+      const edges=[coverageV(left,topY,bottomY),coverageV(right,topY,bottomY),coverageH(topY,left,right),coverageH(bottomY,left,right)];
+      if(edges.every(score=>score>=0.48))return true;
+    }
+  }
+  return false;
+}
+
 
 export const KYCVerification = () => {
   const [profile,setProfile] = useState<KycView|null>(null);
@@ -103,9 +149,10 @@ export const KYCVerification = () => {
         const sharpness=edge/Math.max(1,edgeCount);
         const light=brightness>=48&&brightness<=208;
         const sharp=sharpness>=8.5;
-        const good=light&&sharp;
-        const message=!light?(brightness<48?'Too dark — move to brighter light.':'Too bright — avoid direct glare.') : !sharp?'Image looks blurry — hold your phone steady.':'Image quality looks good. Hold still for automatic capture.';
-        setQuality({good,light,sharp,brightness,sharpness,message});
+        const documentPresent=cameraMode==='selfie'?true:detectDocumentOutline(pixels,sample.width,sample.height);
+        const good=light&&sharp&&documentPresent;
+        const message=!light?(brightness<48?'Too dark — move to brighter light.':'Too bright — avoid direct glare.') : !sharp?'Image looks blurry — hold your phone steady.' : cameraMode==='document'&&!documentPresent?'No document detected — place the actual ID/passport fully inside the frame.':'Image quality looks good. Hold still for automatic capture.';
+        setQuality({good,light,sharp,documentPresent,brightness,sharpness,message});
         if(good){
           if(stableSinceRef.current===null)stableSinceRef.current=Date.now();
           if(Date.now()-stableSinceRef.current>=1700&&!captureLockRef.current){
@@ -151,6 +198,20 @@ export const KYCVerification = () => {
   const submitCapture=async()=>{
     if(!canUpload){setError('KYC capture cannot be submitted because there is no active administrator request.');closeCamera();return;}
     if(!capturedFile)return;
+    if(cameraMode==='document'){
+      try{
+        const bitmap=await createImageBitmap(capturedFile);
+        const check=document.createElement('canvas');check.width=160;check.height=120;
+        const ctx=check.getContext('2d',{willReadFrequently:true});
+        if(!ctx){setError('Could not validate the captured document. Please retake it.');return;}
+        ctx.drawImage(bitmap,0,0,160,120);bitmap.close();
+        const frame=ctx.getImageData(0,0,160,120);
+        if(!detectDocumentOutline(frame.data,160,120)){
+          setError('No valid document outline was detected. Place the actual ID, driving licence or passport inside the frame and retake the photo.');
+          return;
+        }
+      }catch{setError('Could not validate the document image. Please retake it.');return;}
+    }
     const type=cameraMode==='selfie'?'SELFIE':documentTarget;
     if(await upload(type,capturedFile))closeCamera();
   };
@@ -196,7 +257,7 @@ export const KYCVerification = () => {
         {!capturedFile?<div className="w-full max-w-xl space-y-3">
           <div className={`rounded-2xl border p-4 ${quality.good?'border-emerald-400/40 bg-emerald-400/10':'border-rose-400/40 bg-rose-400/10'}`}>
             <div className="flex items-center gap-2"><span className={`h-3 w-3 rounded-full ${quality.good?'bg-emerald-400 shadow-[0_0_12px_#34d399]':'bg-rose-500 shadow-[0_0_12px_#f43f5e]'}`}/><p className={`text-sm font-bold ${quality.good?'text-emerald-200':'text-rose-200'}`}>{quality.message}</p></div>
-            <div className="mt-3 grid grid-cols-2 gap-2"><div className="flex items-center gap-2 rounded-xl bg-black/20 p-2 text-xs">{quality.light?<CircleCheck className="text-emerald-400" size={16}/>:<CircleX className="text-rose-400" size={16}/>}Lighting {quality.light?'Good':'Needs adjustment'}</div><div className="flex items-center gap-2 rounded-xl bg-black/20 p-2 text-xs">{quality.sharp?<CircleCheck className="text-emerald-400" size={16}/>:<CircleX className="text-rose-400" size={16}/>}Focus {quality.sharp?'Clear':'Blurry'}</div></div>
+            <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3"><div className="flex items-center gap-2 rounded-xl bg-black/20 p-2 text-xs">{quality.light?<CircleCheck className="text-emerald-400" size={16}/>:<CircleX className="text-rose-400" size={16}/>}Lighting {quality.light?'Good':'Needs adjustment'}</div><div className="flex items-center gap-2 rounded-xl bg-black/20 p-2 text-xs">{quality.sharp?<CircleCheck className="text-emerald-400" size={16}/>:<CircleX className="text-rose-400" size={16}/>}Focus {quality.sharp?'Clear':'Blurry'}</div>{cameraMode==='document'&&<div className="flex items-center gap-2 rounded-xl bg-black/20 p-2 text-xs">{quality.documentPresent?<CircleCheck className="text-emerald-400" size={16}/>:<CircleX className="text-rose-400" size={16}/>}Document {quality.documentPresent?'Detected':'Not detected'}</div>}</div>
           </div>
           <div className="flex items-start gap-2 rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-slate-300"><Lightbulb size={17} className="mt-0.5 shrink-0 text-amber-300"/>Use bright, even light. Avoid glare and shadows. Keep the whole document visible and hold your phone steady. Automatic capture starts after the quality stays green.</div>
           <p className="text-center text-[11px] text-slate-400">Automatic capture runs on this device. Review the image before submitting it to FemoSpace.</p>
