@@ -12,6 +12,7 @@ type AdminUserRow = {
   isCreatorCertified?: boolean; isOnboardingCompleted?: boolean; termsAccepted?: boolean; privacyAccepted?: boolean;
   kyc?: { status?: string; level?: number | null; approvedAt?: string | null; recordedSubmissions?: number | null; documentCount?: number };
   preferences?: { languageCode?: string; theme?: string; emailNotifications?: boolean; pushNotifications?: boolean };
+  accountRestriction?: { type?: string; startedAt?: string; expiresAt?: string; reason?: string } | null;
 };
 type Result = { source: string; items: AdminUserRow[]; total: number; page: number; pages: number };
 const date = (value?: string | null) => value ? new Date(value).toLocaleString() : 'Not recorded';
@@ -32,6 +33,14 @@ export const UserList: React.FC = () => {
   const [editBusy,setEditBusy] = useState(false);
   const [editError,setEditError] = useState('');
   const [editSuccess,setEditSuccess] = useState('');
+  const [restrictionUser,setRestrictionUser] = useState<AdminUserRow|null>(null);
+  const [restrictionType,setRestrictionType] = useState<'BANNED'|'SUSPENDED'|'BLOCKED'|'ACTIVE'>('BANNED');
+  const [restrictionDuration,setRestrictionDuration] = useState('d:7');
+  const [restrictionReason,setRestrictionReason] = useState('');
+  const [actionBusy,setActionBusy] = useState(false);
+  const [actionError,setActionError] = useState('');
+  const [femoIdUser,setFemoIdUser] = useState<AdminUserRow|null>(null);
+  const [femoIdValue,setFemoIdValue] = useState('');
   const requestVerification = async (userId:string, verificationType:'EMAIL'|'PHONE'|'KYC') => {
     const key = userId + ':' + verificationType;
     setActionState(prev=>({...prev,[key]:'Sending request…'}));
@@ -98,6 +107,60 @@ export const UserList: React.FC = () => {
     } catch(e) { setEditError(e instanceof Error?e.message:'Unable to update user'); }
     finally { setEditBusy(false); }
   };
+
+  const openRestriction = (user:AdminUserRow, type:'BANNED'|'SUSPENDED'|'BLOCKED'|'ACTIVE') => {
+    setRestrictionUser(user); setRestrictionType(type); setRestrictionReason(''); setActionError('');
+    setRestrictionDuration(type==='BANNED'?'d:7':type==='SUSPENDED'?'y:1':'m:30');
+  };
+  const saveRestriction = async () => {
+    if(!restrictionUser) return;
+    setActionBusy(true); setActionError('');
+    try {
+      const body:any={action:restrictionType,reason:restrictionReason.trim()};
+      if(restrictionType==='BANNED') body.durationDays=Number(restrictionDuration.split(':')[1]);
+      if(restrictionType==='SUSPENDED') body.durationYears=Number(restrictionDuration.split(':')[1]);
+      if(restrictionType==='BLOCKED') {
+        const [unit,value]=restrictionDuration.split(':');
+        if(unit==='m') body.durationMinutes=Number(value); else body.durationDays=Number(value);
+      }
+      const response=await fetch(API_BASE_URL+'/admin/users/'+restrictionUser._id+'/status',{
+        method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},body:JSON.stringify(body),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message||'Account status update failed');
+      setRestrictionUser(null); await load(query);
+      setEditSuccess(restrictionType==='ACTIVE'?'Account reactivated.':'Account restriction saved.');
+    } catch(e) { setActionError(e instanceof Error?e.message:'Unable to update account status'); }
+    finally { setActionBusy(false); }
+  };
+  const permanentlyDeleteUser = async (user:AdminUserRow) => {
+    const confirmation=window.prompt('PERMANENT DELETE: This permanently removes the user account and associated KYC/verification records. Type DELETE to continue.');
+    if(confirmation!=='DELETE') return;
+    setActionBusy(true); setActionError('');
+    try {
+      const response=await fetch(API_BASE_URL+'/admin/users/'+user._id,{
+        method:'DELETE',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},body:JSON.stringify({confirm:'DELETE'}),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message||'Permanent deletion failed');
+      await load(query); setEditSuccess('User account permanently deleted.');
+    } catch(e) { setActionError(e instanceof Error?e.message:'Unable to delete account'); }
+    finally { setActionBusy(false); }
+  };
+  const saveFemoId = async () => {
+    if(!femoIdUser) return;
+    setActionBusy(true); setActionError('');
+    try {
+      const response=await fetch(API_BASE_URL+'/admin/users/'+femoIdUser._id+'/femo-id',{
+        method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},body:JSON.stringify({femoId:Number(femoIdValue)}),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message||'Femo ID update failed. Only Super Admin can change Femo IDs.');
+      setFemoIdUser(null); await load(query); setEditSuccess('Femo ID changed successfully.');
+    } catch(e) { setActionError(e instanceof Error?e.message:'Unable to change Femo ID'); }
+    finally { setActionBusy(false); }
+  };
+
   const load = async (q=query) => {
     setLoading(true); setError('');
     try {
@@ -134,6 +197,12 @@ export const UserList: React.FC = () => {
           <button type="button" onClick={()=>void requestVerification(user._id,'KYC')} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500">KYC Verify</button>
           <a href="/verifications" className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:border-blue-400">Verification Queue</a>
           <button type="button" onClick={()=>openEditor(user)} className="inline-flex items-center gap-1 rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white hover:bg-violet-600"><Pencil size={13}/> Edit user profile</button>
+          <button type="button" onClick={()=>openRestriction(user,'BANNED')} className="rounded-lg bg-orange-700 px-3 py-2 text-xs font-bold text-white hover:bg-orange-600">Banned</button>
+          <button type="button" onClick={()=>openRestriction(user,'SUSPENDED')} className="rounded-lg bg-red-800 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Suspended</button>
+          <button type="button" onClick={()=>openRestriction(user,'BLOCKED')} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600">Block</button>
+          <button type="button" onClick={()=>openRestriction(user,'ACTIVE')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">Active</button>
+          <button type="button" onClick={()=>setFemoIdUser(user)} className="rounded-lg border border-cyan-500/40 bg-cyan-950/50 px-3 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-900">Change Femo ID</button>
+          <button type="button" onClick={()=>void permanentlyDeleteUser(user)} disabled={actionBusy} className="rounded-lg bg-black px-3 py-2 text-xs font-bold text-red-300 ring-1 ring-red-700 hover:bg-red-950 disabled:opacity-50">Delete permanently</button>
         </div>
         {(['EMAIL','PHONE','KYC'] as const).map(type=>actionState[user._id+':'+type]?<p key={type} className="mt-2 break-words text-xs text-slate-300">{type}: {actionState[user._id+':'+type]}</p>:null)}
         {selectedUser===user._id && <div className="mt-4 rounded-xl border border-blue-500/30 bg-slate-950 p-4">
@@ -176,6 +245,32 @@ export const UserList: React.FC = () => {
       </article>)}
       {data.items.length===0&&<p className="rounded-xl bg-slate-900 p-8 text-center text-slate-400">No matching users in the database.</p>}
     </div>}
+
+
+    {restrictionUser && <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/80 p-3">
+      <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-5 shadow-2xl">
+        <div className="mb-4 flex items-center justify-between"><h3 className="text-lg font-black text-white">{restrictionType==='BANNED'?'Temporary ban':restrictionType==='SUSPENDED'?'Long-term suspension':restrictionType==='BLOCKED'?'Temporary block':'Reactivate account'}</h3><button onClick={()=>setRestrictionUser(null)} className="rounded-lg bg-slate-800 p-2 text-white"><X size={17}/></button></div>
+        <p className="mb-3 text-xs text-slate-400">{restrictionUser.username} · Femo ID {restrictionUser.femoId}</p>
+        {restrictionType!=='ACTIVE' && <>
+          <label className="mb-3 block"><span className="mb-1 block text-xs text-slate-400">Duration</span>
+            <select value={restrictionDuration} onChange={e=>setRestrictionDuration(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">
+              {restrictionType==='BANNED' && Array.from({length:365},(_,i)=>i+1).map(n=><option key={n} value={'d:'+n}>{n} day{n===1?'':'s'} (maximum 1 year)</option>)}
+              {restrictionType==='SUSPENDED' && [1,2,3,4,5].map(n=><option key={n} value={'y:'+n}>{n} year{n===1?'':'s'} (maximum 5 years)</option>)}
+              {restrictionType==='BLOCKED' && <>{Array.from({length:48},(_,i)=>(i+1)*30).map(n=><option key={n} value={'m:'+n}>{n<60?n+' minutes':n%60===0?(n/60)+' hour'+(n===60?'':'s'):(Math.floor(n/60)+' hour '+(n%60)+' minutes')} </option>)}{[2,3,4,5].map(n=><option key={n} value={'d:'+n}>{n} days</option>)}</>}
+            </select>
+          </label>
+          <label className="mb-4 block"><span className="mb-1 block text-xs text-slate-400">Reason (optional)</span><textarea value={restrictionReason} onChange={e=>setRestrictionReason(e.target.value)} rows={3} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"/></label>
+        </>}
+        {actionError&&<p className="mb-3 rounded-lg bg-red-950 p-3 text-sm text-red-200">{actionError}</p>}
+        <div className="flex justify-end gap-2"><button onClick={()=>setRestrictionUser(null)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button><button disabled={actionBusy} onClick={()=>void saveRestriction()} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{actionBusy?'Saving…':restrictionType==='ACTIVE'?'Reactivate':'Apply restriction'}</button></div>
+      </div>
+    </div>}
+    {femoIdUser && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/80 p-3"><div className="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-950 p-5">
+      <h3 className="text-lg font-black text-white">Change Femo ID</h3><p className="my-2 text-xs text-slate-400">Only the Super Admin can save this change. Existing ID: {femoIdUser.femoId}</p>
+      <input type="number" min="1" step="1" value={femoIdValue||String(femoIdUser.femoId)} onChange={e=>setFemoIdValue(e.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"/>
+      {actionError&&<p className="mt-3 rounded-lg bg-red-950 p-3 text-sm text-red-200">{actionError}</p>}
+      <div className="mt-4 flex justify-end gap-2"><button onClick={()=>{setFemoIdUser(null);setFemoIdValue('');setActionError('');}} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button><button disabled={actionBusy} onClick={()=>void saveFemoId()} className="rounded-lg bg-cyan-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{actionBusy?'Saving…':'Save Femo ID'}</button></div>
+    </div></div>}
 
     {editUser && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/80 p-3 sm:p-6">
       <div className="my-auto w-full max-w-4xl rounded-2xl border border-slate-700 bg-slate-950 p-4 shadow-2xl sm:p-6">
