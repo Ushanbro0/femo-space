@@ -23,7 +23,7 @@ export const canAccessAdminPath = (admin: AdminUser | null, path: string): boole
   if (!admin) return false;
   if (admin.role === AdminRole.SUPER_ADMIN) return true;
   if (path === '/staff-salary' || path.startsWith('/staff-salary/')) return admin.role === AdminRole.A_PLUS_ACCOUNTANT;
-  if (path === '/tasks' || path.startsWith('/tasks/')) return admin.role === AdminRole.SUPER_ADMIN || admin.role === AdminRole.A_PLUS_ACCOUNTANT;
+  if (path === '/tasks' || path.startsWith('/tasks/')) return admin.role === AdminRole.A_PLUS_ACCOUNTANT;
   if (path === '/staff' || path.startsWith('/staff/')) return false;
   const leadershipRoles: AdminRoleType[] = [AdminRole.MANAGER_1, AdminRole.MANAGER_2, AdminRole.CEO, AdminRole.ADMIN, AdminRole.MANAGER];
   if (leadershipRoles.includes(admin.role)) return true;
