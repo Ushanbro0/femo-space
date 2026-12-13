@@ -67,15 +67,17 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
   const passport=expectedType==='PASSPORT';
   for(let i=0;i<xCandidates.length;i++)for(let j=i+1;j<xCandidates.length;j++){
     const left=Math.min(xCandidates[i],xCandidates[j]),right=Math.max(xCandidates[i],xCandidates[j]),w=right-left;
-    if(w<width*.30||w>width*.97)continue;
+    if(w<width*.55||w>width*.94)continue;
     for(let a=0;a<yCandidates.length;a++)for(let b=a+1;b<yCandidates.length;b++){
       const top=Math.min(yCandidates[a],yCandidates[b]),bottom=Math.max(yCandidates[a],yCandidates[b]),h=bottom-top,ratio=w/h;
-      if(h<height*.18||h>height*.94)continue;
+      if(h<height*.14||h>height*.58)continue;
+      const centerX=(left+right)/(2*width),centerY=(top+bottom)/(2*height);
+      if(centerX<.18||centerX>.82||centerY<.12||centerY>.88)continue;
       // ID cards are landscape; passport identity pages may be closer to square/portrait.
-      if(passport?(ratio<.55||ratio>2.15):(ratio<1.15||ratio>2.15))continue;
+      if(passport?(ratio<.55||ratio>1.85):(ratio<1.30||ratio>1.90))continue;
       const sides=[vScore(left,top,bottom),vScore(right,top,bottom),hScore(top,left,right),hScore(bottom,left,right)];
-      if(sides.some(s=>s<.25)||sides.reduce((sum,s)=>sum+s,0)/4<.32)continue;
-      if((w*h)/(width*height)<.09)continue;
+      if(sides.some(s=>s<.40)||sides.reduce((sum,s)=>sum+s,0)/4<.50)continue;
+      if((w*h)/(width*height)<.13)continue;
       // Look for several printed-text-like horizontal bands inside the document.
       // This helps reject tables, bags, clothing and other plain rectangular objects.
       let textRows=0,texture=0,samples=0;
@@ -92,7 +94,7 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
           const g=gx(x,y)+gy(x,y);if(g>10)texture++;samples++;
         }
       }
-      if(textRows>=3&&texture/Math.max(1,samples)>.045)return true;
+      if(textRows>=4&&texture/Math.max(1,samples)>.065)return true;
     }
   }
   return false;
@@ -172,8 +174,17 @@ export const KYCVerification = () => {
     const context=canvas.getContext('2d');
     if(!context){captureLockRef.current=false;setError('Camera image could not be prepared.');return;}
     context.drawImage(video,0,0,canvas.width,canvas.height);
-    canvas.toBlob(blob=>{
+    canvas.toBlob(async blob=>{
       if(!blob){captureLockRef.current=false;setError('Camera image could not be captured.');return;}
+      if(cameraMode==='document'){
+        let valid=false;
+        try{valid=await imageContainsDocument(blob,documentTarget);}catch{valid=false;}
+        if(!valid){
+          captureLockRef.current=false;
+          setError('A complete identity document was not detected. Place the actual ID/passport inside the guide and try again.');
+          return;
+        }
+      }
       const type=cameraMode==='selfie'?'SELFIE':documentTarget;
       const prefix=cameraMode==='selfie'?'selfie':documentTarget.toLowerCase().replace(/_/g,'-');
       const file=new File([blob],`femospace-${prefix}-${Date.now()}.jpg`,{type:'image/jpeg'});
@@ -272,8 +283,8 @@ export const KYCVerification = () => {
         const pixels=ctx.getImageData(0,0,sample.width,sample.height).data;
         let sum=0,count=0,edge=0,edgeCount=0;
         const grayAt=(x:number,y:number)=>{const i=(y*sample.width+x)*4;return pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;};
-        for(let y=3;y<237;y+=3){
-          for(let x=3;x<317;x+=3){
+        for(let y=3;y<sample.height-3;y+=3){
+          for(let x=3;x<sample.width-3;x+=3){
             const gray=grayAt(x,y);sum+=gray;count++;
             // Real local horizontal/vertical gradients; avoid row-wrap jumps
             // that made the old focus score unstable on mobile camera frames.
@@ -306,7 +317,6 @@ export const KYCVerification = () => {
         if(good){
           if(stableSinceRef.current===null)stableSinceRef.current=Date.now();
           if(Date.now()-stableSinceRef.current>=1800&&!captureLockRef.current){
-            setAutoReady(true);
             captureLockRef.current=true;
             const full=document.createElement('canvas');
             full.width=v.videoWidth;full.height=v.videoHeight;
@@ -329,7 +339,7 @@ export const KYCVerification = () => {
                     return;
                   }
                 }
-                setCapturedFile(file);setCapturedPreview(URL.createObjectURL(file));stopStream();
+                setAutoReady(true);setCapturedFile(file);setCapturedPreview(URL.createObjectURL(file));stopStream();
               },'image/jpeg',0.94);
             }else captureLockRef.current=false;
           }
