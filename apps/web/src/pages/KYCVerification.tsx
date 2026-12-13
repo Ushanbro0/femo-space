@@ -109,11 +109,11 @@ async function readDocumentText(blob:Blob):Promise<string>{
   }
   const Tesseract=await tesseractModulePromise;
   const result=await Tesseract.recognize(blob,'eng');
-  return String(result?.data?.text||'').toUpperCase().replace(/[^A-Z0-9\\s]/g,' ').replace(/\\s+/g,' ').trim();
+  return String(result?.data?.text||'').toUpperCase().replace(/[^A-Z0-9\\s]/g,' ').replace(/\s+/g,' ').trim();
 }
 function hasExpectedDocumentText(text:string,expectedType:string):boolean{
   const words=text.split(/\\s+/).filter(Boolean);
-  if(words.length<4||text.replace(/\\D/g,'').length<2)return false;
+  if(words.length<4||text.replace(/\D/g,'').length<2)return false;
   const has=(...terms:string[])=>terms.some(term=>text.includes(term));
   if(expectedType==='DRIVING_LICENSE_FRONT')return has('DRIVING')&&has('LICENCE','LICENSE');
   if(expectedType==='DRIVING_LICENSE_BACK'){
@@ -122,14 +122,14 @@ function hasExpectedDocumentText(text:string,expectedType:string):boolean{
   }
   if(expectedType==='NIC_FRONT')return has('IDENTITY','NATIONAL')&&has('CARD','SRI LANKA');
   if(expectedType==='NIC_BACK'){
-    const digits=text.replace(/\\D/g,'').length;
+    const digits=text.replace(/\D/g,'').length;
     const alpha=words.join('').replace(/[^A-Z]/g,'').length;
     return digits>=8&&alpha>=5;
   }
   if(expectedType==='PASSPORT')return has('PASSPORT')&&(has('NAME','SURNAME','NATIONALITY','DATE')||words.length>=7);
   // Additional admin-requested supporting documents must still contain
   // substantial readable text; no blank/texture-only image is accepted.
-  return words.length>=12&&text.replace(/\\D/g,'').length>=3;
+  return words.length>=12&&text.replace(/\D/g,'').length>=3;
 }
 async function imageContainsDocument(blob:Blob,expectedType:string):Promise<boolean> {
   const bitmap=await createImageBitmap(blob);
