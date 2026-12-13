@@ -41,8 +41,21 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
     for(let x=Math.floor(width*.04);x<width*.96;x+=3){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gy(x,y+d));if(g>15)hits++;n++;}
     ys.push({p:y,s:hits/Math.max(1,n)});
   }
-  const xCandidates=xs.sort((a,b)=>b.s-a.s).slice(0,24).map(v=>v.p);
-  const yCandidates=ys.sort((a,b)=>b.s-a.s).slice(0,24).map(v=>v.p);
+  // Non-maximum suppression is essential on mobile: without it, the top
+  // 24 positions often all come from the same strong card edge, so the
+  // detector never even tests the opposite edge of a real licence/NIC.
+  const spacedPeaks=(items:{p:number;s:number}[],minimumGap:number,limit:number)=>{
+    const selected:{p:number;s:number}[]=[];
+    for(const item of items.sort((a,b)=>b.s-a.s)){
+      if(selected.every(chosen=>Math.abs(chosen.p-item.p)>=minimumGap)){
+        selected.push(item);
+        if(selected.length>=limit)break;
+      }
+    }
+    return selected.map(item=>item.p);
+  };
+  const xCandidates=spacedPeaks(xs,Math.max(8,Math.floor(width*.055)),16);
+  const yCandidates=spacedPeaks(ys,Math.max(6,Math.floor(height*.055)),16);
   const vScore=(x:number,t:number,b:number)=>{
     let hits=0,n=0;for(let y=t+4;y<b-4;y+=2){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gx(x+d,y));if(g>15)hits++;n++;}
     return hits/Math.max(1,n);
@@ -114,6 +127,8 @@ export const KYCVerification = () => {
   const captureLockRef = useRef(false);
   const faceMeshRef = useRef<any>(null);
   const faceDetectedRef = useRef(false);
+  const faceHistoryRef = useRef<boolean[]>([]);
+  const documentHistoryRef = useRef<boolean[]>([]);
   const load = useCallback(async()=>{
     setLoading(true);setError('');
     try { const result=await kycService.getProfile() as KycView; setProfile(result); }
@@ -127,7 +142,7 @@ export const KYCVerification = () => {
     streamRef.current=null;
   },[]);
   const closeCamera=useCallback(()=>{
-    stopStream();faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;setCameraOpen(false);setCapturedFile(null);setCapturedPreview('');
+    stopStream();faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];setCameraOpen(false);setCapturedFile(null);setCapturedPreview('');
     setQuality(initialQuality);setAutoReady(false);setCameraError('');stableSinceRef.current=null;captureLockRef.current=false;
   },[stopStream]);
 
@@ -199,7 +214,10 @@ export const KYCVerification = () => {
           candidate.setOptions({maxNumFaces:1,refineLandmarks:false,minDetectionConfidence:0.5,minTrackingConfidence:0.5});
           candidate.onResults((results:any)=>{
             const points=results?.multiFaceLandmarks?.[0];
-            faceDetectedRef.current=faceIsLargeAndCentered(points);
+            const detected=faceIsLargeAndCentered(points);
+            faceHistoryRef.current=[...faceHistoryRef.current,detected].slice(-4);
+            // Ignore one-frame MediaPipe tracking drops on Android front cameras.
+            faceDetectedRef.current=faceHistoryRef.current.filter(Boolean).length>=2;
           });
           try{
             await candidate.send({image:video});
@@ -249,8 +267,15 @@ export const KYCVerification = () => {
         const sharpness=edge/Math.max(1,edgeCount);
         const light=brightness>=28&&brightness<=238;
         const sharp=sharpness>=(cameraMode==='selfie'?0.95:1.65);
-        const facePresent=cameraMode==='selfie'&&faceDetectedRef.current;
-        const documentPresent=cameraMode==='document'&&detectDocumentOutline(pixels,sample.width,sample.height,documentTarget);
+        const rawFacePresent=cameraMode==='selfie'&&faceDetectedRef.current;
+        const rawDocumentPresent=cameraMode==='document'&&detectDocumentOutline(pixels,sample.width,sample.height,documentTarget);
+        if(cameraMode==='document'){
+          documentHistoryRef.current=[...documentHistoryRef.current,rawDocumentPresent].slice(-4);
+        }
+        const facePresent=rawFacePresent;
+        // Require repeated document evidence, but do not let one noisy frame
+        // flip the quality lamp red and reset the auto-capture timer.
+        const documentPresent=cameraMode==='document'&&documentHistoryRef.current.filter(Boolean).length>=2;
         const subjectPresent=cameraMode==='selfie'?facePresent:documentPresent;
         const good=light&&sharp&&subjectPresent;
         const message=!light?(brightness<42?'Too dark — move to brighter light.':'Too bright — avoid direct glare.')
@@ -298,7 +323,7 @@ export const KYCVerification = () => {
     if(!canUpload){setError('FemoSpace Admin has not requested KYC verification for this account. Camera capture is disabled.');return;}
     setError('');setMessage('');setCameraError('');setCameraMode(mode);setDocumentTarget(target);
     setCapturedFile(null);setCapturedPreview('');setQuality(initialQuality);
-    stableSinceRef.current=null;captureLockRef.current=false;setAutoReady(false);setCameraOpen(true);
+    stableSinceRef.current=null;captureLockRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];setAutoReady(false);setCameraOpen(true);
   };
   const submitCapture=async()=>{
     if(!canUpload){setError('KYC capture cannot be submitted because there is no active administrator request.');closeCamera();return;}
@@ -306,12 +331,12 @@ export const KYCVerification = () => {
     if(cameraMode==='document'){
       try{
         const bitmap=await createImageBitmap(capturedFile);
-        const check=document.createElement('canvas');check.width=160;check.height=120;
+        const check=document.createElement('canvas');check.width=320;check.height=240;
         const ctx=check.getContext('2d',{willReadFrequently:true});
         if(!ctx){setError('Could not validate the captured document. Please retake it.');return;}
-        ctx.drawImage(bitmap,0,0,160,120);bitmap.close();
-        const frame=ctx.getImageData(0,0,160,120);
-        if(!detectDocumentOutline(frame.data,160,120,documentTarget)){
+        ctx.drawImage(bitmap,0,0,320,240);bitmap.close();
+        const frame=ctx.getImageData(0,0,320,240);
+        if(!detectDocumentOutline(frame.data,320,240,documentTarget)){
           setError('No identity document was detected in this capture. A real, complete ID card or passport identity page must be visible. Please retake the photo.');
           return;
         }
