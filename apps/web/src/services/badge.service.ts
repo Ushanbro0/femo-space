@@ -5,9 +5,13 @@ export const vipService = {
         const { data } = await api.get('/vip/pricing');
         return data.data;
     },
-    buyVip: async (durationMonths: number, paymentMethod: string) => {
-        const { data } = await api.post('/vip/buy', { durationMonths, paymentMethod });
+    buyVip: async (durationMonths: number, paymentMethod: string, proofUrl: string, transactionId: string) => {
+        const { data } = await api.post('/vip/buy', { durationMonths, paymentMethod, proofUrl, transactionId });
         return data;
+    },
+    createStripeCheckout: async (durationMonths: number) => {
+        const { data } = await api.post('/vip/checkout/stripe', { durationMonths });
+        return data.data;
     },
     getStatus: async () => {
         const { data } = await api.get('/vip/status');
