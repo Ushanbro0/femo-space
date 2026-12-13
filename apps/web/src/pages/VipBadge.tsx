@@ -67,8 +67,8 @@ export const VipBadge: React.FC = () => {
             >
                 <Check size={48} className="text-white" />
             </motion.div>
-            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Welcome to VIP!</h1>
-            <p className="text-gray-500 dark:text-gray-400 max-w-md">Your payment proof has been submitted. Your VIP badge will activate after Admin confirms the payment.</p>
+            <h1 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">Payment submitted!</h1>
+            <p className="text-gray-500 dark:text-gray-400 max-w-md">Your payment proof has been submitted successfully. Your request is pending Admin review. The VIP badge will activate only after the payment is approved.</p>
         </div>
     );
 
