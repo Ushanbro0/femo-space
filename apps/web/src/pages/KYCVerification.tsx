@@ -431,10 +431,19 @@ export const KYCVerification = () => {
   useEffect(()=>()=>{if(capturedPreview)URL.revokeObjectURL(capturedPreview);},[capturedPreview]);
 
   const upload = async(type:string,file:File)=>{
-    setBusy(type);setError('');setMessage('');
-    try{await kycService.uploadDocument(type,file);setMessage(`${documentLabels[type]||type} uploaded securely. It is awaiting admin review.`);await load();return true;}
-    catch(e:any){setError(e?.response?.data?.message||e?.message||'Secure upload failed.');return false;}
-    finally{setBusy('');}
+    setBusy(type);setError('');setMessage('Uploading securely to FemoSpace…');
+    try{
+      await kycService.uploadDocument(type,file);
+      setMessage(`${documentLabels[type]||type} uploaded successfully. Returning to your KYC page…`);
+      // Upload success is authoritative. A later status-refresh failure must
+      // not turn a successful upload into a false failure or keep the camera open.
+      void load().catch(()=>undefined);
+      return true;
+    }catch(e:any){
+      setMessage('');
+      setError(e?.response?.data?.message||e?.response?.data?.error||e?.message||'Secure upload failed. Please try again.');
+      return false;
+    }finally{setBusy('');}
   };
   const openCamera=(mode:'selfie'|'document',target='')=>{
     if(!canUpload){setError('FemoSpace Admin has not requested KYC verification for this account. Camera capture is disabled.');return;}
@@ -503,7 +512,7 @@ export const KYCVerification = () => {
           </div>
           <div className="flex items-start gap-2 rounded-xl bg-white/5 p-3 text-xs leading-relaxed text-slate-300"><Lightbulb size={17} className="mt-0.5 shrink-0 text-amber-300"/>Use bright, even light. Avoid glare and shadows. Keep the whole document visible and hold your phone steady. Automatic capture starts after the quality stays green.</div>
           <p className="text-center text-[11px] text-slate-400">Automatic capture runs on this device. Review the image before submitting it to FemoSpace.</p>
-        </div>:<div className="w-full max-w-xl space-y-3"><div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4"><div className="flex items-center gap-2 font-bold text-emerald-200"><CheckCircle2 size={19}/>Capture complete</div><p className="mt-1 text-xs text-emerald-100/80">Check that the image is readable and all required edges are visible. It has not been uploaded yet.</p></div><div className="grid grid-cols-2 gap-3"><button onClick={()=>{setCapturedFile(null);if(capturedPreview)URL.revokeObjectURL(capturedPreview);setCapturedPreview('');setQuality(initialQuality);stableSinceRef.current=null;captureLockRef.current=false;}} className="flex items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold"><RotateCcw size={17}/>Retake</button><button onClick={()=>void submitCapture()} disabled={!!busy} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-3 text-sm font-bold text-[#062014] disabled:opacity-50">{busy?<Loader2 className="animate-spin" size={17}/>:<UploadCloud size={17}/>}Submit capture</button></div></div>}
+        </div>:<div className="w-full max-w-xl space-y-3"><div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4"><div className="flex items-center gap-2 font-bold text-emerald-200"><CheckCircle2 size={19}/>Capture complete</div><p className="mt-1 text-xs text-emerald-100/80">{busy?'Uploading your verified capture. Please keep this page open…':'Check that the image is readable and all required edges are visible. Submit to upload and return to your KYC page.'}</p></div><div className="grid grid-cols-2 gap-3"><button onClick={()=>{setCapturedFile(null);if(capturedPreview)URL.revokeObjectURL(capturedPreview);setCapturedPreview('');setQuality(initialQuality);stableSinceRef.current=null;captureLockRef.current=false;}} className="flex items-center justify-center gap-2 rounded-xl border border-white/15 px-3 py-3 text-sm font-bold"><RotateCcw size={17}/>Retake</button><button type="button" onClick={()=>void submitCapture()} disabled={!!busy||!capturedFile} aria-busy={!!busy} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-3 py-3 text-sm font-bold text-[#062014] disabled:opacity-50">{busy?<Loader2 className="animate-spin" size={17}/>:<UploadCloud size={17}/>} {busy?'Uploading…':'Submit & return'}</button></div></div>}
       </div>
       <footer className="shrink-0 border-t border-white/10 px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] text-center text-[10px] text-slate-500">FemoSpace · Secure identity verification · Encrypted upload</footer>
     </div>}
