@@ -23,71 +23,50 @@ const initialQuality:Quality={good:false,light:false,sharp:false,documentPresent
  * This is a capture-quality gate, not identity/authenticity verification.
  */
 function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number):boolean {
-  // Tolerant local-gradient quadrilateral detector. Edges are sampled with a
-  // small neighbourhood so camera noise, perspective and slight rotation do
-  // not make a genuine ID card flicker red.
+  // Search for a complete, landscape identity-card/passport-page rectangle.
+  // Score the four perimeter edges independently; do not require perfectly
+  // sharp corners because laminated cards, glare and camera perspective soften them.
   const gray=new Float32Array(width*height);
-  for(let i=0,p=0;i<data.length;i+=4,p++) gray[p]=data[i]*0.299+data[i+1]*0.587+data[i+2]*0.114;
-  const gx=new Float32Array(width*height),gy=new Float32Array(width*height);
-  for(let y=1;y<height-1;y++)for(let x=1;x<width-1;x++){
-    const p=y*width+x;
-    gx[p]=Math.abs(gray[p+1]-gray[p-1]);
-    gy[p]=Math.abs(gray[p+width]-gray[p-width]);
-  }
-  const threshold=17;
-  const verticalScore=(x:number,y1:number,y2:number)=>{
-    let hits=0,total=0;
-    for(let y=y1+3;y<y2-3;y+=2){
-      let best=0;for(let dx=-3;dx<=3;dx++)best=Math.max(best,gx[y*width+x+dx]||0);
-      if(best>threshold)hits++;total++;
-    }
-    return hits/Math.max(1,total);
-  };
-  const horizontalScore=(y:number,x1:number,x2:number)=>{
-    let hits=0,total=0;
-    for(let x=x1+3;x<x2-3;x+=2){
-      let best=0;for(let dy=-3;dy<=3;dy++)best=Math.max(best,gy[(y+dy)*width+x]||0);
-      if(best>threshold)hits++;total++;
-    }
-    return hits/Math.max(1,total);
-  };
-  const candidates=(axis:'x'|'y')=>{
-    const max=axis==='x'?width:height,values:{pos:number;score:number}[]=[];
-    for(let pos=Math.floor(max*0.06);pos<max*0.94;pos+=2){
-      let hits=0,total=0;
+  for(let i=0,p=0;i<data.length;i+=4,p++)gray[p]=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
+  const gx=(x:number,y:number)=>Math.abs(gray[y*width+x+1]-gray[y*width+x-1]);
+  const gy=(x:number,y:number)=>Math.abs(gray[(y+1)*width+x]-gray[(y-1)*width+x]);
+  const xCandidates:number[]=[],yCandidates:number[]=[];
+  const rank=(axis:'x'|'y')=>{
+    const max=axis==='x'?width:height,arr:{p:number,s:number}[]=[];
+    for(let p=Math.floor(max*.04);p<max*.96;p+=2){
+      let hit=0,n=0;
       if(axis==='x'){
-        for(let y=Math.floor(height*.12);y<height*.88;y+=3){let best=0;for(let d=-2;d<=2;d++)best=Math.max(best,gx[y*width+pos+d]||0);if(best>threshold)hits++;total++;}
+        for(let y=Math.floor(height*.08);y<height*.92;y+=3){let v=0;for(let d=-2;d<=2;d++)v=Math.max(v,gx(p+d,y));if(v>13)hit++;n++;}
       }else{
-        for(let x=Math.floor(width*.08);x<width*.92;x+=3){let best=0;for(let d=-2;d<=2;d++)best=Math.max(best,gy[(pos+d)*width+x]||0);if(best>threshold)hits++;total++;}
+        for(let x=Math.floor(width*.04);x<width*.96;x+=3){let v=0;for(let d=-2;d<=2;d++)v=Math.max(v,gy(x,p+d));if(v>13)hit++;n++;}
       }
-      values.push({pos,score:hits/Math.max(1,total)});
+      arr.push({p,s:hit/Math.max(1,n)});
     }
-    return values.sort((a,b)=>b.score-a.score).slice(0,16).map(v=>v.pos);
+    return arr.sort((a,b)=>b.s-a.s).slice(0,28).map(v=>v.p);
   };
-  const xs=candidates('x'),ys=candidates('y');
-  const corner=(x:number,y:number)=>{
-    let vx=0,hy=0;
-    for(let dy=-7;dy<=7;dy+=2)for(let dx=-7;dx<=7;dx+=2){
-      const p=(y+dy)*width+(x+dx);if(p<0||p>=gray.length)continue;
-      if(gx[p]>threshold)vx++;if(gy[p]>threshold)hy++;
-    }
-    return vx>=3&&hy>=3;
+  xCandidates.push(...rank('x'));yCandidates.push(...rank('y'));
+  const vertical=(x:number,top:number,bottom:number)=>{
+    let hit=0,n=0;
+    for(let y=top+4;y<bottom-4;y+=3){let v=0;for(let d=-4;d<=4;d++)v=Math.max(v,gx(x+d,y));if(v>13)hit++;n++;}
+    return hit/Math.max(1,n);
   };
-  for(let i=0;i<xs.length;i++)for(let j=i+1;j<xs.length;j++){
-    const left=Math.min(xs[i],xs[j]),right=Math.max(xs[i],xs[j]),w=right-left;
-    if(w<width*.34||w>width*.94)continue;
-    for(let a=0;a<ys.length;a++)for(let b=a+1;b<ys.length;b++){
-      const top=Math.min(ys[a],ys[b]),bottom=Math.max(ys[a],ys[b]),h=bottom-top;
-      if(h<height*.22||h>height*.88)continue;
-      const ratio=w/h;if(ratio<1.05||ratio>2.25)continue;
-      if(left<width*.025||right>width*.975||top<height*.025||bottom>height*.975)continue;
-      const edges=[
-        verticalScore(left,top,bottom),verticalScore(right,top,bottom),
-        horizontalScore(top,left,right),horizontalScore(bottom,left,right),
-      ];
-      if(edges.every(score=>score>=.20)&&[
-        corner(left,top),corner(right,top),corner(left,bottom),corner(right,bottom),
-      ].filter(Boolean).length>=3)return true;
+  const horizontal=(y:number,left:number,right:number)=>{
+    let hit=0,n=0;
+    for(let x=left+4;x<right-4;x+=3){let v=0;for(let d=-4;d<=4;d++)v=Math.max(v,gy(x,y+d));if(v>13)hit++;n++;}
+    return hit/Math.max(1,n);
+  };
+  for(let i=0;i<xCandidates.length;i++)for(let j=i+1;j<xCandidates.length;j++){
+    const left=Math.min(xCandidates[i],xCandidates[j]),right=Math.max(xCandidates[i],xCandidates[j]),w=right-left;
+    if(w<width*.30||w>width*.96)continue;
+    for(let a=0;a<yCandidates.length;a++)for(let b=a+1;b<yCandidates.length;b++){
+      const top=Math.min(yCandidates[a],yCandidates[b]),bottom=Math.max(yCandidates[a],yCandidates[b]),h=bottom-top;
+      if(h<height*.18||h>height*.90)continue;
+      const ratio=w/h;
+      if(ratio<1.0||ratio>2.65)continue;
+      const scores=[vertical(left,top,bottom),vertical(right,top,bottom),horizontal(top,left,right),horizontal(bottom,left,right)];
+      const strong=scores.filter(v=>v>=.13).length;
+      const average=scores.reduce((sum,v)=>sum+v,0)/4;
+      if(strong>=3&&average>=.19)return true;
     }
   }
   return false;
@@ -97,7 +76,8 @@ function faceIsLargeAndCentered(landmarks:any[]|undefined):boolean {
   const xs=landmarks.map(p=>p.x),ys=landmarks.map(p=>p.y);
   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
   const w=maxX-minX,h=maxY-minY,cx=(minX+maxX)/2,cy=(minY+maxY)/2;
-  return w>=0.22&&h>=0.25&&w<=0.88&&h<=0.95&&cx>=0.2&&cx<=0.8&&cy>=0.2&&cy<=0.82;
+  // Allow typical Android front-camera framing while still rejecting distant/background faces.
+  return w>=0.14&&h>=0.18&&w<=0.94&&h<=0.98&&cx>=0.12&&cx<=0.88&&cy>=0.12&&cy<=0.90;
 }
 
 
@@ -220,20 +200,22 @@ export const KYCVerification = () => {
         }
         ctx.drawImage(v,0,0,sample.width,sample.height);
         const pixels=ctx.getImageData(0,0,sample.width,sample.height).data;
-        let sum=0,count=0,edge=0,edgeCount=0,previous=-1;
-        for(let y=4;y<236;y+=3){
-          for(let x=4;x<316;x+=3){
-            const i=(y*sample.width+x)*4;
-            const gray=(pixels[i]*0.299+pixels[i+1]*0.587+pixels[i+2]*0.114);
-            sum+=gray;count++;
-            if(previous>=0){edge+=Math.abs(gray-previous);edgeCount++;}
-            previous=gray;
+        let sum=0,count=0,edge=0,edgeCount=0;
+        const grayAt=(x:number,y:number)=>{const i=(y*sample.width+x)*4;return pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114;};
+        for(let y=3;y<237;y+=3){
+          for(let x=3;x<317;x+=3){
+            const gray=grayAt(x,y);sum+=gray;count++;
+            // Real local horizontal/vertical gradients; avoid row-wrap jumps
+            // that made the old focus score unstable on mobile camera frames.
+            edge+=Math.abs(grayAt(x+1,y)-grayAt(x-1,y));
+            edge+=Math.abs(grayAt(x,y+1)-grayAt(x,y-1));
+            edgeCount+=2;
           }
         }
         const brightness=sum/Math.max(1,count);
         const sharpness=edge/Math.max(1,edgeCount);
-        const light=brightness>=42&&brightness<=220;
-        const sharp=sharpness>=(cameraMode==='selfie'?4.5:5.2);
+        const light=brightness>=35&&brightness<=228;
+        const sharp=sharpness>=(cameraMode==='selfie'?2.0:2.8);
         const facePresent=cameraMode==='selfie'&&faceDetectedRef.current;
         const documentPresent=cameraMode==='document'&&detectDocumentOutline(pixels,sample.width,sample.height);
         const subjectPresent=cameraMode==='selfie'?facePresent:documentPresent;
