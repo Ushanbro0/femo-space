@@ -55,7 +55,8 @@ export const UserList: React.FC = () => {
       firstName:user.profile?.firstName||'', lastName:user.profile?.lastName||'', bio:user.profile?.bio||'',
       city:user.profile?.city||'', country:user.profile?.country||'', gender:user.profile?.gender||'Prefer not to say',
       birthday:user.profile?.birthday?user.profile.birthday.slice(0,10):'', avatarUrl:user.profile?.avatarUrl||'',
-      coverImage:user.profile?.coverImage||'', skills:(user.profile?.skills||[]).join(', '),\n      socialsJson:JSON.stringify(user.profile?.socials||{},null,2), visibilityJson:JSON.stringify(user.profile?.fieldVisibility||{},null,2),
+      coverImage:user.profile?.coverImage||'', skills:(user.profile?.skills||[]).join(', '),
+      socialsJson:JSON.stringify(user.profile?.socials||{},null,2), visibilityJson:JSON.stringify(user.profile?.fieldVisibility||{},null,2),
       countryCode:user.phone?.countryCode||'', phoneNumber:user.phone?.number||'',
       languageCode:user.preferences?.languageCode||'en', theme:user.preferences?.theme||'light',
       emailNotifications:user.preferences?.emailNotifications!==false, pushNotifications:user.preferences?.pushNotifications!==false,
@@ -68,7 +69,11 @@ export const UserList: React.FC = () => {
     if(!editUser) return;
     setEditBusy(true); setEditError(''); setEditSuccess('');
     try {
-      let socials:any, fieldVisibility:any;\n      try { socials=JSON.parse(editForm.socialsJson||'{}'); fieldVisibility=JSON.parse(editForm.visibilityJson||'{}'); }\n      catch { throw new Error('Social links and field visibility must contain valid JSON objects.'); }\n      if(!socials||typeof socials!=='object'||Array.isArray(socials)||!fieldVisibility||typeof fieldVisibility!=='object'||Array.isArray(fieldVisibility)) throw new Error('Social links and field visibility must be JSON objects.');\n      const payload = {
+      let socials:any, fieldVisibility:any;
+      try { socials=JSON.parse(editForm.socialsJson||'{}'); fieldVisibility=JSON.parse(editForm.visibilityJson||'{}'); }
+      catch { throw new Error('Social links and field visibility must contain valid JSON objects.'); }
+      if(!socials||typeof socials!=='object'||Array.isArray(socials)||!fieldVisibility||typeof fieldVisibility!=='object'||Array.isArray(fieldVisibility)) throw new Error('Social links and field visibility must be JSON objects.');
+      const payload = {
         email:String(editForm.email||'').trim(), username:String(editForm.username||'').trim(),
         femoMail:String(editForm.femoMail||'').trim(), status:editForm.status,
         roles:String(editForm.roles||'').split(',').map((v:string)=>v.trim().toLowerCase()).filter(Boolean),
