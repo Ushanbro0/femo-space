@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import {
@@ -20,6 +21,7 @@ import api from '../lib/api';
 
 export const Home = () => {
     const { t } = useTranslation();
+    const location = useLocation();
     const { user } = useAuth();
     const [feedType, setFeedType] = useState<'foryou' | 'following' | 'trending'>('foryou');
     const [posts, setPosts] = useState<any[]>([]);
@@ -66,6 +68,13 @@ export const Home = () => {
         observer.observe(node);
         return () => observer.disconnect();
     }, [page, hasMore, isLoading, isLoadingMore, feedType]);
+
+    useEffect(() => {
+        const postId = new URLSearchParams(location.search).get('post');
+        if (!postId || isLoading) return;
+        const timer = window.setTimeout(() => document.getElementById('femo-post-' + postId)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+        return () => window.clearTimeout(timer);
+    }, [location.search, isLoading, posts]);
 
     const tabs = [
         { id: 'foryou', label: t('home.forYou', 'For You'), icon: Sparkles },
