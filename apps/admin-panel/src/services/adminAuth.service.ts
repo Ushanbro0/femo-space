@@ -36,6 +36,7 @@ export const canAccessAdminPath = (admin: AdminUser | null, path: string): boole
     '/verifications': ['kyc & verification', 'trust & safety', 'trust and safety', 'customer support', 'legal & compliance'],
     '/marketplace': ['creator partnerships', 'sales & business development', 'sales and business development', 'operations'],
     '/payments': ['finance & accounting', 'finance and accounting'],
+    '/vip-purchases': ['finance & accounting', 'finance and accounting'],
     '/ads': ['marketing', 'content & community', 'content and community', 'creator partnerships'],
     '/creators': ['creator partnerships', 'content & community', 'content and community', 'marketing'],
     '/ai-tools': ['engineering & development', 'engineering and development', 'product & design', 'product and design'],
