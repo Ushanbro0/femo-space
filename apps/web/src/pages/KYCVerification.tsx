@@ -181,6 +181,9 @@ export const KYCVerification = () => {
   const faceDetectedRef = useRef(false);
   const faceHistoryRef = useRef<boolean[]>([]);
   const documentHistoryRef = useRef<boolean[]>([]);
+  const documentOcrPresentRef=useRef(false);
+  const documentOcrBusyRef=useRef(false);
+  const documentOcrLastCheckRef=useRef(0);
   const load = useCallback(async()=>{
     setLoading(true);setError('');
     try { const result=await kycService.getProfile() as KycView; setProfile(result); }
@@ -194,7 +197,7 @@ export const KYCVerification = () => {
     streamRef.current=null;
   },[]);
   const closeCamera=useCallback(()=>{
-    stopStream();faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];setCameraOpen(false);setCapturedFile(null);setCapturedPreview('');
+    stopStream();faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];documentOcrPresentRef.current=false;documentOcrBusyRef.current=false;documentOcrLastCheckRef.current=0;setCameraOpen(false);setCapturedFile(null);setCapturedPreview('');
     setQuality(initialQuality);setAutoReady(false);setCameraError('');stableSinceRef.current=null;captureLockRef.current=false;
   },[stopStream]);
 
@@ -334,11 +337,31 @@ export const KYCVerification = () => {
         const rawDocumentPresent=cameraMode==='document'&&detectDocumentOutline(pixels,sample.width,sample.height,documentTarget);
         if(cameraMode==='document'){
           documentHistoryRef.current=[...documentHistoryRef.current,rawDocumentPresent].slice(-4);
+          const outlineStable=documentHistoryRef.current.filter(Boolean).length>=2;
+          if(!outlineStable){
+            documentOcrPresentRef.current=false;
+          }else if(!documentOcrBusyRef.current&&Date.now()-documentOcrLastCheckRef.current>2200){
+            // A rectangle is only a candidate. Keep the status RED until OCR
+            // recognizes text expected on the selected Sri Lankan document.
+            documentOcrBusyRef.current=true;
+            documentOcrLastCheckRef.current=Date.now();
+            const ocrCanvas=document.createElement('canvas');
+            ocrCanvas.width=v.videoWidth;ocrCanvas.height=v.videoHeight;
+            const ocrContext=ocrCanvas.getContext('2d');
+            if(ocrContext){
+              ocrContext.drawImage(v,0,0,ocrCanvas.width,ocrCanvas.height);
+              ocrCanvas.toBlob(async blob=>{
+                try{documentOcrPresentRef.current=!!blob&&await imageContainsDocument(blob,documentTarget);}
+                catch{documentOcrPresentRef.current=false;}
+                finally{documentOcrBusyRef.current=false;}
+              },'image/jpeg',0.88);
+            }else documentOcrBusyRef.current=false;
+          }
         }
         const facePresent=rawFacePresent;
-        // Require repeated document evidence, but do not let one noisy frame
-        // flip the quality lamp red and reset the auto-capture timer.
-        const documentPresent=cameraMode==='document'&&documentHistoryRef.current.filter(Boolean).length>=2;
+        // OCR-confirmed document text, not an outline/texture, is required
+        // before the green indicator or automatic capture can activate.
+        const documentPresent=cameraMode==='document'&&documentOcrPresentRef.current;
         const subjectPresent=cameraMode==='selfie'?facePresent:documentPresent;
         const good=light&&sharp&&subjectPresent;
         const message=!light?(brightness<42?'Too dark — move to brighter light.':'Too bright — avoid direct glare.')
@@ -396,7 +419,7 @@ export const KYCVerification = () => {
     if(!canUpload){setError('FemoSpace Admin has not requested KYC verification for this account. Camera capture is disabled.');return;}
     setError('');setMessage('');setCameraError('');setCameraMode(mode);setDocumentTarget(target);
     setCapturedFile(null);setCapturedPreview('');setQuality(initialQuality);
-    stableSinceRef.current=null;captureLockRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];setAutoReady(false);setCameraOpen(true);
+    stableSinceRef.current=null;captureLockRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];documentOcrPresentRef.current=false;documentOcrBusyRef.current=false;documentOcrLastCheckRef.current=0;setAutoReady(false);setCameraOpen(true);
   };
   const submitCapture=async()=>{
     if(!canUpload){setError('KYC capture cannot be submitted because there is no active administrator request.');closeCamera();return;}
