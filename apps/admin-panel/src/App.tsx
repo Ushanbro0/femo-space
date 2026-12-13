@@ -24,6 +24,7 @@ import { AdminInbox } from './pages/AdminInbox';
 import { EmployeePerformance } from './pages/Performance';
 import { ComplaintsEscalation } from './pages/Complaints';
 import { StaffTasks } from './pages/StaffTasks';
+import { VipPurchases } from './pages/VipPurchases';
 import { ShieldAlert } from 'lucide-react';
 
 function App() {
@@ -54,6 +55,7 @@ function App() {
               <Route path="verifications" element={<VerificationHub />} />
               <Route path="marketplace" element={<Marketplace />} />
               <Route path="payments" element={<Payments />} />
+              <Route path="vip-purchases" element={<VipPurchases />} />
               <Route path="staff-salary" element={<UnavailableData title="Staff Salary" detail="Salary processing is restricted to Super Admin and A+ Accounter. The payroll database/API is not implemented yet, so no fake salary amounts or payment confirmations are shown." />} />
               <Route path="creators" element={<CreatorEconomy />} />
               <Route path="ai-tools" element={<AITools />} />
