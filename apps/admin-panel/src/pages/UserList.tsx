@@ -295,3 +295,5 @@ export const UserList: React.FC = () => {
     {editSuccess&&<div className="fixed bottom-4 right-4 z-[110] rounded-xl border border-emerald-500/30 bg-emerald-950 px-4 py-3 text-sm text-emerald-200 shadow-xl">{editSuccess}<button onClick={()=>setEditSuccess('')} className="ml-3 font-bold">×</button></div>}
   </div>;
 };
+
+// Keep the admin user editor deployment aligned with the current production source.
