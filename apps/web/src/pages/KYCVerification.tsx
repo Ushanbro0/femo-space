@@ -100,6 +100,7 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
   return false;
 }
 let tesseractModulePromise:Promise<any>|null=null;
+let tesseractWorkerPromise:Promise<any>|null=null;
 async function readDocumentText(blob:Blob):Promise<string>{
   // OCR is required in addition to a rectangular outline. Geometry/texture
   // alone falsely accepted tables, cloth and floor patterns as identity cards.
@@ -108,7 +109,16 @@ async function readDocumentText(blob:Blob):Promise<string>{
     tesseractModulePromise=importFromUrl('https://esm.sh/tesseract.js@5.1.1');
   }
   const Tesseract=await tesseractModulePromise;
-  const result=await Tesseract.recognize(blob,'eng');
+  // Reuse one OCR worker instead of creating/downloading a worker for every
+  // camera frame. This removes the repeated multi-second startup delay.
+  if(!tesseractWorkerPromise){
+    tesseractWorkerPromise=Tesseract.createWorker('eng',1).catch((error:any)=>{
+      tesseractWorkerPromise=null;
+      throw error;
+    });
+  }
+  const worker=await tesseractWorkerPromise;
+  const result=await worker.recognize(blob);
   return String(result?.data?.text||'').toUpperCase().replace(/[^A-Z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
 }
 function hasExpectedDocumentText(text:string,expectedType:string):boolean{
@@ -143,7 +153,18 @@ async function imageContainsDocument(blob:Blob,expectedType:string):Promise<bool
     if(!ctx)return false;
     ctx.drawImage(bitmap,0,0,width,height);
     if(!detectDocumentOutline(ctx.getImageData(0,0,width,height).data,width,height,expectedType))return false;
-    const text=await readDocumentText(blob);
+    // OCR does not need the full 1080p/4K camera frame. A normalized
+    // 1280px copy is faster on mid-range Android phones and remains readable.
+    const ocrWidth=Math.min(1280,bitmap.width);
+    const ocrHeight=Math.max(240,Math.round(ocrWidth*bitmap.height/bitmap.width));
+    const ocrCanvas=document.createElement('canvas');
+    ocrCanvas.width=ocrWidth;ocrCanvas.height=ocrHeight;
+    const ocrCtx=ocrCanvas.getContext('2d');
+    if(!ocrCtx)return false;
+    ocrCtx.drawImage(bitmap,0,0,ocrWidth,ocrHeight);
+    const ocrBlob=await new Promise<Blob|null>(resolve=>ocrCanvas.toBlob(resolve,'image/jpeg',0.88));
+    if(!ocrBlob)return false;
+    const text=await readDocumentText(ocrBlob);
     return hasExpectedDocumentText(text,expectedType);
   } finally { bitmap.close(); }
 }
@@ -340,13 +361,13 @@ export const KYCVerification = () => {
           const outlineStable=documentHistoryRef.current.filter(Boolean).length>=2;
           if(!outlineStable){
             documentOcrPresentRef.current=false;
-          }else if(!documentOcrBusyRef.current&&Date.now()-documentOcrLastCheckRef.current>2200){
+          }else if(!documentOcrBusyRef.current&&Date.now()-documentOcrLastCheckRef.current>1400){
             // A rectangle is only a candidate. Keep the status RED until OCR
             // recognizes text expected on the selected Sri Lankan document.
             documentOcrBusyRef.current=true;
             documentOcrLastCheckRef.current=Date.now();
             const ocrCanvas=document.createElement('canvas');
-            ocrCanvas.width=v.videoWidth;ocrCanvas.height=v.videoHeight;
+            const ocrScale=Math.min(1,960/v.videoWidth);ocrCanvas.width=Math.round(v.videoWidth*ocrScale);ocrCanvas.height=Math.round(v.videoHeight*ocrScale);
             const ocrContext=ocrCanvas.getContext('2d');
             if(ocrContext){
               ocrContext.drawImage(v,0,0,ocrCanvas.width,ocrCanvas.height);
@@ -372,7 +393,7 @@ export const KYCVerification = () => {
         setQuality({good,light,sharp,documentPresent,facePresent,brightness,sharpness,message});
         if(good){
           if(stableSinceRef.current===null)stableSinceRef.current=Date.now();
-          if(Date.now()-stableSinceRef.current>=1800&&!captureLockRef.current){
+          if(Date.now()-stableSinceRef.current>=950&&!captureLockRef.current){
             captureLockRef.current=true;
             const full=document.createElement('canvas');
             full.width=v.videoWidth;full.height=v.videoHeight;
@@ -391,7 +412,7 @@ export const KYCVerification = () => {
                   try{valid=await imageContainsDocument(blob,documentTarget);}catch{valid=false;}
                   if(!valid){
                     captureLockRef.current=false;stableSinceRef.current=null;setAutoReady(false);
-                    setQuality(q=>({...q,good:false,documentPresent:false,message:'No complete identity document detected. Place the actual card/passport fully inside the guide.'}));
+                    setQuality(q=>({...q,good:false,documentPresent:false,message:'Document check failed on the final photo. Reposition the full card inside the guide and hold steady.'}));
                     return;
                   }
                 }
