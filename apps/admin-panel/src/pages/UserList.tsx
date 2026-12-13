@@ -143,7 +143,7 @@ export const UserList: React.FC = () => {
       const result=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(result.message||'Permanent deletion failed');
       await load(query); setEditSuccess('User account permanently deleted.');
-    } catch(e) { setActionError(e instanceof Error?e.message:'Unable to delete account'); }
+    } catch(e) { window.alert(e instanceof Error?e.message:'Unable to delete account'); }
     finally { setActionBusy(false); }
   };
   const saveFemoId = async () => {
@@ -188,7 +188,7 @@ export const UserList: React.FC = () => {
         <div className="flex min-w-0 items-start gap-3">
           {user.profile?.avatarUrl?<button type="button" onClick={()=>setSelectedUser(selectedUser===user._id?null:user._id)} className="h-12 w-12 shrink-0 overflow-hidden rounded-full ring-1 ring-slate-600 hover:ring-2 hover:ring-blue-400"><img src={user.profile.avatarUrl} alt="" className="h-full w-full object-cover"/></button>:<button type="button" onClick={()=>setSelectedUser(selectedUser===user._id?null:user._id)} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-slate-800 text-slate-400 hover:ring-2 hover:ring-blue-400"><UserRound/></button>}
           <div className="min-w-0 flex-1"><button type="button" onClick={()=>setSelectedUser(selectedUser===user._id?null:user._id)} className="break-words text-left font-bold text-white hover:text-blue-300 hover:underline">{[user.profile?.firstName,user.profile?.lastName].filter(Boolean).join(' ')||user.username}</button><p className="break-all text-sm text-slate-400">@{user.username?.replace(/^@/,'')}</p><p className="mt-1 font-mono text-sm text-blue-300">Femo ID: {user.femoId}</p></div>
-          <span className="shrink-0 rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-200">{user.status||'Unknown'}</span>
+          <div className="shrink-0 text-right"><span className="rounded-full bg-slate-800 px-2.5 py-1 text-xs text-slate-200">{user.status||'Unknown'}</span>{user.accountRestriction?.expiresAt&&<p className="mt-1 text-[10px] text-amber-300">Until {new Date(user.accountRestriction.expiresAt).toLocaleDateString()}</p>}</div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <button type="button" onClick={()=>void requestVerification(user._id,'EMAIL')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-600">Email Verify</button>
