@@ -10,7 +10,8 @@ type AdminUserRow = {
   roles?: string[]; status?: string; isEmailVerified?: boolean; isPhoneVerified?: boolean;
   createdAt?: string; updatedAt?: string; lastSeenAt?: string; isVip?: boolean; vipExpiresAt?: string;
   isCreatorCertified?: boolean; isOnboardingCompleted?: boolean; termsAccepted?: boolean; privacyAccepted?: boolean;
-  kyc?: { status?: string; level?: number | null; approvedAt?: string | null; recordedSubmissions?: number | null; documentCount?: number };\n  preferences?: { languageCode?: string; theme?: string; emailNotifications?: boolean; pushNotifications?: boolean };
+  kyc?: { status?: string; level?: number | null; approvedAt?: string | null; recordedSubmissions?: number | null; documentCount?: number };
+  preferences?: { languageCode?: string; theme?: string; emailNotifications?: boolean; pushNotifications?: boolean };
 };
 type Result = { source: string; items: AdminUserRow[]; total: number; page: number; pages: number };
 const date = (value?: string | null) => value ? new Date(value).toLocaleString() : 'Not recorded';
@@ -25,7 +26,12 @@ export const UserList: React.FC = () => {
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(false);
   const [selectedUser,setSelectedUser] = useState<string|null>(null);
-  const [actionState,setActionState] = useState<Record<string,string>>({});\n  const [editUser,setEditUser] = useState<AdminUserRow|null>(null);\n  const [editForm,setEditForm] = useState<Record<string,any>>({});\n  const [editBusy,setEditBusy] = useState(false);\n  const [editError,setEditError] = useState('');\n  const [editSuccess,setEditSuccess] = useState('');
+  const [actionState,setActionState] = useState<Record<string,string>>({});
+  const [editUser,setEditUser] = useState<AdminUserRow|null>(null);
+  const [editForm,setEditForm] = useState<Record<string,any>>({});
+  const [editBusy,setEditBusy] = useState(false);
+  const [editError,setEditError] = useState('');
+  const [editSuccess,setEditSuccess] = useState('');
   const requestVerification = async (userId:string, verificationType:'EMAIL'|'PHONE'|'KYC') => {
     const key = userId + ':' + verificationType;
     setActionState(prev=>({...prev,[key]:'Sending request…'}));
