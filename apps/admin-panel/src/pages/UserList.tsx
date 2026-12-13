@@ -1,16 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { Search, RefreshCw, ShieldCheck, ShieldAlert, Mail, Phone, UserRound, CalendarDays } from 'lucide-react';
+import { Search, RefreshCw, ShieldCheck, ShieldAlert, Mail, Phone, UserRound, CalendarDays, Pencil, Save, X } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 
 type AdminUserRow = {
   _id: string; femoId: number; username: string; email: string; femoMail: string;
-  profile?: { firstName?: string; lastName?: string; avatarUrl?: string; coverImage?: string; skills?: string[]; city?: string; country?: string; gender?: string; birthday?: string; bio?: string };
+  profile?: { firstName?: string; lastName?: string; avatarUrl?: string; coverImage?: string; skills?: string[]; socials?: Record<string,string>; fieldVisibility?: Record<string,boolean>; city?: string; country?: string; gender?: string; birthday?: string; bio?: string };
   phone?: { countryCode?: string; number?: string; verified?: boolean };
   roles?: string[]; status?: string; isEmailVerified?: boolean; isPhoneVerified?: boolean;
   createdAt?: string; updatedAt?: string; lastSeenAt?: string; isVip?: boolean; vipExpiresAt?: string;
   isCreatorCertified?: boolean; isOnboardingCompleted?: boolean; termsAccepted?: boolean; privacyAccepted?: boolean;
-  kyc?: { status?: string; level?: number | null; approvedAt?: string | null; recordedSubmissions?: number | null; documentCount?: number };
+  kyc?: { status?: string; level?: number | null; approvedAt?: string | null; recordedSubmissions?: number | null; documentCount?: number };\n  preferences?: { languageCode?: string; theme?: string; emailNotifications?: boolean; pushNotifications?: boolean };
 };
 type Result = { source: string; items: AdminUserRow[]; total: number; page: number; pages: number };
 const date = (value?: string | null) => value ? new Date(value).toLocaleString() : 'Not recorded';
@@ -25,7 +25,7 @@ export const UserList: React.FC = () => {
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(false);
   const [selectedUser,setSelectedUser] = useState<string|null>(null);
-  const [actionState,setActionState] = useState<Record<string,string>>({});
+  const [actionState,setActionState] = useState<Record<string,string>>({});\n  const [editUser,setEditUser] = useState<AdminUserRow|null>(null);\n  const [editForm,setEditForm] = useState<Record<string,any>>({});\n  const [editBusy,setEditBusy] = useState(false);\n  const [editError,setEditError] = useState('');\n  const [editSuccess,setEditSuccess] = useState('');
   const requestVerification = async (userId:string, verificationType:'EMAIL'|'PHONE'|'KYC') => {
     const key = userId + ':' + verificationType;
     setActionState(prev=>({...prev,[key]:'Sending request…'}));
@@ -35,6 +35,57 @@ export const UserList: React.FC = () => {
       if(!response.ok) throw new Error(result.message || `Request failed (${response.status})`);
       setActionState(prev=>({...prev,[key]:'Request sent · notification created'}));
     } catch(e) { setActionState(prev=>({...prev,[key]:e instanceof Error?e.message:'Request failed'})); }
+  };
+
+  const openEditor = (user:AdminUserRow) => {
+    setEditUser(user); setEditError(''); setEditSuccess('');
+    setEditForm({
+      email:user.email||'', username:(user.username||'').replace(/^@/,''), femoMail:user.femoMail||'',
+      status:user.status||'active', roles:(user.roles||['user']).join(', '),
+      isEmailVerified:!!user.isEmailVerified, isPhoneVerified:!!(user.isPhoneVerified||user.phone?.verified),
+      phoneVerified:!!user.phone?.verified, isVip:!!user.isVip, vipExpiresAt:user.vipExpiresAt?user.vipExpiresAt.slice(0,10):'',
+      isCreatorCertified:!!user.isCreatorCertified, isOnboardingCompleted:!!user.isOnboardingCompleted,
+      termsAccepted:!!user.termsAccepted, privacyAccepted:!!user.privacyAccepted,
+      firstName:user.profile?.firstName||'', lastName:user.profile?.lastName||'', bio:user.profile?.bio||'',
+      city:user.profile?.city||'', country:user.profile?.country||'', gender:user.profile?.gender||'Prefer not to say',
+      birthday:user.profile?.birthday?user.profile.birthday.slice(0,10):'', avatarUrl:user.profile?.avatarUrl||'',
+      coverImage:user.profile?.coverImage||'', skills:(user.profile?.skills||[]).join(', '),
+      countryCode:user.phone?.countryCode||'', phoneNumber:user.phone?.number||'',
+      languageCode:user.preferences?.languageCode||'en', theme:user.preferences?.theme||'light',
+      emailNotifications:user.preferences?.emailNotifications!==false, pushNotifications:user.preferences?.pushNotifications!==false,
+    });
+  };
+  const setEditValue = (key:string,value:any) => setEditForm((prev)=>({...prev,[key]:value}));
+  const textField = (label:string,key:string,type='text') => <label key={key} className="block min-w-0"><span className="mb-1 block text-xs font-semibold text-slate-400">{label}</span><input type={type} value={editForm[key]??''} onChange={e=>setEditValue(key,e.target.value)} className="w-full min-w-0 rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"/></label>;
+  const checkField = (label:string,key:string) => <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-xs text-slate-200"><input type="checkbox" checked={!!editForm[key]} onChange={e=>setEditValue(key,e.target.checked)} className="h-4 w-4 accent-blue-500"/>{label}</label>;
+  const saveUser = async () => {
+    if(!editUser) return;
+    setEditBusy(true); setEditError(''); setEditSuccess('');
+    try {
+      const payload = {
+        email:String(editForm.email||'').trim(), username:String(editForm.username||'').trim(),
+        femoMail:String(editForm.femoMail||'').trim(), status:editForm.status,
+        roles:String(editForm.roles||'').split(',').map((v:string)=>v.trim().toLowerCase()).filter(Boolean),
+        isEmailVerified:!!editForm.isEmailVerified, isPhoneVerified:!!editForm.isPhoneVerified,
+        isVip:!!editForm.isVip, vipExpiresAt:editForm.vipExpiresAt||null,
+        isCreatorCertified:!!editForm.isCreatorCertified, isOnboardingCompleted:!!editForm.isOnboardingCompleted,
+        termsAccepted:!!editForm.termsAccepted, privacyAccepted:!!editForm.privacyAccepted,
+        profile:{firstName:editForm.firstName,lastName:editForm.lastName,bio:editForm.bio,city:editForm.city,country:editForm.country,gender:editForm.gender,birthday:editForm.birthday||null,avatarUrl:editForm.avatarUrl,coverImage:editForm.coverImage,skills:String(editForm.skills||'').split(',').map((v:string)=>v.trim()).filter(Boolean)},
+        phone:{countryCode:editForm.countryCode,number:editForm.phoneNumber,verified:!!editForm.phoneVerified},
+        preferences:{languageCode:editForm.languageCode,theme:editForm.theme,emailNotifications:!!editForm.emailNotifications,pushNotifications:!!editForm.pushNotifications},
+      };
+      const response=await fetch(API_BASE_URL+'/admin/users/'+editUser._id,{
+        method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},
+        body:JSON.stringify(payload),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message||'Update failed ('+response.status+')');
+      const updated=result.user||{};
+      setData(prev=>prev?{...prev,items:prev.items.map(item=>item._id===editUser._id?({...item,...updated} as AdminUserRow):item)}:prev);
+      setEditSuccess('User profile updated and saved to MongoDB.');
+      setEditUser(null);
+    } catch(e) { setEditError(e instanceof Error?e.message:'Unable to update user'); }
+    finally { setEditBusy(false); }
   };
   const load = async (q=query) => {
     setLoading(true); setError('');
@@ -71,6 +122,7 @@ export const UserList: React.FC = () => {
           <button type="button" onClick={()=>void requestVerification(user._id,'PHONE')} className="rounded-lg bg-amber-700 px-3 py-2 text-xs font-bold text-white hover:bg-amber-600">Phone Verify</button>
           <button type="button" onClick={()=>void requestVerification(user._id,'KYC')} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500">KYC Verify</button>
           <a href="/verifications" className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:border-blue-400">Verification Queue</a>
+          <button type="button" onClick={()=>openEditor(user)} className="inline-flex items-center gap-1 rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white hover:bg-violet-600"><Pencil size={13}/> Edit user profile</button>
         </div>
         {(['EMAIL','PHONE','KYC'] as const).map(type=>actionState[user._id+':'+type]?<p key={type} className="mt-2 break-words text-xs text-slate-300">{type}: {actionState[user._id+':'+type]}</p>:null)}
         {selectedUser===user._id && <div className="mt-4 rounded-xl border border-blue-500/30 bg-slate-950 p-4">
@@ -113,5 +165,21 @@ export const UserList: React.FC = () => {
       </article>)}
       {data.items.length===0&&<p className="rounded-xl bg-slate-900 p-8 text-center text-slate-400">No matching users in the database.</p>}
     </div>}
+
+    {editUser && <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto bg-black/80 p-3 sm:p-6">
+      <div className="my-auto w-full max-w-4xl rounded-2xl border border-slate-700 bg-slate-950 p-4 shadow-2xl sm:p-6">
+        <div className="mb-5 flex items-start justify-between gap-3"><div><h3 className="text-xl font-black text-white">Edit user profile</h3><p className="mt-1 text-xs text-slate-400">Femo ID {editUser.femoId} · Changes are saved to the production MongoDB user record.</p></div><button type="button" onClick={()=>setEditUser(null)} className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:text-white"><X size={18}/></button></div>
+        <div className="space-y-5">
+          <section><h4 className="mb-3 text-sm font-bold text-blue-200">Account details</h4><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{textField('Email','email','email')}{textField('Username','username')}{textField('FemoMail','femoMail')}{textField('Roles (user, creator, vip, moderator)','roles')}</div><div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2"><label className="block"><span className="mb-1 block text-xs text-slate-400">Account status</span><select value={editForm.status} onChange={e=>setEditValue('status',e.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"><option value="active">Active</option><option value="suspended">Suspended</option><option value="deleted">Deleted</option></select></label>{textField('VIP expiry date','vipExpiresAt','date')}</div></section>
+          <section><h4 className="mb-3 text-sm font-bold text-blue-200">Personal profile</h4><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{textField('First name','firstName')}{textField('Last name','lastName')}{textField('City','city')}{textField('Country','country')}{textField('Birthday','birthday','date')}<label className="block"><span className="mb-1 block text-xs text-slate-400">Gender</span><select value={editForm.gender} onChange={e=>setEditValue('gender',e.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white">{['Male','Female','Non-binary','Other','Prefer not to say'].map(v=><option key={v}>{v}</option>)}</select></label>{textField('Avatar image URL','avatarUrl')}{textField('Cover image URL','coverImage')}{textField('Skills (comma separated)','skills')}</div><label className="mt-3 block"><span className="mb-1 block text-xs text-slate-400">Bio</span><textarea value={editForm.bio} onChange={e=>setEditValue('bio',e.target.value)} rows={3} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-blue-500"/></label></section>
+          <section><h4 className="mb-3 text-sm font-bold text-blue-200">Contact information</h4><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{textField('Phone country code','countryCode')}{textField('Phone number','phoneNumber')}</div></section>
+          <section><h4 className="mb-3 text-sm font-bold text-blue-200">Verification and account controls</h4><div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{checkField('Email verified','isEmailVerified')}{checkField('Phone verified (account)','isPhoneVerified')}{checkField('Phone verified (phone record)','phoneVerified')}{checkField('VIP enabled','isVip')}{checkField('Creator certified','isCreatorCertified')}{checkField('Onboarding completed','isOnboardingCompleted')}{checkField('Terms accepted','termsAccepted')}{checkField('Privacy accepted','privacyAccepted')}</div></section>
+          <section><h4 className="mb-3 text-sm font-bold text-blue-200">Preferences</h4><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{textField('Language code','languageCode')}<label className="block"><span className="mb-1 block text-xs text-slate-400">Theme</span><select value={editForm.theme} onChange={e=>setEditValue('theme',e.target.value)} className="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white"><option value="light">Light</option><option value="dark">Dark</option><option value="auto">Auto</option></select></label></div><div className="mt-3 flex flex-wrap gap-2">{checkField('Email notifications','emailNotifications')}{checkField('Push notifications','pushNotifications')}</div></section>
+        </div>
+        {editError&&<p className="mt-4 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-200">{editError}</p>}
+        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" onClick={()=>setEditUser(null)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm font-semibold text-slate-300">Cancel</button><button type="button" disabled={editBusy} onClick={()=>void saveUser()} className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-sm font-bold text-white hover:bg-blue-500 disabled:opacity-50"><Save size={15}/>{editBusy?'Saving…':'Save user changes'}</button></div>
+      </div>
+    </div>}
+    {editSuccess&&<div className="fixed bottom-4 right-4 z-[110] rounded-xl border border-emerald-500/30 bg-emerald-950 px-4 py-3 text-sm text-emerald-200 shadow-xl">{editSuccess}<button onClick={()=>setEditSuccess('')} className="ml-3 font-bold">×</button></div>}
   </div>;
 };
