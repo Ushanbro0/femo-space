@@ -63,7 +63,7 @@ export const KYCVerification = () => {
     canvas.toBlob(async blob=>{
       if(!blob){setError('Could not capture image.');return;}
       const type=cameraMode==='selfie'?'SELFIE':documentTarget;
-      const prefix=cameraMode==='selfie'?'selfie':documentTarget.toLowerCase().replaceAll('_','-');
+      const prefix=cameraMode==='selfie'?'selfie':documentTarget.toLowerCase().replace(/_/g,'-');
       const file=new File([blob],`femospace-${prefix}-${Date.now()}.jpg`,{type:'image/jpeg'});
       closeCamera();
       await upload(type,file);
