@@ -151,7 +151,11 @@ export const KYCVerification = () => {
     let active=true;
     let timer:ReturnType<typeof setInterval>|undefined;
     let faceCheckBusy=false;
-    navigator.mediaDevices?.getUserMedia({
+    if(!navigator.mediaDevices?.getUserMedia){
+      setCameraError('This browser does not provide secure camera access. Open FemoSpace in the latest Chrome browser over HTTPS and allow camera permission.');
+      return ()=>{active=false;stopStream();};
+    }
+    navigator.mediaDevices.getUserMedia({
       video:{facingMode:cameraMode==='selfie'?'user':{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},
       audio:false,
     }).then(async stream=>{
@@ -160,7 +164,23 @@ export const KYCVerification = () => {
       const video=videoRef.current;
       if(!video){stream.getTracks().forEach(t=>t.stop());return;}
       video.srcObject=stream;
-      await video.play().catch(()=>{});
+      try{await video.play();}catch{
+        setCameraError('The camera preview could not start. Check browser camera permission and tap Try camera again.');
+        stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
+      }
+      // Wait for a real decoded camera frame before initializing FaceMesh.
+      // Starting inference while videoWidth is still zero made Android selfie
+      // startup fail intermittently and bounce users out of the capture flow.
+      let frameReady=false;
+      for(let attempt=0;attempt<30&&active;attempt++){
+        if(video.readyState>=2&&video.videoWidth>0&&video.videoHeight>0){frameReady=true;break;}
+        await new Promise(resolve=>window.setTimeout(resolve,100));
+      }
+      if(!active)return;
+      if(!frameReady){
+        setCameraError('The camera did not provide a video frame. Close other camera apps, check permission, then retry.');
+        stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
+      }
       if(cameraMode==='selfie'){
         // Use the documented FaceMesh send() initialization path and retry
         // from a second CDN. The old explicit initialize() call failed on
