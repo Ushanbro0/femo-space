@@ -22,10 +22,10 @@ const initialQuality:Quality={good:false,light:false,sharp:false,documentPresent
  * when four long, straight, high-contrast edges form a plausible rectangle.
  * This is a capture-quality gate, not identity/authenticity verification.
  */
-function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number):boolean {
-  // Accept only a card/page-shaped object with four independently visible
-  // perimeter edges and visible detail inside it. A table edge or floor tile
-  // must never be enough to trigger an automatic KYC capture.
+function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number,expectedType=''):boolean {
+  // Lightweight on-device document-shape + printed-content check.
+  // It is intentionally tolerant of ordinary phone cameras, but a random
+  // textured object/table edge must not qualify as an identity document.
   const gray=new Float32Array(width*height);
   for(let i=0,p=0;i<data.length;i+=4,p++)gray[p]=data[i]*.299+data[i+1]*.587+data[i+2]*.114;
   const gx=(x:number,y:number)=>Math.abs(gray[y*width+x+1]-gray[y*width+x-1]);
@@ -33,49 +33,52 @@ function detectDocumentOutline(data:Uint8ClampedArray,width:number,height:number
   const xs:{p:number;s:number}[]=[],ys:{p:number;s:number}[]=[];
   for(let x=Math.floor(width*.04);x<width*.96;x+=2){
     let hits=0,n=0;
-    for(let y=Math.floor(height*.08);y<height*.92;y+=3){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gx(x+d,y));if(g>16)hits++;n++;}
+    for(let y=Math.floor(height*.06);y<height*.94;y+=3){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gx(x+d,y));if(g>15)hits++;n++;}
     xs.push({p:x,s:hits/Math.max(1,n)});
   }
   for(let y=Math.floor(height*.04);y<height*.96;y+=2){
     let hits=0,n=0;
-    for(let x=Math.floor(width*.04);x<width*.96;x+=3){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gy(x,y+d));if(g>16)hits++;n++;}
+    for(let x=Math.floor(width*.04);x<width*.96;x+=3){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gy(x,y+d));if(g>15)hits++;n++;}
     ys.push({p:y,s:hits/Math.max(1,n)});
   }
-  const xCandidates=xs.sort((a,b)=>b.s-a.s).slice(0,18).map(v=>v.p);
-  const yCandidates=ys.sort((a,b)=>b.s-a.s).slice(0,18).map(v=>v.p);
+  const xCandidates=xs.sort((a,b)=>b.s-a.s).slice(0,24).map(v=>v.p);
+  const yCandidates=ys.sort((a,b)=>b.s-a.s).slice(0,24).map(v=>v.p);
   const vScore=(x:number,t:number,b:number)=>{
-    let hits=0,n=0;
-    for(let y=t+5;y<b-5;y+=2){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gx(x+d,y));if(g>16)hits++;n++;}
+    let hits=0,n=0;for(let y=t+4;y<b-4;y+=2){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gx(x+d,y));if(g>15)hits++;n++;}
     return hits/Math.max(1,n);
   };
   const hScore=(y:number,l:number,r:number)=>{
-    let hits=0,n=0;
-    for(let x=l+5;x<r-5;x+=2){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gy(x,y+d));if(g>16)hits++;n++;}
+    let hits=0,n=0;for(let x=l+4;x<r-4;x+=2){let g=0;for(let d=-2;d<=2;d++)g=Math.max(g,gy(x,y+d));if(g>15)hits++;n++;}
     return hits/Math.max(1,n);
   };
+  const passport=expectedType==='PASSPORT';
   for(let i=0;i<xCandidates.length;i++)for(let j=i+1;j<xCandidates.length;j++){
-    const left=Math.min(xCandidates[i],xCandidates[j]),right=Math.max(xCandidates[i],xCandidates[j]);
-    const w=right-left;
-    if(w<width*.34||w>width*.96)continue;
+    const left=Math.min(xCandidates[i],xCandidates[j]),right=Math.max(xCandidates[i],xCandidates[j]),w=right-left;
+    if(w<width*.30||w>width*.97)continue;
     for(let a=0;a<yCandidates.length;a++)for(let b=a+1;b<yCandidates.length;b++){
-      const top=Math.min(yCandidates[a],yCandidates[b]),bottom=Math.max(yCandidates[a],yCandidates[b]);
-      const h=bottom-top,ratio=w/h;
-      if(h<height*.20||h>height*.88||ratio<1.20||ratio>2.05)continue;
-      const scores=[vScore(left,top,bottom),vScore(right,top,bottom),hScore(top,left,right),hScore(bottom,left,right)];
-      // Require all four sides; three-sided furniture/table outlines are rejected.
-      if(scores.some(s=>s<.22))continue;
-      const avg=scores.reduce((sum,s)=>sum+s,0)/4;
-      if(avg<.30)continue;
-      // A genuine ID/passport page contains printed/photo detail inside the border.
-      let texture=0,samples=0;
-      for(let y=top+Math.floor(h*.18);y<bottom-Math.floor(h*.18);y+=3){
-        for(let x=left+Math.floor(w*.12);x<right-Math.floor(w*.12);x+=3){
-          const g=Math.abs(gray[y*width+x+1]-gray[y*width+x-1])+Math.abs(gray[(y+1)*width+x]-gray[(y-1)*width+x]);
-          if(g>12)texture++;
-          samples++;
+      const top=Math.min(yCandidates[a],yCandidates[b]),bottom=Math.max(yCandidates[a],yCandidates[b]),h=bottom-top,ratio=w/h;
+      if(h<height*.18||h>height*.94)continue;
+      // ID cards are landscape; passport identity pages may be closer to square/portrait.
+      if(passport?(ratio<.55||ratio>2.15):(ratio<1.15||ratio>2.15))continue;
+      const sides=[vScore(left,top,bottom),vScore(right,top,bottom),hScore(top,left,right),hScore(bottom,left,right)];
+      if(sides.some(s=>s<.16)||sides.reduce((sum,s)=>sum+s,0)/4<.23)continue;
+      // Look for several printed-text-like horizontal bands inside the document.
+      // This helps reject tables, bags, clothing and other plain rectangular objects.
+      let textRows=0,texture=0,samples=0;
+      const innerL=left+Math.floor(w*.10),innerR=right-Math.floor(w*.10);
+      for(let band=0;band<9;band++){
+        const y=top+Math.floor(h*(.22+band*.07));
+        let rowEdges=0,rowSamples=0;
+        for(let x=innerL;x<innerR;x+=2){if(gx(x,y)>13)rowEdges++;rowSamples++;}
+        const density=rowEdges/Math.max(1,rowSamples);
+        if(density>.025&&density<.62)textRows++;
+      }
+      for(let y=top+Math.floor(h*.16);y<bottom-Math.floor(h*.14);y+=3){
+        for(let x=innerL;x<innerR;x+=3){
+          const g=gx(x,y)+gy(x,y);if(g>10)texture++;samples++;
         }
       }
-      if(texture/Math.max(1,samples)>=.055)return true;
+      if(textRows>=2&&texture/Math.max(1,samples)>.035)return true;
     }
   }
   return false;
@@ -86,7 +89,7 @@ function faceIsLargeAndCentered(landmarks:any[]|undefined):boolean {
   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
   const w=maxX-minX,h=maxY-minY,cx=(minX+maxX)/2,cy=(minY+maxY)/2;
   // Allow typical Android front-camera framing while still rejecting distant/background faces.
-  return w>=0.14&&h>=0.18&&w<=0.94&&h<=0.98&&cx>=0.12&&cx<=0.88&&cy>=0.12&&cy<=0.90;
+  return w>=0.075&&h>=0.12&&w<=0.98&&h<=0.99&&cx>=0.06&&cx<=0.94&&cy>=0.06&&cy<=0.96;
 }
 
 
@@ -244,10 +247,10 @@ export const KYCVerification = () => {
         }
         const brightness=sum/Math.max(1,count);
         const sharpness=edge/Math.max(1,edgeCount);
-        const light=brightness>=35&&brightness<=228;
-        const sharp=sharpness>=(cameraMode==='selfie'?2.0:2.8);
+        const light=brightness>=28&&brightness<=238;
+        const sharp=sharpness>=(cameraMode==='selfie'?0.95:1.65);
         const facePresent=cameraMode==='selfie'&&faceDetectedRef.current;
-        const documentPresent=cameraMode==='document'&&detectDocumentOutline(pixels,sample.width,sample.height);
+        const documentPresent=cameraMode==='document'&&detectDocumentOutline(pixels,sample.width,sample.height,documentTarget);
         const subjectPresent=cameraMode==='selfie'?facePresent:documentPresent;
         const good=light&&sharp&&subjectPresent;
         const message=!light?(brightness<42?'Too dark — move to brighter light.':'Too bright — avoid direct glare.')
@@ -308,7 +311,7 @@ export const KYCVerification = () => {
         if(!ctx){setError('Could not validate the captured document. Please retake it.');return;}
         ctx.drawImage(bitmap,0,0,160,120);bitmap.close();
         const frame=ctx.getImageData(0,0,160,120);
-        if(!detectDocumentOutline(frame.data,160,120)){
+        if(!detectDocumentOutline(frame.data,160,120,documentTarget)){
           setError('No identity document was detected in this capture. A real, complete ID card or passport identity page must be visible. Please retake the photo.');
           return;
         }
