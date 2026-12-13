@@ -87,9 +87,11 @@ export const UserList: React.FC = () => {
       catch { throw new Error('Social links and field visibility must contain valid JSON objects.'); }
       if(!socials||typeof socials!=='object'||Array.isArray(socials)||!fieldVisibility||typeof fieldVisibility!=='object'||Array.isArray(fieldVisibility)) throw new Error('Social links and field visibility must be JSON objects.');
       const payload = {
-        email:String(editForm.email||'').trim(), username:String(editForm.username||'').trim(),
+        email:String(editForm.email||'').trim().toLowerCase(), username:String(editForm.username||'').trim(),
         femoMail:String(editForm.femoMail||'').trim(), roles:Array.isArray(editForm.roles)?editForm.roles.filter((v:string)=>['user','creator','vip','moderator'].includes(v)):['user'],
-        isEmailVerified:!!editForm.isEmailVerified, isPhoneVerified:!!editForm.isPhoneVerified,
+        // Changing the login email invalidates its previous verification.
+        isEmailVerified:String(editForm.email||'').trim().toLowerCase()===String(editUser.email||'').trim().toLowerCase() ? !!editForm.isEmailVerified : false,
+        isPhoneVerified:!!editForm.isPhoneVerified,
         isVip:!!editForm.isVip, vipExpiresAt:editForm.vipExpiresAt||null,
         isCreatorCertified:!!editForm.isCreatorCertified, isOnboardingCompleted:!!editForm.isOnboardingCompleted,
         termsAccepted:!!editForm.termsAccepted, privacyAccepted:!!editForm.privacyAccepted,
