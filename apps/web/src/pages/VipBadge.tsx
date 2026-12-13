@@ -11,7 +11,8 @@ export const VipBadge: React.FC = () => {
     const { user, refreshUser } = useAuth();
     const [loading, setLoading] = useState(true);
     const [buying, setBuying] = useState(false);
-    const [selectedPlan] = useState<number>(12);
+    const selectedPlan = 1;
+    const [pricing, setPricing] = useState<any>(null);
     const [selectedMethod, setSelectedMethod] = useState('stripe');
     const [proofUrl, setProofUrl] = useState('');
     const [transactionId, setTransactionId] = useState('');
@@ -22,7 +23,9 @@ export const VipBadge: React.FC = () => {
     }, []);
 
     const fetchPricing = async () => {
-        setLoading(false);
+        try { setPricing(await vipService.getPricing()); }
+        catch (error) { console.error('VIP pricing load failed', error); }
+        finally { setLoading(false); }
     };
 
     const handleBuy = async () => {
@@ -110,26 +113,29 @@ export const VipBadge: React.FC = () => {
 
                 {/* Pricing Selection */}
                 <div className="bg-white dark:bg-[#1e293b] rounded-3xl p-6 border border-gray-100 dark:border-gray-800 shadow-sm mb-8">
-                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Choose Your Plan</h3>
-                    <div className="space-y-3">
-                        <div
-                            className="flex items-center justify-between p-6 rounded-2xl border-2 border-blue-500 bg-blue-50/50 dark:bg-blue-900/10 transition-all cursor-pointer"
-                        >
-                            <div className="flex items-center gap-4">
-                                <div className="w-6 h-6 rounded-full border-2 border-blue-500 flex items-center justify-center">
-                                    <div className="w-3 h-3 bg-blue-500 rounded-full" />
-                                </div>
-                                <div>
-                                    <p className="font-bold text-gray-900 dark:text-white text-lg">12 Months VIP Access</p>
-                                    <p className="text-sm text-gray-500">Premium Verification & All Benefits</p>
-                                </div>
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Monthly VIP Subscription</h3>
+                    <div className="rounded-2xl border-2 border-blue-500 bg-blue-50/50 dark:bg-blue-900/10 p-6">
+                        <div className="flex flex-wrap items-center justify-between gap-4">
+                            <div>
+                                <p className="font-bold text-gray-900 dark:text-white text-xl">1 Month VIP Access</p>
+                                <p className="text-sm text-gray-500">Premium Verification & All Benefits</p>
                             </div>
                             <div className="text-right">
-                                <p className="text-sm text-gray-400 line-through font-bold">$49.00</p>
-                                <p className="text-2xl font-black text-blue-600">$29.00</p>
-                                <span className="text-[10px] bg-blue-500 text-white px-2 py-0.5 rounded-full font-black uppercase">Special Offer</span>
+                                {pricing?.isFirstPurchaseEligible ? <>
+                                    <p className="text-sm text-gray-400 line-through font-bold">$8.00</p>
+                                    <p className="text-3xl font-black text-blue-600">$0.99</p>
+                                    <span className="text-[10px] bg-blue-500 text-white px-2 py-1 rounded-full font-black uppercase">First purchase only</span>
+                                </> : <>
+                                    <p className="text-3xl font-black text-blue-600">$8.00</p>
+                                    <span className="text-xs text-gray-500">per month</span>
+                                </>}
                             </div>
                         </div>
+                        <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
+                            {pricing?.offerPending ? 'Your first-month offer is reserved for a pending payment or Admin review.' :
+                                pricing?.isFirstPurchaseEligible ? 'One-time introductory price for your first VIP purchase. Future monthly purchases are $8.00.' :
+                                'Your first-purchase offer has already been used. VIP access is $8.00 per month.'}
+                        </p>
                     </div>
 
                     <h3 className="text-lg font-bold text-gray-900 dark:text-white mt-8 mb-4">Payment Methods</h3>
@@ -160,13 +166,13 @@ export const VipBadge: React.FC = () => {
                         </div>
                     )}
                     <button
-                        disabled={buying || user?.isVip || (selectedMethod !== 'stripe' && (!proofUrl.startsWith('https://') || transactionId.trim().length < 3))}
+                        disabled={buying || user?.isVip || !pricing || pricing?.offerPending || (selectedMethod !== 'stripe' && (!proofUrl.startsWith('https://') || transactionId.trim().length < 3))}
                         onClick={handleBuy}
                         className="w-full mt-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl font-bold text-lg shadow-xl shadow-blue-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-3"
                     >
                         {buying ? (
                             <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : user?.isVip ? 'Already VIP' : selectedMethod === 'stripe' ? 'Pay securely - $29' : 'Submit payment for review'}
+                        ) : user?.isVip ? 'Already VIP' : selectedMethod === 'stripe' ? `Pay securely - ${Number(pricing?.isFirstPurchaseEligible ? pricing?.firstMonthPrice : (pricing?.monthlyPrice ?? 8)).toFixed(2)}` : `Submit ${Number(pricing?.isFirstPurchaseEligible ? pricing?.firstMonthPrice : (pricing?.monthlyPrice ?? 8)).toFixed(2)} payment for review`}
                     </button>
                 </div>
             </main>
