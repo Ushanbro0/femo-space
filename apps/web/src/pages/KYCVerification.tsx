@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, FileText, Loader2, ShieldCheck, Upload, X } from 'lucide-react';
+import { Camera, CheckCircle2, FileText, Loader2, ShieldCheck, X } from 'lucide-react';
 import { kycService, KYCProfile } from '../services/kyc.service';
 
 type KycView = KYCProfile & { documents?: { _id?:string; type:string; status?:string; uploadedAt?:string; originalName?:string }[]; requestedDocuments?:string[]; requestReason?:string; requestStatus?:string };
