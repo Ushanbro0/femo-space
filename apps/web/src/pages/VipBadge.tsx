@@ -121,10 +121,10 @@ export const VipBadge: React.FC = () => {
                                 <p className="text-sm text-gray-500">Premium Verification & All Benefits</p>
                             </div>
                             <div className="text-right">
-                                {pricing?.isFirstPurchaseEligible ? <>
+                                {(pricing?.isFirstPurchaseEligible || pricing?.offerPending) ? <>
                                     <p className="text-sm text-gray-400 line-through font-bold">$8.00</p>
                                     <p className="text-3xl font-black text-blue-600">$0.99</p>
-                                    <span className="text-[10px] bg-blue-500 text-white px-2 py-1 rounded-full font-black uppercase">First purchase only</span>
+                                    <span className="text-[10px] bg-blue-500 text-white px-2 py-1 rounded-full font-black uppercase">{pricing?.offerPending ? 'Offer reserved' : 'First purchase only'}</span>
                                 </> : <>
                                     <p className="text-3xl font-black text-blue-600">$8.00</p>
                                     <span className="text-xs text-gray-500">per month</span>
