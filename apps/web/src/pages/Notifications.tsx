@@ -36,7 +36,7 @@ export const Notifications=()=>{
      navigate(/kyc|identity|document/.test(type+' '+title+' '+message)?'/monetization/kyc':`/verify/contact?type=${/phone|mobile/.test(type+' '+title+' '+message)?'phone':'email'}`);return;
    }
    if(type==='follow'&&n.senderUsername){navigate('/profile/'+encodeURIComponent(n.senderUsername));return;}
-   if(n.entityId&&['post','comment','reply'].includes(type)){navigate('/home?post='+encodeURIComponent(n.entityId));return;}
+   if(n.entityId&&['post','comment','reply'].includes(type)||n.entityId&&n.entityType==='post'){navigate('/home?post='+encodeURIComponent(n.entityId));return;}
    if(n.entityId&&['video','reel'].includes(n.entityType||'')){navigate('/videos?video='+encodeURIComponent(n.entityId)+'&tab='+(n.entityType==='reel'?'reels':'videos'));return;}
    if(type==='message'&&n.entityId){navigate('/chat?chat='+encodeURIComponent(n.entityId));return;}
    if(n.senderUsername&&['follow','mention'].includes(type)){navigate('/profile/'+encodeURIComponent(n.senderUsername));return;}
