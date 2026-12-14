@@ -1,6 +1,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Heart, MessageCircle, Share2, Bookmark, MoreVertical, Volume2, VolumeX, CheckCircle, UserPlus } from 'lucide-react';
+import { UserBadge } from '../common/UserBadge';
 
 interface ReelProps {
     id: string;
@@ -10,6 +11,8 @@ interface ReelProps {
         name: string;
         avatar: string;
         isVerified: boolean;
+        isVip?: boolean;
+        isCreatorCertified?: boolean;
         id: string;
     };
     title: string;
@@ -269,6 +272,8 @@ export const ReelItem: React.FC<ReelItemProps> = ({
             <div className="absolute left-4 bottom-20 right-20 text-white z-20">
                 <div className="flex items-center gap-2 mb-3">
                     <span className="font-bold text-base">{reel.creator.name}</span>
+                    {reel.creator.isVip && <UserBadge type="vip" size={16} />}
+                    {reel.creator.isCreatorCertified && <UserBadge type="creator" size={16} />}
                     {reel.creator.isVerified && (
                         <CheckCircle size={16} className="text-blue-400 fill-blue-400" />
                     )}
