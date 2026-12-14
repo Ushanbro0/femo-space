@@ -140,7 +140,7 @@ export class PostsService {
         if (user?.isUnder18) filter.contentSafetyLevel = 'safe';
         const posts = await this.postModel.find(filter).sort({ updatedAt: -1 })
             .skip((page - 1) * limit).limit(Math.min(limit, 30))
-            .populate({ path: 'ownerId', select: 'profile username roles', model: 'User' }).exec();
+            .populate({ path: 'ownerId', select: 'profile username roles isVip isCreatorCertified verified', model: 'User' }).exec();
         return this.attachViewerState(posts, userId);
     }
 
@@ -189,7 +189,7 @@ export class PostsService {
             ? query.sort({ 'stats.likes': -1, 'stats.comments': -1, 'stats.shares': -1, createdAt: -1 })
             : query.sort({ createdAt: -1 });
         const posts = await query.skip((Math.max(page, 1) - 1) * safeLimit).limit(safeLimit)
-            .populate({ path: 'ownerId', select: 'profile username roles', model: 'User' }).exec();
+            .populate({ path: 'ownerId', select: 'profile username roles isVip isCreatorCertified verified', model: 'User' }).exec();
         return validViewerId ? this.attachViewerState(posts, requesterId) : posts;
     }
 
@@ -203,7 +203,7 @@ export class PostsService {
         const filter: any = { ownerId: new Types.ObjectId(ownerUserId), status: 'published' };
         if (isMinorQuery) filter.contentSafetyLevel = 'safe';
         return this.postModel.find(filter).sort({ createdAt: -1 })
-            .populate({ path: 'ownerId', select: 'profile username roles', model: 'User' }).exec();
+            .populate({ path: 'ownerId', select: 'profile username roles isVip isCreatorCertified verified', model: 'User' }).exec();
     }
 
     async getPostCount(userId: string): Promise<number> {
