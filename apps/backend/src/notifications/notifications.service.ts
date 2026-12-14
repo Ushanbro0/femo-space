@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { Notification, NotificationDocument, NotificationSettings } from './schemas/notification.schema';
+import { User } from '../users/schemas/user.schema';
 
 export interface CreateNotificationInput {
     userId: string;
@@ -23,6 +24,7 @@ export class NotificationsService {
     constructor(
         @InjectModel(Notification.name) private notificationModel: Model<NotificationDocument>,
         @InjectModel(NotificationSettings.name) private settingsModel: Model<NotificationSettings>,
+        @InjectModel(User.name) private userModel: Model<any>,
     ) {}
 
     async createNotification(input: CreateNotificationInput) {
@@ -51,7 +53,19 @@ export class NotificationsService {
     async findAll(userId: string, category?: string) {
         const query: any = { userId };
         if (category && category !== 'all') query.category = category;
-        return this.notificationModel.find(query).sort({ createdAt: -1 }).limit(100).lean().exec();
+        const notifications = await this.notificationModel.find(query).sort({ createdAt: -1 }).limit(100).lean().exec();
+        const senderIds = [...new Set(notifications.map((item: any) => item.senderId).filter((id: any) => id && Types.ObjectId.isValid(String(id))).map((id: any) => String(id)))];
+        if (!senderIds.length) return notifications;
+        const senders = await this.userModel.find({ _id: { $in: senderIds } }).select('isVip vipExpiresAt isCreatorCertified').lean().exec();
+        const senderMap = new Map(senders.map((sender: any) => [String(sender._id), sender]));
+        return notifications.map((item: any) => {
+            const sender: any = senderMap.get(String(item.senderId));
+            return {
+                ...item,
+                senderIsVip: Boolean(sender?.isVip && (!sender.vipExpiresAt || new Date(sender.vipExpiresAt).getTime() > Date.now())),
+                senderIsCreatorCertified: Boolean(sender?.isCreatorCertified),
+            };
+        });
     }
 
     async getUnreadCount(userId: string) {
