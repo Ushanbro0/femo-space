@@ -37,6 +37,7 @@ import api from '../lib/api';
 import { VideoUpload } from '../components/videos/VideoUpload';
 import { FollowButton } from '../components/FollowButton';
 import { GoLive } from '../components/videos/GoLive';
+import { UserBadge } from '../components/common/UserBadge';
 
 interface Video {
     _id: string;
@@ -52,6 +53,8 @@ interface Video {
         lastName: string;
         avatarUrl?: string;
         isVerified?: boolean;
+        isVip?: boolean;
+        isCreatorCertified?: boolean;
     };
     likes: string[];
     commentsCount: number;
@@ -139,6 +142,8 @@ export const Videos = () => {
                             lastName: creatorRow.lastName || profile.lastName || '',
                             avatarUrl: creatorRow.avatarUrl || profile.avatarUrl || '',
                             isVerified: creatorRow.isVerified || creatorRow.verified || false,
+                            isVip: Boolean(creatorRow.isVip),
+                            isCreatorCertified: Boolean(creatorRow.isCreatorCertified),
                         },
                         likes: Array.isArray(row.likes) ? row.likes : [],
                         commentsCount: Number(row.commentsCount ?? metrics.comments ?? 0),
@@ -521,6 +526,8 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                     <div>
                         <h3 className="flex items-center gap-1 text-sm font-bold text-white sm:text-base">
                             <button type="button" onClick={onOpenProfile} className="hover:text-blue-300 focus-visible:underline">@{video.creator.username}</button>
+                                {video.creator.isVip && <UserBadge type="vip" size={16} />}
+                                {video.creator.isCreatorCertified && <UserBadge type="creator" size={16} />}
                             <span className="ml-2 inline-flex" onClick={event => event.stopPropagation()}>
                                 <FollowButton userId={video.creator._id} size="sm" variant="outline" />
                             </span>
@@ -763,6 +770,8 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
                             <p className="text-gray-600 dark:text-gray-400 text-sm font-medium flex items-center gap-1">
                                 <button type="button" onClick={event => { event.stopPropagation(); onOpenProfile(); }} className="text-left hover:text-blue-600 dark:hover:text-blue-400">{video.creator.firstName} {video.creator.lastName}</button>
                                 {video.creator.isVerified && <CheckCircle2 size={12} className="text-blue-500" />}
+                                {video.creator.isVip && <UserBadge type="vip" size={16} />}
+                                {video.creator.isCreatorCertified && <UserBadge type="creator" size={16} />}
                             </p>
                             <span onClick={event => event.stopPropagation()}>
                                 <FollowButton userId={video.creator._id} size="sm" variant="outline" />
