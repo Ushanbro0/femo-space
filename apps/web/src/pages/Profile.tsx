@@ -393,11 +393,6 @@ export const Profile: React.FC = () => {
                             alt={profile.username}
                             onClick={() => isOwnProfile && avatarInputRef.current?.click()}
                         />
-                        {(profile.isVip || profile.roles?.includes('vip')) && (
-                            <div className="absolute -bottom-1 -right-1 bg-white dark:bg-gray-900 rounded-full p-0.5 border-2 border-white dark:border-gray-900">
-                                <UserBadge type="vip" size={24} />
-                            </div>
-                        )}
                     </div>
                     {isOwnProfile && (
                         <>
@@ -418,13 +413,11 @@ export const Profile: React.FC = () => {
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                         <div>
                             <div className={styles.nameRow}>
-                                <div className="flex items-center gap-1.5 mr-2">
-                                    {(profile.isVip || profile.roles?.includes('vip')) && <UserBadge type="vip" size={24} />}
-                                    {(profile.isCreatorCertified || profile.roles?.includes('creator')) && <UserBadge type="creator" size={24} />}
-                                </div>
                                 <h1 className={styles.displayName}>
                                     {profile.profile?.firstName || profile.firstName} {profile.profile?.lastName || profile.lastName}
                                 </h1>
+                                {(profile.isVip || profile.roles?.includes('vip')) && <UserBadge type="vip" size={24} />}
+                                {(profile.isCreatorCertified || profile.roles?.includes('creator')) && <UserBadge type="creator" size={24} />}
                                 <div className="ml-2">
                                     {profile.verified && <CheckCircle className="text-blue-500 shadow-sm" size={20} />}
                                 </div>
