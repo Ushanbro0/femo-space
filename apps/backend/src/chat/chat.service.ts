@@ -27,7 +27,7 @@ export class ChatService implements OnModuleInit {
     async getChats(userId: string) {
         return this.chatModel.find({ participants: new Types.ObjectId(userId) })
             .sort({ updatedAt: -1 })
-            .populate('participants', 'username firstName lastName avatarUrl femoId')
+            .populate('participants', 'username firstName lastName avatarUrl femoId profile isVip isCreatorCertified verified')
             .exec();
     }
 
