@@ -7,6 +7,8 @@ export interface Participant {
     lastName: string;
     avatarUrl?: string;
     femoId?: string;
+    isVip?: boolean;
+    isCreatorCertified?: boolean;
 }
 
 export interface Chat {
