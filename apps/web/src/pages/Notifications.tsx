@@ -5,12 +5,13 @@ import { Bell, Heart, MessageCircle, UserPlus, DollarSign, ShieldCheck, Trash2, 
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { API_BASE_URL } from '../config';
+import { UserBadge } from '../components/common/UserBadge';
 
 type Tab = 'all' | 'social' | 'following' | 'system' | 'monetization';
 interface NotificationItem {
  _id:string; type:string; category:string; title:string; message:string; isRead:boolean; priority:string;
  createdAt:string; senderId?:string; senderName?:string; senderUsername?:string; senderAvatarUrl?:string;
- entityType?:string; entityId?:string; details?:string | Record<string, unknown>;
+ entityType?:string; entityId?:string; senderIsVip?:boolean; senderIsCreatorCertified?:boolean; details?:string | Record<string, unknown>;
 }
 const timeAgo=(value:string)=>{const seconds=Math.max(0,Math.floor((Date.now()-new Date(value).getTime())/1000));if(seconds<60)return 'Just now';if(seconds<3600)return Math.floor(seconds/60)+'m';if(seconds<86400)return Math.floor(seconds/3600)+'h';if(seconds<7*86400)return Math.floor(seconds/86400)+'d';return new Date(value).toLocaleDateString();};
 
@@ -57,7 +58,7 @@ export const Notifications=()=>{
    </header>
    {loading?<div className="space-y-3 p-4">{[1,2,3,4].map(i=><div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-slate-800"/>)}</div>:
    visible.length?<div className="divide-y divide-gray-100 dark:divide-slate-800">{visible.map(n=><motion.article key={n._id} initial={{opacity:0,y:5}} animate={{opacity:1,y:0}} className={`group relative flex cursor-pointer items-start gap-3 px-4 py-4 transition-colors hover:bg-gray-50 dark:hover:bg-slate-800/60 sm:px-5 ${!n.isRead?'bg-blue-50/65 dark:bg-blue-950/25':''}`} onClick={()=>void open(n)}>
-    <div className="relative mt-0.5 h-12 w-12 shrink-0">{n.senderAvatarUrl?<img src={n.senderAvatarUrl} alt="" className="h-12 w-12 rounded-full border border-gray-100 object-cover dark:border-slate-700"/>:<div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 dark:bg-slate-800">{icon(n)}</div>}<span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm dark:border-[#111c2e] dark:bg-[#111c2e]">{icon(n)}</span></div>
+    <div className="relative mt-0.5 h-12 w-12 shrink-0">{n.senderAvatarUrl?<img src={n.senderAvatarUrl} alt="" className="h-12 w-12 rounded-full border border-gray-100 object-cover dark:border-slate-700"/>:<div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 dark:bg-slate-800">{icon(n)}</div>}<span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white shadow-sm dark:border-[#111c2e] dark:bg-[#111c2e]">{icon(n)}</span>{(n.senderIsVip||n.senderIsCreatorCertified)&&<span className="absolute -top-1 -right-1 flex items-center gap-0.5 rounded-full bg-white/95 p-0.5 shadow dark:bg-[#111c2e]">{n.senderIsVip&&<UserBadge type="vip" size={14}/ >}{n.senderIsCreatorCertified&&<UserBadge type="creator" size={14}/>}</span>}</div>
     <div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-2"><p className="text-[14px] leading-5"><strong className="font-bold text-gray-900 dark:text-white">{n.senderName||n.title}</strong>{n.senderName&&<span className="text-gray-700 dark:text-slate-300"> · {n.title}</span>}</p><time className="shrink-0 pt-0.5 text-[11px] text-gray-400">{timeAgo(n.createdAt)}</time></div><p className="mt-1 line-clamp-2 text-[13px] leading-5 text-gray-600 dark:text-slate-300">{displayMessage(n)}</p><div className="mt-2 flex items-center gap-3"><span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400">View update <ChevronRight size={13} className="inline"/></span>{!n.isRead&&<span className="h-2.5 w-2.5 rounded-full bg-blue-600" aria-label="Unread"/>}</div></div>
     <button aria-label="Delete notification" onClick={e=>{e.stopPropagation();void remove(n._id);}} className="rounded-full p-2 text-gray-400 opacity-100 hover:bg-rose-50 hover:text-rose-600 sm:opacity-0 sm:group-hover:opacity-100"><Trash2 size={16}/></button>
    </motion.article>)}</div>:
