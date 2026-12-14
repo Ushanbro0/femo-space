@@ -454,13 +454,11 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                     </Link>
                     <div className="flex-1">
                         <div className="flex items-center gap-1.5">
-                            <div className="flex items-center gap-1">
-                                {owner?.isVip && <UserBadge type="vip" size={16} />}
-                                {owner?.isCreatorCertified && <UserBadge type="creator" size={16} />}
-                            </div>
                             <Link to={`/profile/${owner?.username}`} className="font-bold text-gray-900 dark:text-white hover:underline decoration-blue-500/50 underline-offset-2">
                                 {name}
                             </Link>
+                            {owner?.isVip && <UserBadge type="vip" size={16} />}
+                            {owner?.isCreatorCertified && <UserBadge type="creator" size={16} />}
                             {owner?.verified && <CheckCircle size={14} className="text-blue-500 fill-blue-500 text-white" />}
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium">
