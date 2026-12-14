@@ -121,8 +121,29 @@ export class VideosService implements OnModuleInit {
             .limit(limit)
             .exec();
 
+        const videosWithCreatorBadges = await Promise.all(videos.map(async (video: any) => {
+            const item = typeof video.toObject === 'function' ? video.toObject() : { ...video };
+            const creatorIdValue = String(item.creatorId || '');
+            if (Types.ObjectId.isValid(creatorIdValue)) {
+                const creator = await this.usersService.findById(creatorIdValue);
+                if (creator) {
+                    item.creator = {
+                        _id: creator._id,
+                        username: creator.username,
+                        firstName: creator.profile?.firstName || '',
+                        lastName: creator.profile?.lastName || '',
+                        avatarUrl: creator.profile?.avatarUrl || '',
+                        verified: Boolean((creator as any).verified),
+                        isVip: Boolean((creator as any).isVip && (!(creator as any).vipExpiresAt || new Date((creator as any).vipExpiresAt).getTime() > Date.now())),
+                        isCreatorCertified: Boolean((creator as any).isCreatorCertified),
+                    };
+                }
+            }
+            return item;
+        }));
+
         return {
-            data: videos,
+            data: videosWithCreatorBadges,
             meta: {
                 page,
                 limit,
