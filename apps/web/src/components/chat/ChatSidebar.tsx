@@ -4,6 +4,7 @@ import { Chat } from '../../services/chat.service';
 import { format } from 'date-fns';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
+import { UserBadge } from '../common/UserBadge';
 
 interface ChatSidebarProps {
     chats: Chat[];
@@ -189,8 +190,10 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
                                 </button>
                                 <div className="flex-1 min-w-0">
                                     <div className="flex justify-between items-center mb-0.5">
-                                        <button type="button" onClick={(event) => { event.stopPropagation(); if (other?.username) navigate(`/profile/${encodeURIComponent(other.username)}`); }} className="font-bold text-gray-900 dark:text-gray-100 truncate text-sm text-left">
+                                        <button type="button" onClick={(event) => { event.stopPropagation(); if (other?.username) navigate(`/profile/${encodeURIComponent(other.username)}`); }} className="font-bold text-gray-900 dark:text-gray-100 truncate text-sm text-left inline-flex items-center gap-1.5">
                                             {getChatName(chat)}
+                                            {other?.isVip && <UserBadge type="vip" size={14} />}
+                                            {other?.isCreatorCertified && <UserBadge type="creator" size={14} />}
                                         </button>
                                         <div className="flex items-center gap-1 shrink-0 ml-1" aria-label={[settings.pinned && 'Pinned', settings.muted && 'Muted', settings.archived && 'Archived'].filter(Boolean).join(', ')}>
                                             {settings.pinned && <Pin size={12} className="text-blue-600" aria-label="Pinned" />}
