@@ -2,6 +2,7 @@ import React, { useRef, useEffect, useState } from 'react';
 import { Phone, Video, MoreVertical, ArrowLeft, Plus, Send, Smile, Mic, Square, X, Image as ImageIcon, Film, FileText, Camera, MapPin } from 'lucide-react';
 import { Chat, Message, Participant } from '../../services/chat.service';
 import { MessageBubble } from './MessageBubble';
+import { UserBadge } from '../common/UserBadge';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -151,7 +152,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                         {isOtherOnline && <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full" />}
                     </button>
                     <button type="button" onClick={() => other?.username && navigate(`/profile/${other.username}`)} className="text-left min-w-0">
-                        <h2 className="font-bold dark:text-white leading-tight text-sm md:text-base">{title}</h2>
+                        <h2 className="font-bold dark:text-white leading-tight text-sm md:text-base flex items-center gap-1.5">{title}{other?.isVip && <UserBadge type="vip" size={16} />}{other?.isCreatorCertified && <UserBadge type="creator" size={16} />}</h2>
                         <p className={`text-[11px] font-semibold flex items-center gap-1 ${isOtherOnline ? "text-green-500" : "text-gray-400"}`}>
                             {typingUser ? <span className="animate-pulse">Typing...</span> : isOtherOnline ? <><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />Online</> : offlineLabel}
                         </p>
