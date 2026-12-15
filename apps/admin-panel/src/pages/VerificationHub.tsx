@@ -203,15 +203,38 @@ export const VerificationHub: React.FC = () => {
           </div>
           {card.reason && <p className="mt-3 rounded-lg bg-slate-800/70 p-3 text-sm text-slate-300">Request / review note: {card.reason}</p>}
           {(docs.length > 0 || card.type === 'KYC') && <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950/60 p-3">
-            <div className="mb-2 flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-white">Submitted images / files ({docs.length})</h4><span className="text-xs text-slate-500">KYC status: {card.kyc?.status || card.status}</span></div>
-            {docs.length ? <div className="grid gap-2 sm:grid-cols-2">
-              {docs.map(doc => <div key={doc._id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
-                <div className="flex min-w-0 items-center gap-2"><span className="rounded-lg bg-blue-500/10 p-2 text-blue-300">{doc.mimeType?.startsWith('image/') ? <ImageIcon size={17}/> : <FileText size={17}/>}</span><div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{doc.originalName || doc.type}</p><p className="text-[11px] text-slate-400">{doc.type} · {doc.status || 'UPLOADED'} · {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleString() : 'Date unavailable'}</p></div></div>
+            <div className="mb-3 flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-white">Latest submitted documents</h4><span className="text-xs text-slate-500">KYC status: {card.kyc?.status || card.status}</span></div>
+            {(() => {
+              const newest = [...docs].sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
+              const frontTypes = ['NIC_FRONT', 'DRIVING_LICENSE_FRONT'];
+              const backTypes = ['NIC_BACK', 'DRIVING_LICENSE_BACK'];
+              const front = newest.find(doc => frontTypes.includes(String(doc.type).toUpperCase()));
+              const back = newest.find(doc => backTypes.includes(String(doc.type).toUpperCase()));
+              const other = newest.find(doc => !frontTypes.includes(String(doc.type).toUpperCase()) && !backTypes.includes(String(doc.type).toUpperCase()));
+              const label = (type: string) => ({
+                NIC_FRONT: 'National Identity Card — Front',
+                NIC_BACK: 'National Identity Card — Back',
+                DRIVING_LICENSE_FRONT: 'Driving Licence — Front',
+                DRIVING_LICENSE_BACK: 'Driving Licence — Back',
+                PASSPORT: 'Passport',
+                SELFIE: 'KYC Selfie',
+                TAX_FORM: 'Tax Form',
+                BANK_STATEMENT: 'Bank Statement',
+                UTILITY_BILL: 'Utility Bill',
+              }[String(type).toUpperCase()] || String(type).replace(/_/g, ' '));
+              const renderDoc = (doc: KycDocument | undefined, heading: string) => doc ? <div key={doc._id} className="flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
+                <div className="flex min-w-0 items-center gap-2"><span className="rounded-lg bg-blue-500/10 p-2 text-blue-300">{doc.mimeType?.startsWith('image/') ? <ImageIcon size={17}/> : <FileText size={17}/>}</span><div className="min-w-0"><p className="text-xs font-bold text-blue-200">{heading}</p><p className="truncate text-xs font-semibold text-white">{label(doc.type)}</p><p className="truncate text-[11px] text-slate-400">{doc.originalName || 'Filename unavailable'} · {doc.status || 'UPLOADED'}</p><p className="text-[11px] text-slate-500">{doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleString() : 'Date unavailable'}</p></div></div>
                 <button onClick={() => void openDocument(doc)} disabled={openingDoc === doc._id} className="shrink-0 inline-flex items-center gap-1 rounded-lg bg-blue-600/20 px-3 py-2 text-xs font-bold text-blue-200 disabled:opacity-50"><Eye size={14}/>{openingDoc === doc._id ? 'Opening…' : 'Open'}</button>
-              </div>)}
-            </div> : <p className="text-xs text-slate-400">No KYC document or image has been uploaded for this user yet.</p>}
+              </div> : <div className="rounded-lg border border-dashed border-slate-700 p-3 text-xs text-slate-500">{heading}: Not submitted</div>;
+              return <div className="grid gap-2 sm:grid-cols-2">
+                {renderDoc(front, 'FRONT')}
+                {renderDoc(back, 'BACK')}
+                {other && <div className="sm:col-span-2">{renderDoc(other, 'LATEST OTHER DOCUMENT')}</div>}
+              </div>;
+            })()}
             {card.kyc?.rejectionReason && <p className="mt-2 text-xs text-rose-300">Review note: {card.kyc.rejectionReason}</p>}
           </div>}
+
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-slate-500">Updated / requested: {card.createdAt ? new Date(card.createdAt).toLocaleString() : 'Date unavailable'}</p>
             <div className="flex flex-wrap gap-2">
