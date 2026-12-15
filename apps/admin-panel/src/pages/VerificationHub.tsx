@@ -38,6 +38,7 @@ export const VerificationHub: React.FC = () => {
   const [messageError, setMessageError] = useState('');
   const [messageSuccess, setMessageSuccess] = useState('');
   const [openingDoc, setOpeningDoc] = useState<string|null>(null);
+  const [previewFile, setPreviewFile] = useState<{url:string; mimeType:string; name:string}|null>(null);
   const [docError, setDocError] = useState('');
   const [reviewingCard, setReviewingCard] = useState<string|null>(null);
 
@@ -100,23 +101,28 @@ export const VerificationHub: React.FC = () => {
 
   const openDocument = async (doc: KycDocument) => {
     setOpeningDoc(doc._id); setDocError('');
-    // Open a tab synchronously from the click event; opening only after fetch is blocked by mobile browsers.
-    const tab = window.open('about:blank', '_blank');
     try {
-      const response = await fetch(`${API_BASE_URL}/kyc/admin/document/${doc._id}`, { headers: authHeaders() });
+      const response = await fetch(`${API_BASE_URL}/kyc/admin/document/${doc._id}`, {
+        method: 'GET',
+        headers: { ...authHeaders(), Accept: 'image/*,application/pdf,application/octet-stream' },
+        cache: 'no-store',
+      });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(data.message || `Could not open file (${response.status})`);
       }
       const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      if (tab) { tab.location.href = url; }
-      else { const link = document.createElement('a'); link.href = url; link.download = doc.originalName || 'verification-file'; link.click(); }
-      window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
-    } catch (e) { if (tab && !tab.closed) tab.close(); setDocError(e instanceof Error ? e.message : 'Unable to open file'); }
-    finally { setOpeningDoc(null); }
+      if (!blob.size) throw new Error('The stored verification file is empty.');
+      const mimeType = response.headers.get('content-type') || doc.mimeType || blob.type || 'application/octet-stream';
+      if (previewFile?.url) URL.revokeObjectURL(previewFile.url);
+      const url = URL.createObjectURL(new Blob([blob], { type: mimeType }));
+      setPreviewFile({ url, mimeType, name: doc.originalName || doc.type || 'Verification file' });
+    } catch (e) {
+      setDocError(e instanceof Error ? e.message : 'Unable to open verification file');
+    } finally {
+      setOpeningDoc(null);
+    }
   };
-
   const sendMessage = async () => {
     if (!messageCard) return;
     setSending(true); setMessageError(''); setMessageSuccess('');
@@ -217,6 +223,22 @@ export const VerificationHub: React.FC = () => {
         </article>;
       })}
     </div> : <div className="rounded-2xl border border-slate-700 bg-slate-900 p-10 text-center text-slate-400"><CheckCircle2 className="mx-auto mb-3 text-emerald-400" size={30}/>{status === 'PENDING' ? 'No active verification requests.' : 'No verification records found.'}</div>}
+    {previewFile && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-2 sm:p-5" onMouseDown={e=>{if(e.target===e.currentTarget){URL.revokeObjectURL(previewFile.url);setPreviewFile(null);}}}>
+      <div className="flex h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3">
+          <div className="min-w-0"><h3 className="truncate text-sm font-bold text-white">{previewFile.name}</h3><p className="text-xs text-slate-400">{previewFile.mimeType}</p></div>
+          <div className="flex shrink-0 items-center gap-2">
+            <a href={previewFile.url} download={previewFile.name} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white">Download</a>
+            <button onClick={()=>{URL.revokeObjectURL(previewFile.url);setPreviewFile(null);}} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-white">Close</button>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto bg-slate-900 p-2">
+          {previewFile.mimeType.startsWith('image/') ? <img src={previewFile.url} alt={previewFile.name} className="max-h-full max-w-full object-contain"/> :
+            previewFile.mimeType === 'application/pdf' || previewFile.name.toLowerCase().endsWith('.pdf') ? <iframe title={previewFile.name} src={previewFile.url} className="h-full min-h-[70vh] w-full rounded-lg bg-white"/> :
+            <div className="text-center text-sm text-slate-300">Preview is not supported for this file type. Use Download to inspect the file.</div>}
+        </div>
+      </div>
+    </div>}
     {messageCard && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3" onMouseDown={e=>{if(e.target===e.currentTarget&&!sending)setMessageCard(null);}}>
       <div className="w-full max-w-xl rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-2xl">
         <div className="mb-4 flex items-center gap-3"><img src="https://femospace.space/favicon.ico" alt="FemoSpace" className="h-11 w-11 rounded-full border border-slate-600 bg-white object-contain p-1"/><div><h3 className="font-black text-white">FemoSpace Account Center</h3><p className="text-xs text-slate-400">Official message to {userName(messageCard.user)}</p></div></div>
