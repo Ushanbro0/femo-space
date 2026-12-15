@@ -18,7 +18,6 @@ type KycDocument = { _id: string; type: string; status?: string; uploadedAt?: st
 type KycProfile = { _id: string; userId?: UserRef | string; status?: string; level?: number; updatedAt?: string; documents?: KycDocument[]; rejectionReason?: string; extractedData?: { fullName?: string; country?: string; dob?: string } };
 type Card = { key: string; userId: string; user: UserRef; type: 'EMAIL'|'PHONE'|'KYC'; status: string; reason?: string; createdAt?: string; requestId?: string; kyc?: KycProfile };
 
-const OFFICIAL_NAME = 'FemoSpace Account Center';
 const authHeaders = () => ({ Authorization: 'Bearer ' + (adminAuthService.getToken() || '') });
 
 export const VerificationHub: React.FC = () => {
