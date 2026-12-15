@@ -39,6 +39,7 @@ export const VerificationHub: React.FC = () => {
   const [messageSuccess, setMessageSuccess] = useState('');
   const [openingDoc, setOpeningDoc] = useState<string|null>(null);
   const [previewFile, setPreviewFile] = useState<{url:string; mimeType:string; name:string}|null>(null);
+  const [compareFiles, setCompareFiles] = useState<Array<{url:string; mimeType:string; name:string}>|null>(null);
   const [docError, setDocError] = useState('');
   const [reviewingCard, setReviewingCard] = useState<string|null>(null);
 
@@ -123,6 +124,34 @@ export const VerificationHub: React.FC = () => {
       setOpeningDoc(null);
     }
   };
+  const openFrontAndSelfie = async (front: KycDocument, selfie: KycDocument) => {
+    setOpeningDoc('compare'); setDocError('');
+    const urls: string[] = [];
+    try {
+      const files = await Promise.all([front, selfie].map(async doc => {
+        const response = await fetch(`${API_BASE_URL}/kyc/admin/document/${doc._id}`, {
+          method: 'GET', headers: { ...authHeaders(), Accept: 'image/*,application/pdf,application/octet-stream' }, cache: 'no-store',
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error(data.message || `Could not open ${doc.type} (${response.status})`);
+        }
+        const blob = await response.blob();
+        if (!blob.size) throw new Error(`The stored ${doc.type} file is empty.`);
+        const mimeType = response.headers.get('content-type') || doc.mimeType || blob.type || 'application/octet-stream';
+        const url = URL.createObjectURL(new Blob([blob], { type: mimeType }));
+        urls.push(url);
+        return { url, mimeType, name: doc.originalName || doc.type || 'Verification file' };
+      }));
+      if (previewFile?.url) URL.revokeObjectURL(previewFile.url);
+      setPreviewFile(null);
+      setCompareFiles(files);
+    } catch (e) {
+      urls.forEach(URL.revokeObjectURL);
+      setDocError(e instanceof Error ? e.message : 'Unable to open Front and Selfie together');
+    } finally { setOpeningDoc(null); }
+  };
+
   const sendMessage = async () => {
     if (!messageCard) return;
     setSending(true); setMessageError(''); setMessageSuccess('');
@@ -208,9 +237,11 @@ export const VerificationHub: React.FC = () => {
               const newest = [...docs].sort((a, b) => new Date(b.uploadedAt || 0).getTime() - new Date(a.uploadedAt || 0).getTime());
               const frontTypes = ['NIC_FRONT', 'DRIVING_LICENSE_FRONT'];
               const backTypes = ['NIC_BACK', 'DRIVING_LICENSE_BACK'];
+              const isSelfie = (doc: KycDocument) => /SELFIE/.test(String(doc.type).toUpperCase());
               const front = newest.find(doc => frontTypes.includes(String(doc.type).toUpperCase()));
               const back = newest.find(doc => backTypes.includes(String(doc.type).toUpperCase()));
-              const other = newest.find(doc => !frontTypes.includes(String(doc.type).toUpperCase()) && !backTypes.includes(String(doc.type).toUpperCase()));
+              const selfie = newest.find(isSelfie);
+              const other = newest.find(doc => !frontTypes.includes(String(doc.type).toUpperCase()) && !backTypes.includes(String(doc.type).toUpperCase()) && !isSelfie(doc));
               const label = (type: string) => ({
                 NIC_FRONT: 'National Identity Card — Front',
                 NIC_BACK: 'National Identity Card — Back',
@@ -218,6 +249,8 @@ export const VerificationHub: React.FC = () => {
                 DRIVING_LICENSE_BACK: 'Driving Licence — Back',
                 PASSPORT: 'Passport',
                 SELFIE: 'KYC Selfie',
+                KYC_SELFIE: 'KYC Selfie',
+                SELFIE_IMAGE: 'KYC Selfie',
                 TAX_FORM: 'Tax Form',
                 BANK_STATEMENT: 'Bank Statement',
                 UTILITY_BILL: 'Utility Bill',
@@ -229,6 +262,8 @@ export const VerificationHub: React.FC = () => {
               return <div className="grid gap-2 sm:grid-cols-2">
                 {renderDoc(front, 'FRONT')}
                 {renderDoc(back, 'BACK')}
+                {renderDoc(selfie, 'SELFIE')}
+                {front && selfie && <div className="sm:col-span-2"><button onClick={() => void openFrontAndSelfie(front, selfie)} disabled={openingDoc === 'compare'} className="w-full rounded-lg border border-cyan-500/40 bg-cyan-500/10 px-4 py-3 text-xs font-bold text-cyan-200 hover:bg-cyan-500/20 disabled:opacity-50">{openingDoc === 'compare' ? 'Opening both files…' : 'Compare FRONT + SELFIE on one screen'}</button></div>}
                 {other && <div className="sm:col-span-2">{renderDoc(other, 'LATEST OTHER DOCUMENT')}</div>}
               </div>;
             })()}
@@ -246,6 +281,14 @@ export const VerificationHub: React.FC = () => {
         </article>;
       })}
     </div> : <div className="rounded-2xl border border-slate-700 bg-slate-900 p-10 text-center text-slate-400"><CheckCircle2 className="mx-auto mb-3 text-emerald-400" size={30}/>{status === 'PENDING' ? 'No active verification requests.' : 'No verification records found.'}</div>}
+    {compareFiles && <div className="fixed inset-0 z-[125] flex items-center justify-center bg-black/90 p-2 sm:p-4" onMouseDown={e=>{if(e.target===e.currentTarget){compareFiles.forEach(file=>URL.revokeObjectURL(file.url));setCompareFiles(null);}}}>
+      <div className="flex h-[96vh] w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3"><div><h3 className="text-sm font-bold text-white">KYC comparison — Front + Selfie</h3><p className="text-xs text-slate-400">Both submitted files displayed side by side</p></div><button onClick={()=>{compareFiles.forEach(file=>URL.revokeObjectURL(file.url));setCompareFiles(null);}} className="rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-white">Close</button></div>
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 overflow-auto p-3 md:grid-cols-2">
+          {compareFiles.map((file,index)=><section key={file.url} className="flex min-h-[45vh] min-w-0 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-900"><div className="border-b border-slate-700 p-2"><p className="text-xs font-bold text-cyan-200">{index===0?'FRONT DOCUMENT':'KYC SELFIE'}</p><p className="truncate text-xs text-slate-400">{file.name}</p></div><div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-2">{file.mimeType.startsWith('image/')?<img src={file.url} alt={file.name} className="max-h-full max-w-full object-contain"/>:file.mimeType==='application/pdf'||file.name.toLowerCase().endsWith('.pdf')?<iframe title={file.name} src={file.url} className="h-full min-h-[60vh] w-full bg-white"/>:<p className="text-sm text-slate-300">Preview unavailable for this file type.</p>}</div><a href={file.url} download={file.name} className="m-2 rounded-lg bg-blue-600 px-3 py-2 text-center text-xs font-bold text-white">Download</a></section>)}
+        </div>
+      </div>
+    </div>}
     {previewFile && <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/85 p-2 sm:p-5" onMouseDown={e=>{if(e.target===e.currentTarget){URL.revokeObjectURL(previewFile.url);setPreviewFile(null);}}}>
       <div className="flex h-[94vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 shadow-2xl">
         <div className="flex items-center justify-between gap-3 border-b border-slate-700 px-4 py-3">
