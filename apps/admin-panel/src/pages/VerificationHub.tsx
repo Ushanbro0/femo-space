@@ -32,11 +32,14 @@ export const VerificationHub: React.FC = () => {
   const [messageText, setMessageText] = useState('');
   const [sendChat, setSendChat] = useState(true);
   const [sendNotification, setSendNotification] = useState(true);
+  const [requestVerification, setRequestVerification] = useState(false);
+  const [requestedType, setRequestedType] = useState<'EMAIL'|'PHONE'|'KYC'>('KYC');
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState('');
   const [messageSuccess, setMessageSuccess] = useState('');
   const [openingDoc, setOpeningDoc] = useState<string|null>(null);
   const [docError, setDocError] = useState('');
+  const [reviewingCard, setReviewingCard] = useState<string|null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -97,6 +100,8 @@ export const VerificationHub: React.FC = () => {
 
   const openDocument = async (doc: KycDocument) => {
     setOpeningDoc(doc._id); setDocError('');
+    // Open a tab synchronously from the click event; opening only after fetch is blocked by mobile browsers.
+    const tab = window.open('about:blank', '_blank');
     try {
       const response = await fetch(`${API_BASE_URL}/kyc/admin/document/${doc._id}`, { headers: authHeaders() });
       if (!response.ok) {
@@ -105,10 +110,10 @@ export const VerificationHub: React.FC = () => {
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
-      const tab = window.open(url, '_blank', 'noopener,noreferrer');
-      if (!tab) { const link = document.createElement('a'); link.href = url; link.download = doc.originalName || 'verification-file'; link.click(); }
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { setDocError(e instanceof Error ? e.message : 'Unable to open file'); }
+      if (tab) { tab.location.href = url; }
+      else { const link = document.createElement('a'); link.href = url; link.download = doc.originalName || 'verification-file'; link.click(); }
+      window.setTimeout(() => URL.revokeObjectURL(url), 5 * 60 * 1000);
+    } catch (e) { if (tab && !tab.closed) tab.close(); setDocError(e instanceof Error ? e.message : 'Unable to open file'); }
     finally { setOpeningDoc(null); }
   };
 
@@ -116,16 +121,50 @@ export const VerificationHub: React.FC = () => {
     if (!messageCard) return;
     setSending(true); setMessageError(''); setMessageSuccess('');
     try {
-      const response = await fetch(`${API_BASE_URL}/admin/users/${messageCard.userId}/verification-contact`, {
-        method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: messageText, sendChat, sendNotification }),
+      let requestResult: any = null;
+      if (requestVerification) {
+        const requestResponse = await fetch(`${API_BASE_URL}/admin/users/${messageCard.userId}/verification-request`, {
+          method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ verificationType: requestedType, reason: messageText.trim() }),
+        });
+        requestResult = await requestResponse.json().catch(() => ({}));
+        if (!requestResponse.ok) throw new Error(requestResult.message || `Verification request failed (${requestResponse.status})`);
+      }
+      let contactResult: any = null;
+      if (sendChat || sendNotification) {
+        const response = await fetch(`${API_BASE_URL}/admin/users/${messageCard.userId}/verification-contact`, {
+          method: 'POST', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message: messageText, sendChat, sendNotification }),
+        });
+        contactResult = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(contactResult.message || `Message could not be sent (${response.status})`);
+      }
+      const sent = [];
+      if (requestResult) sent.push(requestedType + ' verification requested');
+      if (contactResult?.sentChat) sent.push('official chat');
+      if (contactResult?.sentNotification) sent.push('user notification');
+      setMessageSuccess('Successfully sent to ' + userName(messageCard.user) + ': ' + sent.join(' + ') + '.');
+      setMessageText('');
+      await load();
+    } catch (e) { setMessageError(e instanceof Error ? e.message : 'Unable to send request or message'); }
+    finally { setSending(false); }
+  };
+
+  const reviewVerification = async (card: Card, decision: 'APPROVE'|'REJECT') => {
+    const reason = window.prompt(decision === 'REJECT' ? 'Enter rejection reason for the user:' : 'Optional approval note:', '') || '';
+    if (decision === 'REJECT' && !reason.trim()) return;
+    if (!window.confirm(`Are you sure you want to ${decision.toLowerCase()} this ${card.type} verification?`)) return;
+    setReviewingCard(card.key); setError('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/admin/users/${card.userId}/verification-review`, {
+        method: 'PATCH', headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ verificationType: card.type, decision, reason }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || `Message could not be sent (${response.status})`);
-      setMessageSuccess('Sent successfully to ' + userName(messageCard.user) + (result.sentChat && result.sentNotification ? ' by official chat and notification.' : result.sentChat ? ' by official chat.' : ' by notification.'));
-      setMessageText('');
-    } catch (e) { setMessageError(e instanceof Error ? e.message : 'Unable to send message'); }
-    finally { setSending(false); }
+      if (!response.ok) throw new Error(result.message || `Review failed (${response.status})`);
+      await load();
+    } catch (e) { setError(e instanceof Error ? e.message : 'Unable to review verification'); }
+    finally { setReviewingCard(null); }
   };
 
   return <div className="space-y-6 animate-fade-in pb-16">
@@ -157,8 +196,8 @@ export const VerificationHub: React.FC = () => {
             <span className={`rounded-full px-3 py-1 text-xs font-bold ${['PENDING','DOCUMENTS_SUBMITTED','ADDITIONAL_DOCUMENTS_REQUESTED','IN_REVIEW','REQUIRES_RESUBMISSION'].includes(card.status) ? 'bg-amber-500/15 text-amber-200' : card.status === 'APPROVED' || card.status === 'VERIFIED' ? 'bg-emerald-500/15 text-emerald-200' : 'bg-rose-500/15 text-rose-200'}`}>{card.status}</span>
           </div>
           {card.reason && <p className="mt-3 rounded-lg bg-slate-800/70 p-3 text-sm text-slate-300">Request / review note: {card.reason}</p>}
-          {card.type === 'KYC' && <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950/60 p-3">
-            <div className="mb-2 flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-white">Submitted verification files ({docs.length})</h4><span className="text-xs text-slate-500">KYC status: {card.kyc?.status || card.status}</span></div>
+          {(docs.length > 0 || card.type === 'KYC') && <div className="mt-4 rounded-xl border border-slate-700 bg-slate-950/60 p-3">
+            <div className="mb-2 flex items-center justify-between gap-2"><h4 className="text-sm font-bold text-white">Submitted images / files ({docs.length})</h4><span className="text-xs text-slate-500">KYC status: {card.kyc?.status || card.status}</span></div>
             {docs.length ? <div className="grid gap-2 sm:grid-cols-2">
               {docs.map(doc => <div key={doc._id} className="flex items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-900 p-3">
                 <div className="flex min-w-0 items-center gap-2"><span className="rounded-lg bg-blue-500/10 p-2 text-blue-300">{doc.mimeType?.startsWith('image/') ? <ImageIcon size={17}/> : <FileText size={17}/>}</span><div className="min-w-0"><p className="truncate text-xs font-semibold text-white">{doc.originalName || doc.type}</p><p className="text-[11px] text-slate-400">{doc.type} · {doc.status || 'UPLOADED'} · {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleString() : 'Date unavailable'}</p></div></div>
@@ -171,7 +210,8 @@ export const VerificationHub: React.FC = () => {
             <p className="text-xs text-slate-500">Updated / requested: {card.createdAt ? new Date(card.createdAt).toLocaleString() : 'Date unavailable'}</p>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => openUser(card)} className="inline-flex items-center gap-2 rounded-lg border border-slate-600 px-3 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800"><UserRound size={14}/>User Manager</button>
-              <button onClick={() => { setMessageCard(card); setMessageText(''); setMessageError(''); setMessageSuccess(''); setSendChat(true); setSendNotification(true); }} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500"><MessageSquare size={14}/>Contact user</button>
+              {['PENDING','DOCUMENTS_SUBMITTED','ADDITIONAL_DOCUMENTS_REQUESTED','IN_REVIEW','REQUIRES_RESUBMISSION'].includes(card.status) && <><button onClick={() => void reviewVerification(card, 'APPROVE')} disabled={reviewingCard === card.key} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">{reviewingCard === card.key ? 'Saving…' : 'Approve'}</button><button onClick={() => void reviewVerification(card, 'REJECT')} disabled={reviewingCard === card.key} className="rounded-lg bg-rose-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Reject</button></>}
+              <button onClick={() => { setMessageCard(card); setMessageText(''); setMessageError(''); setMessageSuccess(''); setSendChat(true); setSendNotification(true); setRequestVerification(false); setRequestedType(card.type); }} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500"><MessageSquare size={14}/>Contact user</button>
             </div>
           </div>
         </article>;
@@ -183,13 +223,17 @@ export const VerificationHub: React.FC = () => {
         <label className="mb-2 block text-xs font-bold text-slate-300">Message</label>
         <textarea value={messageText} onChange={e=>setMessageText(e.target.value)} rows={6} maxLength={5000} placeholder="Type any verification request, explanation, or message for this user…" className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white outline-none focus:border-blue-500"/>
         <p className="mt-1 text-right text-[11px] text-slate-500">{messageText.length}/5000</p>
+        <div className="mt-3 rounded-lg border border-slate-700 p-3">
+          <label className="flex items-center gap-2 text-sm font-semibold text-slate-200"><input type="checkbox" checked={requestVerification} onChange={e=>setRequestVerification(e.target.checked)} className="accent-blue-500"/> Request / reopen a verification method</label>
+          {requestVerification && <div className="mt-3"><label className="mb-1 block text-xs text-slate-400">Verification method to request</label><select value={requestedType} onChange={e=>setRequestedType(e.target.value as 'EMAIL'|'PHONE'|'KYC')} className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2 text-sm text-white"><option value="EMAIL">Email verification</option><option value="PHONE">Phone verification</option><option value="KYC">KYC / identity verification</option></select></div>}
+        </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
           <label className="flex items-center gap-2 rounded-lg border border-slate-700 p-3 text-sm text-slate-200"><input type="checkbox" checked={sendChat} onChange={e=>setSendChat(e.target.checked)} className="accent-blue-500"/><MessageSquare size={15}/> Send to official chat</label>
           <label className="flex items-center gap-2 rounded-lg border border-slate-700 p-3 text-sm text-slate-200"><input type="checkbox" checked={sendNotification} onChange={e=>setSendNotification(e.target.checked)} className="accent-blue-500"/><Bell size={15}/> Send user notification</label>
         </div>
         {messageError && <p className="mt-3 rounded-lg bg-rose-500/10 p-3 text-sm text-rose-200">{messageError}</p>}
         {messageSuccess && <p className="mt-3 rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-200">{messageSuccess}</p>}
-        <div className="mt-5 flex justify-end gap-2"><button onClick={()=>setMessageCard(null)} disabled={sending} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold text-slate-200">Close</button><button onClick={()=>void sendMessage()} disabled={sending||!messageText.trim()||(!sendChat&&!sendNotification)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><Send size={15}/>{sending?'Sending…':'Send message'}</button></div>
+        <div className="mt-5 flex justify-end gap-2"><button onClick={()=>setMessageCard(null)} disabled={sending} className="rounded-lg border border-slate-600 px-4 py-2 text-sm font-bold text-slate-200">Close</button><button onClick={()=>void sendMessage()} disabled={sending||!messageText.trim()||(!requestVerification&&!sendChat&&!sendNotification)} className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-50"><Send size={15}/>{sending?'Sending…':'Send message'}</button></div>
       </div>
     </div>}
   </div>;
