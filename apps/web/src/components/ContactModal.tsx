@@ -72,7 +72,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ onClose }) => {
                                                 localStorage.setItem('pendingSupportAction', 'chat');
                                                 navigate('/auth/login');
                                             } else {
-                                                navigate('/chat?support=true');
+                                                navigate('/chat?channel=support&support=true');
                                             }
                                             onClose();
                                         } else if ((contact as any).action === 'community') {

@@ -76,18 +76,16 @@ export const Chat = () => {
     const initializeSupportChat = async () => {
         try {
             const supportChat = await chatService.createSupportChat();
-            if (supportChat) {
-                setChats(prev => {
-                    const exists = prev.find(c => c._id === supportChat._id);
-                    if (exists) return prev;
-                    return [supportChat, ...prev];
-                });
-                setSelectedChat(supportChat);
-                // Clear the URL parameter so it doesn't re-trigger
-                window.history.replaceState({}, '', '/chat');
+            if (!supportChat || supportChat.type !== 'support') {
+                throw new Error('The Support endpoint did not return a FemoSpace Support conversation.');
             }
+            setActiveTab('messages');
+            setChats(prev => [supportChat, ...prev.filter(chat => chat._id !== supportChat._id)]);
+            setSelectedChat(supportChat);
+            window.history.replaceState({}, '', '/chat');
         } catch (err) {
             console.error('Failed to initialize support chat:', err);
+            window.dispatchEvent(new CustomEvent('femo:chat-error', { detail: 'Could not open FemoSpace Support. Please refresh and try again.' }));
         }
     };
 
@@ -102,11 +100,11 @@ export const Chat = () => {
 
     // --- Chat Logic (Preserved) ---
     useEffect(() => {
+        const queryParams = new URLSearchParams(window.location.search);
+        const openSupport = queryParams.get('support') === 'true' || queryParams.get('channel') === 'support';
+        if (openSupport) setSelectedChat(null);
         fetchChats().then(() => {
-            const queryParams = new URLSearchParams(window.location.search);
-            if (queryParams.get('support') === 'true') {
-                initializeSupportChat();
-            }
+            if (openSupport) void initializeSupportChat();
         });
     }, []);
 
