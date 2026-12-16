@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, RefreshCw, Send, CheckCircle2, Clock3, UserRound } from 'lucide-react';
 import { API_BASE_URL, SOCKET_URL } from '../config';
-import { io, Socket } from 'socket.io-client';
+import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { adminAuthService } from '../services/adminAuth.service';
 
 type Request = { _id: string; participants?: Array<any>; supportMeta?: any; updatedAt?: string; lastMessage?: any };
-type SupportMessage = { _id: string; senderId: string; content: string; createdAt: string; status?: string };
+type SupportMessage = { _id: string; chatId?: string; senderId: string; content: string; createdAt: string; status?: string };
 
 export const LiveSupportInbox: React.FC = () => {
   const [requests, setRequests] = useState<Request[]>([]);
