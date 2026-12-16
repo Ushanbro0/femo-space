@@ -61,6 +61,11 @@ export const chatService = {
         await api.post(`/chat/${chatId}/seen`);
     },
 
+    getSupportAvailability: async (): Promise<{ online: boolean; onlineAgents: number }> => {
+        const response = await api.get('/chat/support/availability');
+        return response.data;
+    },
+
     createSupportChat: async (): Promise<Chat> => {
         const response = await api.post('/chat/support');
         return response.data;
