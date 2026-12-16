@@ -65,7 +65,7 @@ export const LiveSupportInbox: React.FC = () => {
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [selected?._id, loadMessages]);
+  }, [selected?._id, selected?.supportMeta?.assignedAdminId, loadMessages]);
 
   const accept = async (item: Request) => {
     setBusy(true); setError('');
