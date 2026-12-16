@@ -132,8 +132,8 @@ export const Chat = () => {
 
         socket.on('new_message', (message: Message) => {
             if (selectedChat && message.chatId === selectedChat._id) {
-                setMessages(prev => [...prev, message]);
-                chatService.markAsSeen(selectedChat._id);
+                setMessages(prev => prev.some(existing => existing._id === message._id) ? prev : [...prev, message]);
+                void chatService.markAsSeen(selectedChat._id);
             } else {
                 updateChatLastMessage(message);
             }
@@ -226,6 +226,33 @@ export const Chat = () => {
             console.error('Fetch Messages Error:', err);
         }
     };
+
+    // Support replies are also reconciled from the persisted message history.
+    // This recovers replies if a Socket.IO event is missed during mobile reconnects.
+    useEffect(() => {
+        if (!selectedChat || !['support', 'account-center'].includes(selectedChat.type)) return;
+        let active = true;
+        const syncPersistedMessages = async () => {
+            try {
+                const latest = await chatService.getMessages(selectedChat._id);
+                if (!active || !Array.isArray(latest)) return;
+                const ordered = [...latest].reverse();
+                setMessages(previous => {
+                    const byId = new Map<string, Message>();
+                    for (const item of previous) byId.set(item._id, item);
+                    for (const item of ordered) byId.set(item._id, item);
+                    return Array.from(byId.values()).sort((a, b) =>
+                        new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+                    ).slice(-100);
+                });
+            } catch (error) {
+                console.warn('Support message sync failed; will retry:', error);
+            }
+        };
+        void syncPersistedMessages();
+        const timer = window.setInterval(() => void syncPersistedMessages(), 3000);
+        return () => { active = false; window.clearInterval(timer); };
+    }, [selectedChat?._id, selectedChat?.type]);
 
     const submitLiveSupportRequest = async () => {
         if (!selectedChat || selectedChat.type !== 'support') return;
