@@ -28,6 +28,7 @@ export const canAccessAdminPath = (admin: AdminUser | null, path: string): boole
   const leadershipRoles: AdminRoleType[] = [AdminRole.MANAGER_1, AdminRole.MANAGER_2, AdminRole.CEO, AdminRole.ADMIN, AdminRole.MANAGER];
   if (leadershipRoles.includes(admin.role)) return true;
   if (path === '/' || path === '/inbox') return true;
+  if (path === '/support' || path.startsWith('/support/')) return [AdminRole.SUPPORT_AGENT, AdminRole.ADMIN, AdminRole.MANAGER, AdminRole.MANAGER_1, AdminRole.MANAGER_2, AdminRole.CEO].includes(admin.role);
   const department = (admin.department || '').toLowerCase();
   const access: Record<string, string[]> = {
     '/users': ['customer support', 'trust & safety', 'trust and safety', 'operations'],
