@@ -14,7 +14,7 @@ export interface Participant {
 export interface Chat {
     _id: string;
     participants: Participant[];
-    type: 'direct' | 'group' | 'channel' | 'page' | 'business' | 'ai' | 'support';
+    type: 'direct' | 'group' | 'channel' | 'page' | 'business' | 'ai' | 'support' | 'account-center';
     name?: string;
     avatar?: string;
     description?: string;
