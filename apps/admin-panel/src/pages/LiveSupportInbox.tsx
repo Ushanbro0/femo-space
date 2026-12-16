@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageCircle, RefreshCw, Send, CheckCircle2, Clock3 } from 'lucide-react';
+import { MessageCircle, RefreshCw, Send, CheckCircle2, Clock3, XCircle, HelpCircle } from 'lucide-react';
 import { API_BASE_URL, SOCKET_URL } from '../config';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
@@ -83,11 +83,27 @@ export const LiveSupportInbox: React.FC = () => {
     finally { setBusy(false); }
   };
 
-  const resolve = async () => {
+  const confirmCompletion = async () => {
     if (!selected) return;
-    setBusy(true);
-    try { await call('/admin/support/' + selected._id + '/resolve', { method: 'POST' }); setSelected(null); await loadQueue(); }
-    catch (e: any) { setError(e.message || 'Could not resolve request'); }
+    setBusy(true); setError('');
+    try { await call('/admin/support/' + selected._id + '/confirm-completion', { method: 'POST' }); await loadMessages(selected._id); await loadQueue(); }
+    catch (e: any) { setError(e.message || 'Could not ask whether more help is needed'); }
+    finally { setBusy(false); }
+  };
+
+  const submitSupport = async () => {
+    if (!selected || !window.confirm('Submit and close this support conversation?')) return;
+    setBusy(true); setError('');
+    try { await call('/admin/support/' + selected._id + '/submit-support', { method: 'POST' }); setSelected(null); setMessages([]); await loadQueue(); }
+    catch (e: any) { setError(e.message || 'Could not submit support'); }
+    finally { setBusy(false); }
+  };
+
+  const rejectSupport = async () => {
+    if (!selected || !window.confirm('Reject and close this support conversation?')) return;
+    setBusy(true); setError('');
+    try { await call('/admin/support/' + selected._id + '/reject', { method: 'POST' }); setSelected(null); setMessages([]); await loadQueue(); }
+    catch (e: any) { setError(e.message || 'Could not reject support request'); }
     finally { setBusy(false); }
   };
 
@@ -122,7 +138,12 @@ export const LiveSupportInbox: React.FC = () => {
         {!selected ? <div className="m-auto p-8 text-center text-slate-500"><MessageCircle className="mx-auto mb-3" size={34}/><p>Select a request to view the conversation.</p></div> : <>
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-4">
             <div className="flex items-center gap-3"><img src={user(selected)?.profile?.avatarUrl || '/icons/Favicon.png'} alt="" onError={event => { event.currentTarget.src = '/icons/Favicon.png'; }} className="h-12 w-12 rounded-full border border-slate-700 object-cover"/><div><h2 className="font-bold">{[user(selected)?.profile?.firstName,user(selected)?.profile?.lastName].filter(Boolean).join(' ') || user(selected)?.username || 'FemoSpace user'}</h2><p className="text-xs text-slate-400">{selected.supportMeta?.liveAgentTopic || 'Support request'}</p></div></div>
-            <div className="flex gap-2"><button disabled={busy || selected.supportMeta?.liveAgentState !== 'queued'} onClick={() => accept(selected)} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Accept support</button><button disabled={busy} onClick={resolve} className="flex items-center gap-1 rounded-xl border border-emerald-700 px-3 py-2 text-xs text-emerald-300"><CheckCircle2 size={14}/> Resolve</button></div>
+            <div className="flex flex-wrap gap-2">
+              <button disabled={busy || selected.supportMeta?.liveAgentState !== 'queued'} onClick={() => accept(selected)} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Accept support</button>
+              <button disabled={busy || selected.supportMeta?.liveAgentState !== 'assigned'} onClick={confirmCompletion} className="flex items-center gap-1 rounded-xl border border-amber-700 px-3 py-2 text-xs text-amber-300 disabled:opacity-50"><HelpCircle size={14}/> Confirm completion</button>
+              <button disabled={busy || selected.supportMeta?.liveAgentState !== 'assigned'} onClick={submitSupport} className="flex items-center gap-1 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white disabled:opacity-50"><CheckCircle2 size={14}/> Submit support</button>
+              <button disabled={busy || selected.supportMeta?.liveAgentState !== 'assigned'} onClick={rejectSupport} className="flex items-center gap-1 rounded-xl border border-rose-700 px-3 py-2 text-xs text-rose-300 disabled:opacity-50"><XCircle size={14}/> Reject</button>
+            </div>
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {messages.map(message => <div key={message._id} className={'max-w-[85%] rounded-2xl p-3 text-sm ' + (String(message.senderId) === String(selected.supportMeta?.assignedAdminId) ? 'ml-auto bg-blue-600 text-white' : 'bg-slate-800 text-slate-100')}><p className="whitespace-pre-wrap">{message.content}</p><p className="mt-1 text-right text-[10px] opacity-60">{message.createdAt ? new Date(message.createdAt).toLocaleString() : ''}</p></div>)}
