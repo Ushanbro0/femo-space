@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle, RefreshCw, Send, CheckCircle2, Clock3, UserRound } from 'lucide-react';
-import { API_BASE_URL } from '../config';
+import { API_BASE_URL, SOCKET_URL } from '../config';
+import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { adminAuthService } from '../services/adminAuth.service';
 
 type Request = { _id: string; participants?: Array<any>; supportMeta?: any; updatedAt?: string; lastMessage?: any };
-type SupportMessage = { _id: string; senderId: string; content: string; createdAt: string; status?: string };
+type SupportMessage = { _id: string; chatId?: string; senderId: string; content: string; createdAt: string; status?: string };
 
 export const LiveSupportInbox: React.FC = () => {
   const [requests, setRequests] = useState<Request[]>([]);
@@ -13,6 +15,7 @@ export const LiveSupportInbox: React.FC = () => {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const socketRef = useRef<Socket | null>(null);
 
   const call = useCallback(async (path: string, init: RequestInit = {}) => {
     const token = adminAuthService.getToken();
@@ -47,9 +50,22 @@ export const LiveSupportInbox: React.FC = () => {
   useEffect(() => {
     if (!selected?._id) { setMessages([]); return; }
     void loadMessages(selected._id);
-    const id = window.setInterval(() => loadMessages(selected._id), 2500);
-    return () => window.clearInterval(id);
-  }, [selected?._id, loadMessages]);
+    const id = window.setInterval(() => loadMessages(selected._id), 10000);
+    const token = adminAuthService.getToken();
+    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket', 'polling'], reconnection: true });
+    socketRef.current = socket;
+    socket.on('connect', () => socket.emit('join_chat', { chatId: selected._id }));
+    socket.on('new_message', (message: SupportMessage) => {
+      if (String(message.chatId || selected._id) !== selected._id) return;
+      setMessages(previous => previous.some(item => item._id === message._id) ? previous : [...previous, message]);
+    });
+    return () => {
+      window.clearInterval(id);
+      socket.off('new_message');
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+    };
+  }, [selected?._id, selected?.supportMeta?.assignedAdminId, loadMessages]);
 
   const accept = async (item: Request) => {
     setBusy(true); setError('');
