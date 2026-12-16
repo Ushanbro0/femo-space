@@ -74,13 +74,20 @@ export const ChatMain: React.FC<ChatMainProps> = ({
         } catch (error) { console.error('Voice recording failed', error); alert('Microphone access failed. Please allow microphone permission and try again.'); }
     };
 
+    const latestMessageId = messages.length
+        ? String(messages[messages.length - 1]._id || messages.length)
+        : '';
+
     const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     };
 
+    // Only follow the conversation when the selected chat changes or a genuinely
+    // new last message arrives. Typing indicators, polling/reconciliation renders,
+    // reactions, and other state updates must never pull the reader away from history.
     useEffect(() => {
         scrollToBottom();
-    }, [messages, typingUser]);
+    }, [selectedChat?._id, latestMessageId]);
 
     const getOtherParticipant = (chat: Chat) => {
         if (!chat.participants) return {} as Participant;
