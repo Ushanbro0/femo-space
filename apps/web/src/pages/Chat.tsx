@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSocket } from '../contexts/SocketContext';
 import { chatService, Chat as ChatType, Message } from '../services/chat.service';
 import Peer from 'simple-peer';
-import { MessageSquare, Bot, Camera } from 'lucide-react';
+import { MessageSquare, Bot, Camera, Headset } from 'lucide-react';
 
 // Components
 import { ChatSidebar } from '../components/chat/ChatSidebar';
@@ -34,6 +34,10 @@ export const Chat = () => {
     const selectedOtherUserId = String(selectedOtherParticipant?._id || selectedOtherParticipant?.id || selectedOtherParticipant?.userId || '');
     const [menuDialog, setMenuDialog] = useState<{ title: string; message: string; confirmLabel: string; run: () => Promise<void> } | null>(null);
     const [menuNotice, setMenuNotice] = useState('');
+    const [showLiveSupportDialog, setShowLiveSupportDialog] = useState(false);
+    const [liveSupportTopic, setLiveSupportTopic] = useState('Technical issue');
+    const [liveSupportNotice, setLiveSupportNotice] = useState('');
+    const [liveSupportBusy, setLiveSupportBusy] = useState(false);
 
     // Call State
     const [callData, setCallData] = useState<{
@@ -212,6 +216,24 @@ export const Chat = () => {
             setMessages((data || []).reverse());
         } catch (err) {
             console.error('Fetch Messages Error:', err);
+        }
+    };
+
+    const submitLiveSupportRequest = async () => {
+        if (!selectedChat || selectedChat.type !== 'support') return;
+        setLiveSupportBusy(true);
+        try {
+            const result = await chatService.requestLiveSupport(selectedChat._id, liveSupportTopic);
+            setShowLiveSupportDialog(false);
+            setLiveSupportNotice(result.showLiveAgentOffer
+                ? 'Your request is queued. You have requested a live agent more than five times; a human-support option is now available.'
+                : 'Your request has been added to the Live Support queue. An agent can respond when assigned.');
+            window.setTimeout(() => setLiveSupportNotice(''), 6000);
+        } catch (error) {
+            setLiveSupportNotice(error instanceof Error ? error.message : 'Could not create a live support request.');
+            window.setTimeout(() => setLiveSupportNotice(''), 5000);
+        } finally {
+            setLiveSupportBusy(false);
         }
     };
 
@@ -471,6 +493,21 @@ export const Chat = () => {
                 </div>
             </div>
 
+            {selectedChat?.type === 'support' && activeTab === 'messages' && (
+                <div className="flex shrink-0 items-center justify-between gap-3 border-b border-blue-100 bg-blue-50 px-3 py-2 dark:border-blue-900/40 dark:bg-blue-950/30 sm:px-5">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <img src="/icons/Favicon.png" alt="FemoSpace" className="h-7 w-7 shrink-0 object-contain" />
+                        <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-gray-900 dark:text-white">FemoSpace Support</p>
+                            <p className="text-[11px] font-medium text-emerald-600">Online</p>
+                        </div>
+                    </div>
+                    <button type="button" onClick={() => setShowLiveSupportDialog(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">
+                        <Headset size={15} /> Request live agent
+                    </button>
+                </div>
+            )}
+
             {/* Content Area */}
             <div className="flex-1 min-h-0 min-w-0 w-full relative overflow-hidden">
                 {/* Messages Tab (Always Mounted but Hidden) */}
@@ -525,6 +562,23 @@ export const Chat = () => {
                 )}
             </div>
 
+            {showLiveSupportDialog && (
+                <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 p-4" onMouseDown={event => { if (event.target === event.currentTarget) setShowLiveSupportDialog(false); }}>
+                    <section role="dialog" aria-modal="true" aria-labelledby="live-support-title" className="w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl dark:border-gray-700 dark:bg-[#111827]">
+                        <h3 id="live-support-title" className="text-lg font-bold text-gray-900 dark:text-white">Connect to FemoSpace Support</h3>
+                        <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">Choose the topic so the right support team can help you.</p>
+                        <label htmlFor="live-support-topic" className="mt-4 block text-sm font-semibold text-gray-700 dark:text-gray-200">What do you need help with?</label>
+                        <select id="live-support-topic" value={liveSupportTopic} onChange={event => setLiveSupportTopic(event.target.value)} className="mt-2 w-full rounded-xl border border-gray-300 bg-white px-3 py-3 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+                            {['Account access', 'Payments and VIP', 'Verification and KYC', 'Profile and settings', 'Safety and reports', 'Technical issue', 'Other'].map(topic => <option key={topic} value={topic}>{topic}</option>)}
+                        </select>
+                        <div className="mt-5 flex justify-end gap-2">
+                            <button type="button" onClick={() => setShowLiveSupportDialog(false)} className="rounded-xl px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800">Cancel</button>
+                            <button type="button" disabled={liveSupportBusy} onClick={() => void submitLiveSupportRequest()} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white disabled:opacity-60">{liveSupportBusy ? 'Sending…' : 'Submit request'}</button>
+                        </div>
+                    </section>
+                </div>
+            )}
+            {liveSupportNotice && <div role="status" className="fixed bottom-20 left-1/2 z-[130] max-w-[90vw] -translate-x-1/2 rounded-xl bg-gray-900 px-4 py-3 text-sm text-white shadow-xl">{liveSupportNotice}</div>}
             {menuDialog && <div className="fixed inset-0 z-[100] bg-black/55 flex items-center justify-center p-4" onMouseDown={event => { if (event.target === event.currentTarget) setMenuDialog(null); }}>
                 <section role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] border border-gray-200 dark:border-gray-700 shadow-2xl p-5">
                     <h3 className="text-lg font-bold text-gray-900 dark:text-white">{menuDialog.title}</h3>
