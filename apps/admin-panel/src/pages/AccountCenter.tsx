@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, MessageCircle, Send, UserRound } from 'lucide-react';
-import { API_BASE_URL } from '../config';
+import { API_BASE_URL, SOCKET_URL } from '../config';
+import { io } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
 import { adminAuthService } from '../services/adminAuth.service';
 
 type Member = { _id: string; username?: string; email?: string; femoId?: string; femoMail?: string; profile?: { firstName?: string; lastName?: string; avatarUrl?: string } };
-type Msg = { _id: string; senderId: string; content: string; createdAt: string };
+type Msg = { _id: string; chatId?: string; senderId: string; content: string; createdAt: string };
 
 export const AccountCenter: React.FC = () => {
   const [query, setQuery] = useState('');
@@ -15,6 +17,7 @@ export const AccountCenter: React.FC = () => {
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const socketRef = useRef<Socket | null>(null);
 
   const call = useCallback(async (path: string, init: RequestInit = {}) => {
     const token = adminAuthService.getToken();
@@ -47,7 +50,25 @@ export const AccountCenter: React.FC = () => {
     try { setMessages(await call('/admin/support/account-center/' + chatId + '/messages')); } catch (e: any) { setError(e.message || 'Could not refresh conversation'); }
   }, [chatId, call]);
 
-  useEffect(() => { if (!chatId) return; const timer = window.setInterval(refresh, 2500); return () => window.clearInterval(timer); }, [chatId, refresh]);
+  useEffect(() => {
+    if (!chatId) return;
+    void refresh();
+    const timer = window.setInterval(refresh, 10000);
+    const token = adminAuthService.getToken();
+    const socket = io(SOCKET_URL, { auth: { token }, transports: ['websocket', 'polling'], reconnection: true });
+    socketRef.current = socket;
+    socket.on('connect', () => socket.emit('join_chat', { chatId }));
+    socket.on('new_message', (message: Msg) => {
+      if (String(message.chatId || chatId) !== chatId) return;
+      setMessages(previous => previous.some(item => item._id === message._id) ? previous : [...previous, message]);
+    });
+    return () => {
+      window.clearInterval(timer);
+      socket.off('new_message');
+      socket.disconnect();
+      if (socketRef.current === socket) socketRef.current = null;
+    };
+  }, [chatId, refresh]);
 
   const send = async (event: React.FormEvent) => {
     event.preventDefault(); if (!chatId || !draft.trim()) return;
