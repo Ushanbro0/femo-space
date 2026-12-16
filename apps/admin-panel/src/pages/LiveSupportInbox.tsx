@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageCircle, RefreshCw, Send, CheckCircle2, Clock3, UserRound } from 'lucide-react';
+import { MessageCircle, RefreshCw, Send, CheckCircle2, Clock3 } from 'lucide-react';
 import { API_BASE_URL, SOCKET_URL } from '../config';
 import { io } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
