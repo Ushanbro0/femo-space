@@ -37,6 +37,14 @@ export const LiveSupportInbox: React.FC = () => {
 
   useEffect(() => { void loadQueue(); const id = window.setInterval(loadQueue, 8000); return () => window.clearInterval(id); }, [loadQueue]);
   useEffect(() => {
+    const heartbeat = () => { void call('/admin/support/presence', { method: 'POST', body: JSON.stringify({ online: true }) }).catch(() => undefined); };
+    heartbeat();
+    const id = window.setInterval(heartbeat, 20000);
+    const offline = () => { const token = adminAuthService.getToken(); if (token) void fetch(API_BASE_URL + '/admin/support/presence', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ online: false }) }); };
+    window.addEventListener('pagehide', offline);
+    return () => { window.clearInterval(id); window.removeEventListener('pagehide', offline); offline(); };
+  }, [call]);
+  useEffect(() => {
     if (!selected?._id) { setMessages([]); return; }
     void loadMessages(selected._id);
     const id = window.setInterval(() => loadMessages(selected._id), 2500);
