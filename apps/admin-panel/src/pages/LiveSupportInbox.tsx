@@ -29,6 +29,19 @@ export const LiveSupportInbox: React.FC = () => {
     return data;
   }, []);
 
+  // Normalize direct and enveloped API responses so the selected request always
+  // carries the canonical chat id and support state returned by the backend.
+  const unwrapPayload = (value: any): any => {
+    let current = value;
+    for (let i = 0; i < 5 && current && typeof current === 'object'; i += 1) {
+      if (current._id || current.success === true || current.status) return current;
+      const next = current.data ?? current.result ?? current.chat ?? current.request;
+      if (next === undefined || next === current) break;
+      current = next;
+    }
+    return current;
+  };
+
   const loadQueue = useCallback(async () => {
     const sequence = ++queueLoadSequence.current;
     try {
@@ -96,7 +109,7 @@ export const LiveSupportInbox: React.FC = () => {
 
   const accept = async (item: Request) => {
     setBusy(true); setError('');
-    try { const result = await call('/admin/support/' + item._id + '/accept', { method: 'POST' }); setSelected(result); await loadQueue(); }
+    try { const result = unwrapPayload(await call('/admin/support/' + item._id + '/accept', { method: 'POST' })); if (!result?._id || !result?.supportMeta) throw new Error(result?.message || 'The server did not return the accepted support conversation'); setSelected(result); await loadQueue(); }
     catch (e: any) { setError(e.message || 'Could not accept request'); }
     finally { setBusy(false); }
   };
@@ -121,7 +134,7 @@ export const LiveSupportInbox: React.FC = () => {
   const submitSupport = async () => {
     if (!selected) return;
     setBusy(true); setError('');
-    try { const chatId = selected._id; const result = await call('/admin/support/' + chatId + '/submit-support', { method: 'POST' }); if (!result?.success || result.status !== 'resolved') throw new Error(result?.message || 'The server did not confirm support completion'); queueLoadSequence.current += 1; setRequests(previous => previous.filter(item => item._id !== chatId)); setSelected(null); setMessages([]); await loadQueue(); }
+    try { const chatId = selected._id; const result = unwrapPayload(await call('/admin/support/' + chatId + '/submit-support', { method: 'POST' })); if (result?.success !== true || result?.status !== 'resolved' || result?.resolution !== 'submit') throw new Error(result?.message || 'The server did not confirm support completion'); queueLoadSequence.current += 1; setRequests(previous => previous.filter(item => item._id !== chatId)); setSelected(null); setMessages([]); await loadQueue(); }
     catch (e: any) { setError(e.message || 'Could not submit support'); }
     finally { setBusy(false); }
   };
@@ -129,7 +142,7 @@ export const LiveSupportInbox: React.FC = () => {
   const rejectSupport = async () => {
     if (!selected) return;
     setBusy(true); setError('');
-    try { const result = await call('/admin/support/' + selected._id + '/reject', { method: 'POST' }); if (!result?.success) throw new Error(result?.message || 'The server did not confirm support rejection'); setSelected(null); setMessages([]); await loadQueue(); }
+    try { const result = unwrapPayload(await call('/admin/support/' + selected._id + '/reject', { method: 'POST' })); if (result?.success !== true || result?.status !== 'resolved' || result?.resolution !== 'reject') throw new Error(result?.message || 'The server did not confirm support rejection'); setSelected(null); setMessages([]); await loadQueue(); }
     catch (e: any) { setError(e.message || 'Could not reject support request'); }
     finally { setBusy(false); }
   };
