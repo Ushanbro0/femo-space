@@ -66,6 +66,11 @@ export const chatService = {
         return response.data;
     },
 
+    confirmLiveSupport: async (chatId: string, consent: boolean) => {
+        const response = await api.post('/chat/support/live-request/confirm', { chatId, consent });
+        return response.data as { success: boolean; requestStatus: string; consent: boolean };
+    },
+
     requestLiveSupport: async (chatId: string, topic: string) => {
         const response = await api.post('/chat/support/live-request', { chatId, topic });
         return response.data as { requestCount: number; showLiveAgentOffer: boolean; requestStatus: string; topic: string };
