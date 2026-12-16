@@ -50,6 +50,7 @@ export const ChatSidebar: React.FC<ChatSidebarProps> = ({
     };
 
     const getChatImage = (chat: Chat) => {
+        if (chat.type === 'support' || chat.type === 'account-center') return '/icons/Favicon.png';
         if (chat.avatar) return chat.avatar;
         const other = getOtherParticipant(chat);
         return other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';

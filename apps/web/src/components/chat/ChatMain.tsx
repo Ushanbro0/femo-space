@@ -139,7 +139,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     const offlineLabel = (() => { if (!effectiveLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(effectiveLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
     const participantName = [other?.firstName || other?.profile?.firstName, other?.lastName || other?.profile?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
     const title = selectedChat.type === 'direct' ? participantName : (selectedChat.name || participantName);
-    const image = selectedChat.avatar || other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png';
+    const image = officialChannel ? '/icons/Favicon.png' : (selectedChat.avatar || other?.avatarUrl || other?.profile?.avatarUrl || other?.profileImage || other?.profilePicture || other?.avatar || '/icons/Favicon.png');
 
     return (
         <div className="flex-1 min-w-0 min-h-0 flex flex-col h-full w-full overflow-hidden bg-gray-50/30 dark:bg-[#080d1a] relative">

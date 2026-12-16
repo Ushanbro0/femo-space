@@ -48,7 +48,7 @@ export const LiveSupportInbox: React.FC = () => {
     return () => { window.clearInterval(id); window.removeEventListener('pagehide', offline); offline(); };
   }, [call]);
   useEffect(() => {
-    if (!selected?._id) { setMessages([]); return; }
+    if (!selected?._id || !selected.supportMeta?.assignedAdminId) { setMessages([]); return; }
     void loadMessages(selected._id);
     const id = window.setInterval(() => loadMessages(selected._id), 10000);
     const token = adminAuthService.getToken();
@@ -103,19 +103,26 @@ export const LiveSupportInbox: React.FC = () => {
         <div className="border-b border-slate-800 p-4"><h2 className="font-bold">Incoming requests <span className="ml-2 rounded-full bg-blue-500/20 px-2 py-1 text-xs text-blue-300">{requests.length}</span></h2></div>
         <div className="max-h-[65vh] overflow-y-auto">
           {requests.length === 0 && <div className="p-8 text-center text-sm text-slate-500"><Clock3 className="mx-auto mb-3"/>No pending live support requests.</div>}
-          {requests.map(item => <button key={item._id} onClick={() => setSelected(item)} className={'w-full border-b border-slate-800 p-4 text-left hover:bg-slate-800/70 ' + (selected?._id === item._id ? 'bg-slate-800' : '')}>
-            <div className="flex items-center justify-between gap-2"><span className="font-semibold">{[user(item)?.profile?.firstName,user(item)?.profile?.lastName].filter(Boolean).join(' ') || user(item)?.username || 'FemoSpace user'}</span><span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] text-amber-300">{item.supportMeta?.liveAgentState || 'queued'}</span></div>
-            <p className="mt-1 text-xs text-slate-400">{item.supportMeta?.liveAgentTopic || 'General support'}</p>
+          {requests.map(item => <div key={item._id} onClick={() => setSelected(item)} className={'w-full border-b border-slate-800 p-4 text-left hover:bg-slate-800/70 cursor-pointer ' + (selected?._id === item._id ? 'bg-slate-800' : '')}>
+            <div className="flex items-center gap-3">
+              <img src={user(item)?.profile?.avatarUrl || '/icons/Favicon.png'} alt="" onError={event => { event.currentTarget.src = '/icons/Favicon.png'; }} className="h-11 w-11 rounded-full border border-slate-700 object-cover"/>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2"><span className="truncate font-semibold">{[user(item)?.profile?.firstName,user(item)?.profile?.lastName].filter(Boolean).join(' ') || user(item)?.username || 'FemoSpace user'}</span><span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] text-amber-300">{item.supportMeta?.liveAgentState || 'queued'}</span></div>
+                <p className="mt-1 text-xs text-slate-400">@{user(item)?.username || 'user'} · {user(item)?.femoId || 'Femo ID unavailable'}</p>
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-slate-400">{user(item)?.email || user(item)?.femoMail || 'Contact details unavailable'}</p>
+            <p className="mt-1 text-xs text-slate-400">Topic: {item.supportMeta?.liveAgentTopic || 'Not specified'}</p>
             <p className="mt-2 truncate text-xs text-slate-500">{item.lastMessage?.text || 'Live agent requested'}</p>
-            {item.supportMeta?.assignedAdminId && <p className="mt-1 text-[10px] text-emerald-300">Assigned: {item.supportMeta.assignedAdminId}</p>}
-          </button>)}
+            <button type="button" disabled={busy || item.supportMeta?.liveAgentState !== 'queued'} onClick={event => { event.stopPropagation(); void accept(item); }} className="mt-3 w-full rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white shadow-lg shadow-blue-900/30 hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50">Accept support</button>
+          </div>)}
         </div>
       </section>
       <section className="flex min-h-[65vh] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
         {!selected ? <div className="m-auto p-8 text-center text-slate-500"><MessageCircle className="mx-auto mb-3" size={34}/><p>Select a request to view the conversation.</p></div> : <>
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-4">
-            <div className="flex items-center gap-3"><div className="rounded-xl bg-blue-500/15 p-3"><UserRound className="text-blue-300"/></div><div><h2 className="font-bold">{[user(selected)?.profile?.firstName,user(selected)?.profile?.lastName].filter(Boolean).join(' ') || user(selected)?.username || 'FemoSpace user'}</h2><p className="text-xs text-slate-400">{selected.supportMeta?.liveAgentTopic || 'Support request'}</p></div></div>
-            <div className="flex gap-2"><button disabled={busy || !!selected.supportMeta?.assignedAdminId} onClick={() => accept(selected)} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold disabled:opacity-50">Accept / Assign to me</button><button disabled={busy} onClick={resolve} className="flex items-center gap-1 rounded-xl border border-emerald-700 px-3 py-2 text-xs text-emerald-300"><CheckCircle2 size={14}/> Resolve</button></div>
+            <div className="flex items-center gap-3"><img src={user(selected)?.profile?.avatarUrl || '/icons/Favicon.png'} alt="" onError={event => { event.currentTarget.src = '/icons/Favicon.png'; }} className="h-12 w-12 rounded-full border border-slate-700 object-cover"/><div><h2 className="font-bold">{[user(selected)?.profile?.firstName,user(selected)?.profile?.lastName].filter(Boolean).join(' ') || user(selected)?.username || 'FemoSpace user'}</h2><p className="text-xs text-slate-400">{selected.supportMeta?.liveAgentTopic || 'Support request'}</p></div></div>
+            <div className="flex gap-2"><button disabled={busy || selected.supportMeta?.liveAgentState !== 'queued'} onClick={() => accept(selected)} className="rounded-xl bg-blue-600 px-4 py-3 text-sm font-extrabold text-white disabled:opacity-50">Accept support</button><button disabled={busy} onClick={resolve} className="flex items-center gap-1 rounded-xl border border-emerald-700 px-3 py-2 text-xs text-emerald-300"><CheckCircle2 size={14}/> Resolve</button></div>
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto p-4">
             {messages.map(message => <div key={message._id} className={'max-w-[85%] rounded-2xl p-3 text-sm ' + (String(message.senderId) === String(selected.supportMeta?.assignedAdminId) ? 'ml-auto bg-blue-600 text-white' : 'bg-slate-800 text-slate-100')}><p className="whitespace-pre-wrap">{message.content}</p><p className="mt-1 text-right text-[10px] opacity-60">{message.createdAt ? new Date(message.createdAt).toLocaleString() : ''}</p></div>)}
