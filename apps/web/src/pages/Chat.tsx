@@ -225,10 +225,16 @@ export const Chat = () => {
         try {
             const result = await chatService.requestLiveSupport(selectedChat._id, liveSupportTopic);
             setShowLiveSupportDialog(false);
-            setLiveSupportNotice(result.showLiveAgentOffer
-                ? 'Your request is queued. You have requested a live agent more than five times; a human-support option is now available.'
-                : 'Your request has been added to the Live Support queue. An agent can respond when assigned.');
-            window.setTimeout(() => setLiveSupportNotice(''), 6000);
+            if (result.showLiveAgentOffer && result.requestStatus === 'awaiting_consent') {
+                const consent = window.confirm('You have requested a human support agent more than five times. Do you agree to send this conversation and the selected topic to the FemoSpace Live Support team so an agent can contact you?');
+                const confirmation = await chatService.confirmLiveSupport(selectedChat._id, consent);
+                setLiveSupportNotice(confirmation.consent
+                    ? 'Your consent is recorded. Your request is now in the Live Support queue.'
+                    : 'No live-agent request was sent. You can continue with FemoSpace Support AI.');
+            } else {
+                setLiveSupportNotice('Your request has been added to the Live Support queue. An agent can respond when assigned.');
+            }
+            window.setTimeout(() => setLiveSupportNotice(''), 6500);
         } catch (error) {
             setLiveSupportNotice(error instanceof Error ? error.message : 'Could not create a live support request.');
             window.setTimeout(() => setLiveSupportNotice(''), 5000);
