@@ -227,6 +227,22 @@ export const Chat = () => {
         }
     };
 
+    // A completed/rejected live-support conversation is closed on the user's side too.
+    // Keep the final message visible briefly, then remove the closed conversation from the active chat list.
+    useEffect(() => {
+        if (!selectedChat || !['support', 'account-center'].includes(selectedChat.type)) return;
+        const completed = messages.some(message => ['support-submitted', 'support-rejected'].includes(String((message as any).metadata?.system || '')));
+        if (!completed) return;
+        const chatId = selectedChat._id;
+        const timer = window.setTimeout(() => {
+            setChats(previous => previous.filter(chat => chat._id !== chatId));
+            setSelectedChat(current => current?._id === chatId ? null : current);
+            setMessages([]);
+            void fetchChats();
+        }, 1400);
+        return () => window.clearTimeout(timer);
+    }, [selectedChat?._id, selectedChat?.type, messages]);
+
     // Support replies are also reconciled from the persisted message history.
     // This recovers replies if a Socket.IO event is missed during mobile reconnects.
     useEffect(() => {
