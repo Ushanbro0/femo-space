@@ -48,7 +48,7 @@ export const LiveSupportInbox: React.FC = () => {
     return () => { window.clearInterval(id); window.removeEventListener('pagehide', offline); offline(); };
   }, [call]);
   useEffect(() => {
-    if (!selected?._id) { setMessages([]); return; }
+    if (!selected?._id || !selected.supportMeta?.assignedAdminId) { setMessages([]); return; }
     void loadMessages(selected._id);
     const id = window.setInterval(() => loadMessages(selected._id), 10000);
     const token = adminAuthService.getToken();
