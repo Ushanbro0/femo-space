@@ -16,6 +16,7 @@ export const LiveSupportInbox: React.FC = () => {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const socketRef = useRef<Socket | null>(null);
+  const queueLoadSequence = useRef(0);
 
   const call = useCallback(async (path: string, init: RequestInit = {}) => {
     const token = adminAuthService.getToken();
@@ -29,8 +30,19 @@ export const LiveSupportInbox: React.FC = () => {
   }, []);
 
   const loadQueue = useCallback(async () => {
-    try { setRequests(await call('/admin/support/requests')); setError(''); }
-    catch (e: any) { setError(e.message || 'Unable to load live support queue'); }
+    const sequence = ++queueLoadSequence.current;
+    try {
+      const result = await call('/admin/support/requests');
+      if (sequence !== queueLoadSequence.current) return;
+      const activeRequests = (Array.isArray(result) ? result : []).filter((item: Request) =>
+        ['queued', 'assigned'].includes(String(item.supportMeta?.liveAgentState || '')) &&
+        item.supportMeta?.status !== 'resolved' && item.supportMeta?.liveRequestStatus !== 'resolved'
+      );
+      setRequests(activeRequests);
+      setError('');
+    } catch (e: any) {
+      if (sequence === queueLoadSequence.current) setError(e.message || 'Unable to load live support queue');
+    }
   }, [call]);
 
   const loadMessages = useCallback(async (chatId: string) => {
@@ -94,7 +106,7 @@ export const LiveSupportInbox: React.FC = () => {
   const submitSupport = async () => {
     if (!selected) return;
     setBusy(true); setError('');
-    try { const result = await call('/admin/support/' + selected._id + '/submit-support', { method: 'POST' }); if (!result?.success) throw new Error(result?.message || 'The server did not confirm support completion'); setSelected(null); setMessages([]); await loadQueue(); }
+    try { const chatId = selected._id; const result = await call('/admin/support/' + chatId + '/submit-support', { method: 'POST' }); if (!result?.success || result.status !== 'resolved') throw new Error(result?.message || 'The server did not confirm support completion'); queueLoadSequence.current += 1; setRequests(previous => previous.filter(item => item._id !== chatId)); setSelected(null); setMessages([]); await loadQueue(); }
     catch (e: any) { setError(e.message || 'Could not submit support'); }
     finally { setBusy(false); }
   };
