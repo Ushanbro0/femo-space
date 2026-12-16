@@ -92,17 +92,17 @@ export const LiveSupportInbox: React.FC = () => {
   };
 
   const submitSupport = async () => {
-    if (!selected || !window.confirm('Submit and close this support conversation?')) return;
+    if (!selected) return;
     setBusy(true); setError('');
-    try { await call('/admin/support/' + selected._id + '/submit-support', { method: 'POST' }); setSelected(null); setMessages([]); await loadQueue(); }
+    try { const result = await call('/admin/support/' + selected._id + '/submit-support', { method: 'POST' }); if (!result?.success) throw new Error(result?.message || 'The server did not confirm support completion'); setSelected(null); setMessages([]); await loadQueue(); }
     catch (e: any) { setError(e.message || 'Could not submit support'); }
     finally { setBusy(false); }
   };
 
   const rejectSupport = async () => {
-    if (!selected || !window.confirm('Reject and close this support conversation?')) return;
+    if (!selected) return;
     setBusy(true); setError('');
-    try { await call('/admin/support/' + selected._id + '/reject', { method: 'POST' }); setSelected(null); setMessages([]); await loadQueue(); }
+    try { const result = await call('/admin/support/' + selected._id + '/reject', { method: 'POST' }); if (!result?.success) throw new Error(result?.message || 'The server did not confirm support rejection'); setSelected(null); setMessages([]); await loadQueue(); }
     catch (e: any) { setError(e.message || 'Could not reject support request'); }
     finally { setBusy(false); }
   };
