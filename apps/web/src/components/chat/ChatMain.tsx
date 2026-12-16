@@ -133,6 +133,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
     }
 
     const other = getOtherParticipant(selectedChat);
+    const officialChannel = selectedChat.type === 'support' || selectedChat.type === 'account-center';
+    const displayOnline = officialChannel || isOtherOnline;
     const effectiveLastSeenAt = (otherUserId && lastSeenByUser[otherUserId]) || otherLastSeenAt;
     const offlineLabel = (() => { if (!effectiveLastSeenAt) return 'Offline'; const diff = Math.max(0, presenceNow - new Date(effectiveLastSeenAt).getTime()); const mins = Math.floor(diff / 60000); if (mins < 1) return 'Offline just now'; if (mins < 60) return `Offline ${mins}m ago`; const hours = Math.floor(mins / 60); if (hours < 24) return `Offline ${hours}h ago`; const days = Math.floor(hours / 24); return `Offline ${days}d ago`; })();
     const participantName = [other?.firstName || other?.profile?.firstName, other?.lastName || other?.profile?.lastName].filter(Boolean).join(' ').trim() || other?.displayName || other?.fullName || other?.username || other?.name || other?.femoId || 'FemoSpace user';
@@ -149,22 +151,22 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                     </button>
                     <button type="button" onClick={() => other?.username && navigate(`/profile/${encodeURIComponent(other.username)}`)} className="relative shrink-0" aria-label={`Open ${participantName} profile`}>
                         <img src={image} alt={participantName} onError={(event) => { event.currentTarget.src = '/icons/Favicon.png'; }} className="w-10 h-10 rounded-full object-cover border border-gray-200 dark:border-gray-700" />
-                        {isOtherOnline && <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full" />}
+                        {displayOnline && <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 border-2 border-white dark:border-gray-900 rounded-full" />}
                     </button>
                     <button type="button" onClick={() => other?.username && navigate(`/profile/${other.username}`)} className="text-left min-w-0">
                         <h2 className="font-bold dark:text-white leading-tight text-sm md:text-base flex items-center gap-1.5">{title}{other?.isVip && <UserBadge type="vip" size={16} />}{other?.isCreatorCertified && <UserBadge type="creator" size={16} />}</h2>
-                        <p className={`text-[11px] font-semibold flex items-center gap-1 ${isOtherOnline ? "text-green-500" : "text-gray-400"}`}>
-                            {typingUser ? <span className="animate-pulse">Typing...</span> : isOtherOnline ? <><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />Online</> : offlineLabel}
+                        <p className={`text-[11px] font-semibold flex items-center gap-1 ${displayOnline ? "text-green-500" : "text-gray-400"}`}>
+                            {typingUser ? <span className="animate-pulse">Typing...</span> : displayOnline ? <><span className="inline-block w-1.5 h-1.5 rounded-full bg-green-500" />Online</> : offlineLabel}
                         </p>
                     </button>
                 </div>
                 <div className="flex items-center gap-1 md:gap-2">
-                    <button onClick={() => onCall('voice')} className="p-2 md:p-2.5 text-gray-500 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all">
+                    {!officialChannel && <button onClick={() => onCall('voice')} className="p-2 md:p-2.5 text-gray-500 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all">
                         <Phone size={20} />
-                    </button>
-                    <button onClick={() => onCall('video')} className="p-2 md:p-2.5 text-gray-500 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all">
+                    </button>}
+                    {!officialChannel && <button onClick={() => onCall('video')} className="p-2 md:p-2.5 text-gray-500 hover:text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-xl transition-all">
                         <Video size={20} />
-                    </button>
+                    </button>}
                     <div className="relative">
                         <button type="button" aria-label="Chat options" aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(value => !value)} className="p-2 md:p-2.5 text-gray-500 hover:bg-gray-50 dark:hover:bg-gray-800/40 rounded-xl">
                             <MoreVertical size={20} />
@@ -216,7 +218,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                 <section role="dialog" aria-modal="true" aria-label="Chat information" className="w-full max-w-sm rounded-2xl bg-white dark:bg-[#111827] shadow-2xl p-5">
                     <div className="flex items-center justify-between mb-4"><h3 className="font-bold text-lg text-gray-900 dark:text-white">Chat information</h3><button type="button" onClick={() => setInfoOpen(false)} aria-label="Close chat information" className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800"><X size={18}/></button></div>
                     <div className="flex flex-col items-center text-center"><img src={image} alt="" className="w-16 h-16 rounded-full object-cover mb-3"/><p className="font-semibold text-gray-900 dark:text-white">{title}</p><p className="text-xs text-gray-500 mt-1 capitalize">{selectedChat.type} chat</p></div>
-                    <div className="mt-5 text-sm text-gray-600 dark:text-gray-300 space-y-2"><p><span className="font-semibold">Participant:</span> {participantName}</p><p><span className="font-semibold">Status:</span> {isOtherOnline ? 'Online' : offlineLabel}</p></div>
+                    <div className="mt-5 text-sm text-gray-600 dark:text-gray-300 space-y-2"><p><span className="font-semibold">Participant:</span> {participantName}</p><p><span className="font-semibold">Status:</span> {displayOnline ? 'Online' : offlineLabel}</p></div>
                 </section>
             </div>}
             {/* Input Area */}
