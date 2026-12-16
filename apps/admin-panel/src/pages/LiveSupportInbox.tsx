@@ -34,10 +34,25 @@ export const LiveSupportInbox: React.FC = () => {
     try {
       const result = await call('/admin/support/requests');
       if (sequence !== queueLoadSequence.current) return;
-      const activeRequests = (Array.isArray(result) ? result : []).filter((item: Request) =>
-        ['queued', 'assigned'].includes(String(item.supportMeta?.liveAgentState || '')) &&
-        item.supportMeta?.status !== 'resolved' && item.supportMeta?.liveRequestStatus !== 'resolved'
-      );
+      // Accept the response shapes used by both the raw controller and API envelopes.
+      const unwrap = (value: any): any[] => {
+        if (Array.isArray(value)) return value;
+        if (!value || typeof value !== 'object') return [];
+        for (const key of ['requests', 'items', 'chats', 'data', 'result']) {
+          if (value[key] !== undefined) {
+            const nested = unwrap(value[key]);
+            if (nested.length || Array.isArray(value[key])) return nested;
+          }
+        }
+        return [];
+      };
+      const activeRequests = unwrap(result).filter((item: Request) => {
+        const meta = item?.supportMeta || {};
+        const state = String(meta.liveAgentState || meta.liveRequestStatus || meta.status || '').toLowerCase();
+        // Keep queued, assigned, connected and legacy pending/requested chats visible.
+        // Only remove conversations that the server has explicitly marked terminal.
+        return !['resolved', 'rejected', 'closed', 'cancelled', 'canceled'].includes(state);
+      });
       setRequests(activeRequests);
       setError('');
     } catch (e: any) {
