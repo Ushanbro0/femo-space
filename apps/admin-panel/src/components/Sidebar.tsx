@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, Mail, MessageCircle, ShieldCheck, Settings, LogOut, Package, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet, Banknote, ClipboardList } from 'lucide-react';
+import { LayoutDashboard, Users, Mail, MessageCircle, Contact, ShieldCheck, Settings, LogOut, Package, BarChart3, Star, Cpu, ShieldAlert, Megaphone, Shield, UserCog, TrendingUp, AlertOctagon, Globe, Wallet, Banknote, ClipboardList } from 'lucide-react';
 import { useAdminAuth } from '../hooks/useAdminAuth';
 import { canAccessAdminPath } from '../services/adminAuth.service';
 
@@ -13,6 +13,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     { name: 'Personnel', path: '/staff', icon: <UserCog size={20} /> },
     { name: 'Admin Inbox', path: '/inbox', icon: <Mail size={20} /> },
     { name: 'Live Support Inbox', path: '/support', icon: <MessageCircle size={20} /> },
+    { name: 'Account Center', path: '/account-center', icon: <Contact size={20} /> },
     { name: 'User Management', path: '/users', icon: <Users size={20} /> },
     { name: 'Complaints', path: '/complaints', icon: <AlertOctagon size={20} /> },
     { name: 'Performance', path: '/performance', icon: <TrendingUp size={20} /> },
