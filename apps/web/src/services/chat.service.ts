@@ -66,6 +66,11 @@ export const chatService = {
         return response.data;
     },
 
+    requestLiveSupport: async (chatId: string, topic: string) => {
+        const response = await api.post('/chat/support/live-request', { chatId, topic });
+        return response.data as { requestCount: number; showLiveAgentOffer: boolean; requestStatus: string; topic: string };
+    },
+
     createGroup: async (data: { name: string; participants: string[]; description?: string }): Promise<Chat> => {
         const response = await api.post('/chat/group', data);
         return response.data;
