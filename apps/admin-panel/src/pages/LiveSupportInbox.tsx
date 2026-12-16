@@ -1,0 +1,113 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { MessageCircle, RefreshCw, Send, CheckCircle2, Clock3, UserRound } from 'lucide-react';
+import { API_BASE_URL } from '../config';
+import { adminAuthService } from '../services/adminAuth.service';
+
+type Request = { _id: string; participants?: Array<any>; supportMeta?: any; updatedAt?: string; lastMessage?: any };
+type SupportMessage = { _id: string; senderId: string; content: string; createdAt: string; status?: string };
+
+export const LiveSupportInbox: React.FC = () => {
+  const [requests, setRequests] = useState<Request[]>([]);
+  const [selected, setSelected] = useState<Request | null>(null);
+  const [messages, setMessages] = useState<SupportMessage[]>([]);
+  const [draft, setDraft] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const call = useCallback(async (path: string, init: RequestInit = {}) => {
+    const token = adminAuthService.getToken();
+    const response = await fetch(API_BASE_URL + path, {
+      ...init,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || ''), ...(init.headers || {}) },
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || 'Support service request failed');
+    return data;
+  }, []);
+
+  const loadQueue = useCallback(async () => {
+    try { setRequests(await call('/admin/support/requests')); setError(''); }
+    catch (e: any) { setError(e.message || 'Unable to load live support queue'); }
+  }, [call]);
+
+  const loadMessages = useCallback(async (chatId: string) => {
+    try { setMessages(await call('/admin/support/' + chatId + '/messages')); }
+    catch (e: any) { setError(e.message || 'Unable to load conversation'); }
+  }, [call]);
+
+  useEffect(() => { void loadQueue(); const id = window.setInterval(loadQueue, 8000); return () => window.clearInterval(id); }, [loadQueue]);
+  useEffect(() => {
+    const heartbeat = () => { void call('/admin/support/presence', { method: 'POST', body: JSON.stringify({ online: true }) }).catch(() => undefined); };
+    heartbeat();
+    const id = window.setInterval(heartbeat, 20000);
+    const offline = () => { const token = adminAuthService.getToken(); if (token) void fetch(API_BASE_URL + '/admin/support/presence', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify({ online: false }) }); };
+    window.addEventListener('pagehide', offline);
+    return () => { window.clearInterval(id); window.removeEventListener('pagehide', offline); offline(); };
+  }, [call]);
+  useEffect(() => {
+    if (!selected?._id) { setMessages([]); return; }
+    void loadMessages(selected._id);
+    const id = window.setInterval(() => loadMessages(selected._id), 2500);
+    return () => window.clearInterval(id);
+  }, [selected?._id, loadMessages]);
+
+  const accept = async (item: Request) => {
+    setBusy(true); setError('');
+    try { const result = await call('/admin/support/' + item._id + '/accept', { method: 'POST' }); setSelected(result); await loadQueue(); }
+    catch (e: any) { setError(e.message || 'Could not accept request'); }
+    finally { setBusy(false); }
+  };
+
+  const send = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!selected || !draft.trim()) return;
+    setBusy(true);
+    try { await call('/admin/support/' + selected._id + '/messages', { method: 'POST', body: JSON.stringify({ content: draft.trim() }) }); setDraft(''); await loadMessages(selected._id); }
+    catch (e: any) { setError(e.message || 'Could not send reply'); }
+    finally { setBusy(false); }
+  };
+
+  const resolve = async () => {
+    if (!selected) return;
+    setBusy(true);
+    try { await call('/admin/support/' + selected._id + '/resolve', { method: 'POST' }); setSelected(null); await loadQueue(); }
+    catch (e: any) { setError(e.message || 'Could not resolve request'); }
+    finally { setBusy(false); }
+  };
+
+  const user = (item: Request) => item.participants?.[0];
+  return <div className="min-h-screen p-4 text-slate-100 md:p-8">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div><p className="text-xs font-bold uppercase tracking-[.2em] text-blue-400">FemoSpace Support</p><h1 className="mt-1 text-3xl font-black">Live Support Inbox</h1><p className="mt-2 text-sm text-slate-400">Accept incoming requests and reply to users. Conversations refresh automatically.</p></div>
+      <button onClick={loadQueue} className="flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-3 text-sm"><RefreshCw size={16}/> Refresh queue</button>
+    </div>
+    {error && <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</div>}
+    <div className="grid min-h-[65vh] gap-5 lg:grid-cols-[340px_1fr]">
+      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+        <div className="border-b border-slate-800 p-4"><h2 className="font-bold">Incoming requests <span className="ml-2 rounded-full bg-blue-500/20 px-2 py-1 text-xs text-blue-300">{requests.length}</span></h2></div>
+        <div className="max-h-[65vh] overflow-y-auto">
+          {requests.length === 0 && <div className="p-8 text-center text-sm text-slate-500"><Clock3 className="mx-auto mb-3"/>No pending live support requests.</div>}
+          {requests.map(item => <button key={item._id} onClick={() => setSelected(item)} className={'w-full border-b border-slate-800 p-4 text-left hover:bg-slate-800/70 ' + (selected?._id === item._id ? 'bg-slate-800' : '')}>
+            <div className="flex items-center justify-between gap-2"><span className="font-semibold">{[user(item)?.profile?.firstName,user(item)?.profile?.lastName].filter(Boolean).join(' ') || user(item)?.username || 'FemoSpace user'}</span><span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] text-amber-300">{item.supportMeta?.liveAgentState || 'queued'}</span></div>
+            <p className="mt-1 text-xs text-slate-400">{item.supportMeta?.liveAgentTopic || 'General support'}</p>
+            <p className="mt-2 truncate text-xs text-slate-500">{item.lastMessage?.text || 'Live agent requested'}</p>
+            {item.supportMeta?.assignedAdminId && <p className="mt-1 text-[10px] text-emerald-300">Assigned: {item.supportMeta.assignedAdminId}</p>}
+          </button>)}
+        </div>
+      </section>
+      <section className="flex min-h-[65vh] flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/70">
+        {!selected ? <div className="m-auto p-8 text-center text-slate-500"><MessageCircle className="mx-auto mb-3" size={34}/><p>Select a request to view the conversation.</p></div> : <>
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 p-4">
+            <div className="flex items-center gap-3"><div className="rounded-xl bg-blue-500/15 p-3"><UserRound className="text-blue-300"/></div><div><h2 className="font-bold">{[user(selected)?.profile?.firstName,user(selected)?.profile?.lastName].filter(Boolean).join(' ') || user(selected)?.username || 'FemoSpace user'}</h2><p className="text-xs text-slate-400">{selected.supportMeta?.liveAgentTopic || 'Support request'}</p></div></div>
+            <div className="flex gap-2"><button disabled={busy || !!selected.supportMeta?.assignedAdminId} onClick={() => accept(selected)} className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold disabled:opacity-50">Accept / Assign to me</button><button disabled={busy} onClick={resolve} className="flex items-center gap-1 rounded-xl border border-emerald-700 px-3 py-2 text-xs text-emerald-300"><CheckCircle2 size={14}/> Resolve</button></div>
+          </header>
+          <div className="flex-1 space-y-3 overflow-y-auto p-4">
+            {messages.map(message => <div key={message._id} className={'max-w-[85%] rounded-2xl p-3 text-sm ' + (String(message.senderId) === String(selected.supportMeta?.assignedAdminId) ? 'ml-auto bg-blue-600 text-white' : 'bg-slate-800 text-slate-100')}><p className="whitespace-pre-wrap">{message.content}</p><p className="mt-1 text-right text-[10px] opacity-60">{message.createdAt ? new Date(message.createdAt).toLocaleString() : ''}</p></div>)}
+            {messages.length === 0 && <p className="text-center text-xs text-slate-500">No messages yet.</p>}
+          </div>
+          <form onSubmit={send} className="flex gap-2 border-t border-slate-800 p-4"><input value={draft} onChange={e => setDraft(e.target.value)} placeholder="Write a reply…" maxLength={5000} className="min-w-0 flex-1 rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm outline-none focus:border-blue-500"/><button disabled={busy || !draft.trim()} className="rounded-xl bg-blue-600 px-4 text-white disabled:opacity-50"><Send size={18}/></button></form>
+        </>}
+      </section>
+    </div>
+  </div>;
+};

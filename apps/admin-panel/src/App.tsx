@@ -21,6 +21,8 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminLogin } from './pages/Login';
 import { EmployeeManagement } from './pages/EmployeeManagement';
 import { AdminInbox } from './pages/AdminInbox';
+import { LiveSupportInbox } from './pages/LiveSupportInbox';
+import { AccountCenter } from './pages/AccountCenter';
 import { EmployeePerformance } from './pages/Performance';
 import { ComplaintsEscalation } from './pages/Complaints';
 import { StaffTasks } from './pages/StaffTasks';
@@ -50,6 +52,8 @@ function App() {
               <Route path="tasks" element={<StaffTasks />} />
               <Route path="staff" element={<EmployeeManagement />} />
               <Route path="inbox" element={<AdminInbox />} />
+              <Route path="support" element={<LiveSupportInbox />} />
+              <Route path="account-center" element={<AccountCenter />} />
               <Route path="users" element={<UserList />} />
               <Route path="kyc" element={<KYCModeration />} />
               <Route path="verifications" element={<VerificationHub />} />

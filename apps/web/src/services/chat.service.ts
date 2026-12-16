@@ -14,7 +14,7 @@ export interface Participant {
 export interface Chat {
     _id: string;
     participants: Participant[];
-    type: 'direct' | 'group' | 'channel' | 'page' | 'business' | 'ai' | 'support';
+    type: 'direct' | 'group' | 'channel' | 'page' | 'business' | 'ai' | 'support' | 'account-center';
     name?: string;
     avatar?: string;
     description?: string;
@@ -61,9 +61,24 @@ export const chatService = {
         await api.post(`/chat/${chatId}/seen`);
     },
 
+    getSupportAvailability: async (): Promise<{ online: boolean; onlineAgents: number }> => {
+        const response = await api.get('/chat/support/availability');
+        return response.data;
+    },
+
     createSupportChat: async (): Promise<Chat> => {
         const response = await api.post('/chat/support');
         return response.data;
+    },
+
+    confirmLiveSupport: async (chatId: string, consent: boolean) => {
+        const response = await api.post('/chat/support/live-request/confirm', { chatId, consent });
+        return response.data as { success: boolean; requestStatus: string; consent: boolean };
+    },
+
+    requestLiveSupport: async (chatId: string, topic: string) => {
+        const response = await api.post('/chat/support/live-request', { chatId, topic });
+        return response.data as { requestCount: number; showLiveAgentOffer: boolean; requestStatus: string; topic: string };
     },
 
     createGroup: async (data: { name: string; participants: string[]; description?: string }): Promise<Chat> => {
