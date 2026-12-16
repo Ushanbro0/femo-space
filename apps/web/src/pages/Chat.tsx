@@ -38,6 +38,7 @@ export const Chat = () => {
     const [liveSupportTopic, setLiveSupportTopic] = useState('Technical issue');
     const [liveSupportNotice, setLiveSupportNotice] = useState('');
     const [liveSupportBusy, setLiveSupportBusy] = useState(false);
+    const [supportAgentsOnline, setSupportAgentsOnline] = useState(false);
 
     // Call State
     const [callData, setCallData] = useState<{
@@ -89,6 +90,15 @@ export const Chat = () => {
             console.error('Failed to initialize support chat:', err);
         }
     };
+
+    useEffect(() => {
+        if (selectedChat?.type !== 'support') { setSupportAgentsOnline(false); return; }
+        let active = true;
+        const check = async () => { try { const status = await chatService.getSupportAvailability(); if (active) setSupportAgentsOnline(Boolean(status.online)); } catch { if (active) setSupportAgentsOnline(false); } };
+        void check();
+        const timer = window.setInterval(check, 20000);
+        return () => { active = false; window.clearInterval(timer); };
+    }, [selectedChat?._id, selectedChat?.type]);
 
     // --- Chat Logic (Preserved) ---
     useEffect(() => {
@@ -505,7 +515,7 @@ export const Chat = () => {
                         <img src="/icons/Favicon.png" alt="FemoSpace" className="h-7 w-7 shrink-0 object-contain" />
                         <div className="min-w-0">
                             <p className="truncate text-sm font-bold text-gray-900 dark:text-white">FemoSpace Support</p>
-                            <p className="text-[11px] font-medium text-emerald-600">Online</p>
+                            <p className={`text-[11px] font-medium ${supportAgentsOnline ? 'text-emerald-600' : 'text-amber-600'}`}>{supportAgentsOnline ? 'Live agent online' : 'AI available · agents offline'}</p>
                         </div>
                     </div>
                     <button type="button" onClick={() => setShowLiveSupportDialog(true)} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-700">
