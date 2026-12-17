@@ -135,7 +135,7 @@ export const Chat = () => {
                 setMessages(prev => prev.some(existing => existing._id === message._id) ? prev : [...prev, message]);
                 if (message.metadata?.system === 'support-submitted' || message.metadata?.system === 'support-rejected' || message.metadata?.system === 'support-request-rejected') {
                     const rejected = message.metadata.system !== 'support-submitted';
-                    const resolution = rejected ? 'reject' : 'submit';
+                    const resolution: 'reject' | 'submit' = rejected ? 'reject' : 'submit';
                     const supportMeta = { isSupport: true, status: rejected ? 'open' as const : 'resolved' as const, liveAgentState: rejected ? 'rejected' : 'resolved', resolution };
                     setSelectedChat(prev => prev && prev._id === message.chatId ? { ...prev, supportMeta: { ...prev.supportMeta, ...supportMeta } } : prev);
                     setChats(prev => prev.map(chat => chat._id === message.chatId ? { ...chat, supportMeta: { ...chat.supportMeta, ...supportMeta } } : chat));
