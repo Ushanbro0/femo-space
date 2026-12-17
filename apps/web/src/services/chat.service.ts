@@ -26,7 +26,7 @@ export interface Chat {
     };
     unreadCounts: Record<string, number>;
     updatedAt: string;
-    supportMeta?: { isSupport?: boolean; status?: 'open' | 'pending' | 'resolved'; liveAgentState?: string; resolution?: 'submit' | 'reject' };
+    supportMeta?: { isSupport?: boolean; channel?: 'support' | 'account-center'; status?: 'open' | 'pending' | 'resolved'; liveAgentState?: string; resolution?: 'submit' | 'reject' };
 }
 
 export interface Message {
