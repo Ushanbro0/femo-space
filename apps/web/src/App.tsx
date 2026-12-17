@@ -6,6 +6,7 @@ import { LanguageProvider } from './contexts/LanguageContext';
 import { PrivateRoute } from './components/PrivateRoute';
 import { PublicRoute } from './components/auth/PublicRoute';
 import { Welcome } from './pages/Welcome';
+import { PublicSupportAI } from './pages/PublicSupportAI';
 import { TermsPage, PrivacyPage, HelpCenter } from './pages/legal';
 import { Home } from './pages/Home';
 import { ProfileSetup } from './pages/onboarding/ProfileSetup';
@@ -88,6 +89,7 @@ function App() {
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
               <Route path="/help" element={<HelpCenter />} />
+              <Route path="/support-ai" element={<PublicSupportAI />} />
 
               {/* Private Routes - Only for logged-in users */}
               <Route element={<PrivateRoute />}>
