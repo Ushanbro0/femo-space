@@ -239,6 +239,7 @@ export const KYCVerification = () => {
   const [quality,setQuality] = useState<Quality>(initialQuality);
   const [autoReady,setAutoReady] = useState(false);
   const [cameraError,setCameraError] = useState('');
+  const [cameraAspectRatio,setCameraAspectRatio] = useState(4/3);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream|null>(null);
   const stableSinceRef = useRef<number|null>(null);
@@ -268,7 +269,7 @@ export const KYCVerification = () => {
   },[]);
   const closeCamera=useCallback(()=>{
     stopStream();faceMeshRef.current?.close?.();faceMeshRef.current=null;faceDetectedRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];documentOcrPresentRef.current=false;documentOcrBusyRef.current=false;documentOcrLastCheckRef.current=0;setCameraOpen(false);setCapturedFile(null);setCapturedPreview('');
-    setQuality(initialQuality);setAutoReady(false);setCameraError('');stableSinceRef.current=null;captureLockRef.current=false;
+    setQuality(initialQuality);setAutoReady(false);setCameraError('');setCameraAspectRatio(4/3);stableSinceRef.current=null;captureLockRef.current=false;
   },[stopStream]);
 
   const captureFromVideo=useCallback(()=>{
@@ -337,6 +338,10 @@ export const KYCVerification = () => {
         setCameraError('The camera did not provide a video frame. Close other camera apps, check permission, then retry.');
         stream.getTracks().forEach(t=>t.stop());streamRef.current=null;return;
       }
+      // Match the document preview viewport to the camera sensor orientation.
+      // Many Android rear cameras provide portrait frames even when the guide
+      // was landscape; object-contain inside a 4:3 box created huge black bars.
+      if(cameraMode==='document')setCameraAspectRatio(video.videoWidth/video.videoHeight);
       startupStage='preparing face-detection frame';
       // Run face inference on a small, aspect-ratio-preserving frame. Sending
       // the full 720p/1080p camera stream to FaceMesh every half-second can
@@ -539,7 +544,7 @@ export const KYCVerification = () => {
   const openCamera=(mode:'selfie'|'document',target='')=>{
     if(!canUpload){setError('FemoSpace Admin has not requested KYC verification for this account. Camera capture is disabled.');return;}
     setError('');setMessage('');setCameraError('');setCameraMode(mode);setDocumentTarget(target);
-    setCapturedFile(null);setCapturedPreview('');setQuality(initialQuality);
+    setCapturedFile(null);setCapturedPreview('');setQuality(initialQuality);setCameraAspectRatio(4/3);
     stableSinceRef.current=null;captureLockRef.current=false;faceHistoryRef.current=[];documentHistoryRef.current=[];documentOcrPresentRef.current=false;documentOcrBusyRef.current=false;documentOcrLastCheckRef.current=0;setAutoReady(false);setCameraOpen(true);
   };
   const submitCapture=async()=>{
@@ -590,9 +595,9 @@ export const KYCVerification = () => {
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 overflow-y-auto px-4 py-4">
         <div className="w-full max-w-xl">
           <div className="mb-3 flex items-center justify-between gap-2"><div className="flex items-center gap-2 text-sm font-semibold"><ScanLine size={17} className="text-blue-300"/>{capturedFile?'Capture preview':'Align inside the guide'}</div><span className={`rounded-full px-3 py-1 text-xs font-bold ${capturedFile?'bg-emerald-500/20 text-emerald-300':quality.good?'bg-emerald-500/20 text-emerald-300':'bg-rose-500/20 text-rose-300'}`}>{capturedFile?'CAPTURED':quality.good?'GOOD QUALITY':'ADJUST CAMERA'}</span></div>
-          <div className={`relative mx-auto w-full overflow-hidden border-2 border-white/15 bg-black shadow-2xl ${cameraMode==='selfie'?'aspect-[3/4] max-w-sm rounded-[2rem]':'aspect-[4/3] rounded-3xl'}`}>
+          <div style={cameraMode==='document'?{aspectRatio:cameraAspectRatio,height:`min(44vh, ${100/cameraAspectRatio}vw)`,maxWidth:'100%'}:undefined} className={`relative mx-auto overflow-hidden border-2 border-white/15 bg-black shadow-2xl ${cameraMode==='selfie'?'w-full aspect-[3/4] max-w-sm rounded-[2rem]':'w-auto rounded-3xl'}`}>
             {capturedPreview?<img src={capturedPreview} alt="Captured verification preview" className="h-full w-full object-contain"/>:<video ref={videoRef} autoPlay muted playsInline className={`h-full w-full object-contain bg-black ${cameraMode==='selfie'?'scale-x-[-1]':''}`}/>}
-            {!capturedFile&&<><div className={cameraMode==='selfie'?`pointer-events-none absolute left-[16%] right-[16%] top-[9%] bottom-[13%] rounded-[48%] border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`:`pointer-events-none absolute inset-[8%] rounded-2xl border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`}/><div className="pointer-events-none absolute inset-x-0 bottom-3 text-center"><span className="rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-semibold text-white">{cameraMode==='selfie'?'Keep your full face inside the oval guide':'Fit all four document corners inside the frame'}</span></div></>}
+            {!capturedFile&&<><div className={cameraMode==='selfie'?`pointer-events-none absolute left-[16%] right-[16%] top-[9%] bottom-[13%] rounded-[48%] border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`:`pointer-events-none absolute ${cameraAspectRatio<1?'left-[7%] right-[7%] top-[34%] bottom-[34%]':'inset-[8%]'} rounded-2xl border-[3px] border-dashed ${quality.good?'border-emerald-400':'border-rose-400'}`}/><div className="pointer-events-none absolute inset-x-0 bottom-3 text-center"><span className="rounded-full bg-black/65 px-3 py-1.5 text-[11px] font-semibold text-white">{cameraMode==='selfie'?'Keep your full face inside the oval guide':'Fit all four document corners inside the frame'}</span></div></>}
           </div>
         </div>
         {cameraError&&!capturedFile&&<div className="w-full max-w-xl rounded-2xl border border-rose-400/40 bg-rose-400/10 p-4 text-sm text-rose-100"><p>{cameraError}</p><button type="button" onClick={()=>{setCameraError('');setQuality(initialQuality);stableSinceRef.current=null;captureLockRef.current=false;setCameraOpen(false);window.setTimeout(()=>setCameraOpen(true),80);}} className="mt-3 rounded-xl bg-rose-500 px-4 py-2 font-bold text-white">Try camera again</button></div>}
