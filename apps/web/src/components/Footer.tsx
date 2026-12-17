@@ -45,6 +45,14 @@ export const Footer = ({ onLanguageClick, onContactClick, isAuth = false }: Foot
               {t('footer.contact')}
             </motion.button>
             <motion.button
+              className="text-xs font-semibold text-blue-300 transition-colors hover:text-blue-200 sm:text-sm"
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => navigate('/help')}
+            >
+              Help Center
+            </motion.button>
+            <motion.button
               className="text-xs font-medium text-gray-400 transition-colors hover:text-blue-400 sm:text-sm"
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
