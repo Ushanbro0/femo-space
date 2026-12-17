@@ -131,16 +131,36 @@ export const Chat = () => {
         if (!socket) return;
 
         socket.on('new_message', (message: Message) => {
-            if (selectedChat && message.chatId === selectedChat._id) {
-                setMessages(prev => prev.some(existing => existing._id === message._id) ? prev : [...prev, message]);
+            // Socket payloads may serialize Mongo ObjectIds differently from the
+            // string IDs held by the selected chat. Normalize before routing the
+            // final support message so the closed-state notice never races ahead
+            // of the actual message bubble.
+            const messageChatId = String((message as any)?.chatId?._id || (message as any)?.chatId || '');
+            const selectedChatId = String(selectedChat?._id || '');
+            const isSelectedChatMessage = Boolean(selectedChatId && messageChatId === selectedChatId);
+            if (isSelectedChatMessage) {
+                setMessages(prev => prev.some(existing => String(existing._id) === String(message._id)) ? prev : [...prev, message]);
                 if (message.metadata?.system === 'support-submitted' || message.metadata?.system === 'support-rejected' || message.metadata?.system === 'support-request-rejected') {
                     const rejected = message.metadata.system !== 'support-submitted';
                     const resolution: 'reject' | 'submit' = rejected ? 'reject' : 'submit';
                     const supportMeta = { isSupport: true, status: rejected ? 'open' as const : 'resolved' as const, liveAgentState: rejected ? 'rejected' : 'resolved', resolution };
-                    setSelectedChat(prev => prev && prev._id === message.chatId ? { ...prev, supportMeta: { ...prev.supportMeta, ...supportMeta } } : prev);
-                    setChats(prev => prev.map(chat => chat._id === message.chatId ? { ...chat, supportMeta: { ...chat.supportMeta, ...supportMeta } } : chat));
+                    setSelectedChat(prev => prev && String(prev._id) === messageChatId ? { ...prev, supportMeta: { ...prev.supportMeta, ...supportMeta } } : prev);
+                    setChats(prev => prev.map(chat => String(chat._id) === messageChatId ? { ...chat, supportMeta: { ...chat.supportMeta, ...supportMeta } } : chat));
+                    // Re-read persisted history after the terminal event. This
+                    // guarantees the final Support Team message is visible even
+                    // when the socket event arrives during a mobile reconnect.
+                    void chatService.getMessages(messageChatId).then(data => {
+                        if (!Array.isArray(data)) return;
+                        const ordered = [...data].reverse();
+                        setMessages(previous => {
+                            const byId = new Map<string, Message>();
+                            for (const item of previous) byId.set(String(item._id), item);
+                            for (const item of ordered) byId.set(String(item._id), item);
+                            return Array.from(byId.values()).sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()).slice(-100);
+                        });
+                    }).catch(error => console.warn('Could not refresh final support message:', error));
                 }
-                void chatService.markAsSeen(selectedChat._id);
+                void chatService.markAsSeen(selectedChatId);
             } else {
                 updateChatLastMessage(message);
             }
