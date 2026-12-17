@@ -141,7 +141,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
 
     const other = getOtherParticipant(selectedChat);
     const officialChannel = selectedChat.type === 'support' || selectedChat.type === 'account-center';
-    const isAccountCenterChat = selectedChat.type === 'account-center' || String(selectedChat.name || '').trim().toLowerCase() === 'femospace account center';
+    const isAccountCenterChat = selectedChat.type === 'account-center' || selectedChat.supportMeta?.channel === 'account-center' || String(selectedChat.name || '').trim().toLowerCase() === 'femospace account center';
     const supportClosed = Boolean(!isAccountCenterChat && selectedChat.supportMeta?.isSupport && selectedChat.supportMeta.resolution !== 'reject' && selectedChat.supportMeta.liveAgentState !== 'rejected' && (selectedChat.supportMeta.status === 'resolved' || selectedChat.supportMeta.liveAgentState === 'resolved'));
     const closedMessage = selectedChat.supportMeta?.resolution === 'reject' ? 'This support conversation was rejected and closed by the Support Team.' : 'This support conversation has been completed.';
     const displayOnline = officialChannel || isOtherOnline;
