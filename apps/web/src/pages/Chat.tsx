@@ -208,8 +208,9 @@ export const Chat = () => {
     }, [socket, selectedChat, chats, callData.peer]);
 
     const updateChatLastMessage = (message: Message) => {
+        const messageChatId = String((message as any)?.chatId?._id || message.chatId || '');
         setChats(prev => prev.map(c =>
-            c._id === message.chatId
+            String(c._id) === messageChatId
                 ? {
                     ...c,
                     lastMessage: {
@@ -220,7 +221,7 @@ export const Chat = () => {
                     },
                     unreadCounts: {
                         ...c.unreadCounts,
-                        [user?.id || (user as any)._id]: (c.unreadCounts[user?.id || (user as any)._id] || 0) + 1
+                        [currentUserId]: (c.unreadCounts[currentUserId] || 0) + 1
                     }
                 }
                 : c
