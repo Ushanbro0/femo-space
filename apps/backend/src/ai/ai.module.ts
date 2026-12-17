@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { AIController } from './ai.controller';
 import { AIService } from './ai.service';
+import { PublicSupportAIController } from './public-support-ai.controller';
+import { PublicSupportAIService } from './public-support-ai.service';
 import { AIConversation, AIConversationSchema } from './schemas/ai-conversation.schema';
 import { AIMessage, AIMessageSchema } from './schemas/ai-message.schema';
 import { AIFile, AIFileSchema } from './schemas/ai-file.schema';
@@ -17,8 +19,8 @@ import { GeminiService } from '../common/services/gemini.service';
         ]),
         WalletModule,
     ],
-    controllers: [AIController],
-    providers: [AIService, GeminiService],
+    controllers: [AIController, PublicSupportAIController],
+    providers: [AIService, GeminiService, PublicSupportAIService],
     exports: [AIService, GeminiService],
 })
 export class AIModule { }
