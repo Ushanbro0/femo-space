@@ -81,8 +81,9 @@ export const LiveSupportInbox: React.FC = () => {
     const item=selected;setBusy(true);setError('');
     try{
       const result=unwrap(await call('/admin/support/'+item._id+(action==='submit'?'/submit-support':'/reject'),{method:'POST'}));
-      if(result?.success!==true||result?.status!=='resolved'||result?.resolution!==action)throw new Error(result?.message||'Server did not confirm that this support conversation was closed');
-      setRequests(prev=>prev.map(r=>r._id===item._id?{...r,supportMeta:{...r.supportMeta,status:'resolved',liveAgentState:'resolved',liveRequestStatus:'resolved',resolution:action}}:r));
+      const expectedStatus=action==='submit'?'resolved':'open';
+      if(result?.success!==true||result?.status!==expectedStatus||result?.resolution!==action)throw new Error(result?.message||'Server did not confirm the support action');
+      setRequests(prev=>prev.map(r=>r._id===item._id?{...r,supportMeta:{...r.supportMeta,status:expectedStatus,liveAgentState:action==='submit'?'resolved':'rejected',liveRequestStatus:action==='submit'?'resolved':'rejected',resolution:action}}:r));
       setSelected(null);setChatOpen(false);setMessages([]);setDraft('');await loadQueue();
     }catch(e:any){setError(e.message||('Could not '+action+' support'));}finally{setBusy(false);}
   };
