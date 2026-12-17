@@ -2,10 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft, ArrowRight, Search, ChevronDown, UserRound, LockKeyhole,
-  ShieldCheck, FileText, Image, Video, Radio, MessageCircle, Bell,
-  Wallet, CreditCard, Store, BadgeCheck, Settings, Globe, HelpCircle,
-  Bot, Headset, BookOpen, LifeBuoy, AlertTriangle, Mail, LogIn, UserPlus,
-  KeyRound, CircleHelp
+  ShieldCheck, FileText, Image, Video, MessageCircle, Wallet, Store,
+  BadgeCheck, Settings, Globe, Bot, Headset, BookOpen, LifeBuoy,
+  LogIn, UserPlus, KeyRound, CircleHelp
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { LanguageSelector } from '../../components/LanguageSelector';
