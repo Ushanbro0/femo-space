@@ -234,7 +234,7 @@ export const Menu = () => {
 
                     <MenuItem icon={FileText} label={t('menu.terms', 'Terms and Conditions')} path="/terms" />
                     <MenuItem icon={ShieldAlert} label={t('menu.privacy', 'Privacy Policy')} path="/privacy" />
-                    <MenuItem icon={HelpCircle} label={t('menu.help', 'Help Center')} path="/help" />
+                    <MenuItem icon={HelpCircle} label={t('menu.help', 'Help')} path="/help" />
                     <MenuItem
                         icon={Globe}
                         label={t('menu.languages', 'Languages')}
@@ -252,6 +252,8 @@ export const Menu = () => {
                         <Link to="/privacy" className="hover:text-blue-500 transition-colors uppercase tracking-widest">{t('footer.privacy', 'Privacy Policy')}</Link>
                         <span className="w-1 h-1 bg-gray-300 dark:bg-gray-700 rounded-full" />
                         <button onClick={() => setShowContactModal(true)} className="hover:text-blue-500 transition-colors uppercase tracking-widest">{t('footer.contact', 'Contact Us')}</button>
+                        <span className="w-1 h-1 bg-gray-300 dark:bg-gray-700 rounded-full" />
+                        <Link to="/help" className="hover:text-blue-500 transition-colors uppercase tracking-widest">Help</Link>
                     </div>
                 </footer>
             </main>
