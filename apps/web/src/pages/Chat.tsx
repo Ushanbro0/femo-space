@@ -362,12 +362,12 @@ export const Chat = () => {
             if (wasTerminalSupport) {
                 const reopenedMeta = {
                     ...selectedChat.supportMeta,
-                    status: 'open',
+                    status: 'open' as const,
                     liveAgentState: 'idle',
                     liveRequestStatus: 'open',
                     liveAgentRequestCount: 0,
                     resolution: undefined,
-                };
+                } as NonNullable<ChatType['supportMeta']>;
                 setSelectedChat(prev => prev && prev._id === selectedChat._id ? { ...prev, supportMeta: reopenedMeta } : prev);
                 setChats(prev => prev.map(chat => chat._id === selectedChat._id ? { ...chat, supportMeta: reopenedMeta } : chat));
             }
