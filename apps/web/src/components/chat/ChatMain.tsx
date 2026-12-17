@@ -233,13 +233,8 @@ export const ChatMain: React.FC<ChatMainProps> = ({
             </div>}
             {/* Input Area */}
             <div className="shrink-0 p-2 sm:p-4 bg-white dark:bg-[#0f172a] border-t border-gray-100 dark:border-gray-800">
-                {supportClosed ? (
-                    <div role="status" className="mx-auto max-w-5xl rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-                        <strong className="block">Conversation ended</strong>
-                        <span>{closedMessage} You can start a new support request from Help &amp; Support.</span>
-                    </div>
-                ) : <>
-                {files.length > 0 && (
+                <>
+{files.length > 0 && (
                     <div className="max-w-5xl mx-auto mb-2 flex flex-wrap gap-2">
                         {files.map((selectedFile, index) => (
                             <div key={index} className="flex items-center gap-2 max-w-full rounded-lg bg-blue-50 dark:bg-blue-900/20 px-2.5 py-1.5 text-xs text-blue-700 dark:text-blue-200">
@@ -301,7 +296,7 @@ export const ChatMain: React.FC<ChatMainProps> = ({
                         </button>
                     )}
                 </form>
-                </>}
+                </>
             </div>
         </div>
     );
