@@ -17,8 +17,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ onClose }) => {
     const navigate = useNavigate();
 
     const contacts = [
-        { type: 'chat', value: 'AI Assistant', label: 'Get instant help from FemoSpace AI', action: 'ai' },
-        { type: 'chat', value: 'Live Support', label: 'Chat with the FemoSpace Support team', action: 'chat' },
+        { type: 'chat', value: 'Start Live Chat', label: 'Instant Support', action: 'chat' },
         { type: 'community', value: 'Visit Community', label: 'Community Help', action: 'community' },
         { type: 'email', value: 'femospace@gmail.com', label: 'Support Email' },
         { type: 'email', value: 'femospace@femo.com', label: 'Official Email' },
@@ -68,12 +67,12 @@ export const ContactModal: React.FC<ContactModalProps> = ({ onClose }) => {
                                 className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5 hover:border-blue-500/30 hover:bg-white/10 transition-colors group cursor-pointer"
                                 onClick={() => {
                                     if ((contact as any).action) {
-                                        if ((contact as any).action === 'chat' || (contact as any).action === 'ai') {
+                                        if ((contact as any).action === 'chat') {
                                             if (!isAuthenticated) {
-                                                localStorage.setItem('pendingSupportAction', (contact as any).action);
+                                                localStorage.setItem('pendingSupportAction', 'chat');
                                                 navigate('/auth/login');
                                             } else {
-                                                navigate((contact as any).action === 'ai' ? '/chat/ai?welcome=1' : '/chat?channel=support&support=true&welcome=1');
+                                                navigate('/chat?support=true');
                                             }
                                             onClose();
                                         } else if ((contact as any).action === 'community') {
@@ -91,7 +90,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ onClose }) => {
                                 <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-400">
                                     {contact.type === 'email' ? <Mail size={18} /> :
                                         contact.type === 'phone' ? <Phone size={18} /> :
-                                            contact.type === 'chat' ? <span className="text-xl">{(contact as any).action === 'ai' ? '🤖' : '💬'}</span> :
+                                            contact.type === 'chat' ? <span className="text-xl">💬</span> :
                                                 <span className="text-xl">👥</span>}
                                 </div>
 
