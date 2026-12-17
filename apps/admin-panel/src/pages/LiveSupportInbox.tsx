@@ -14,6 +14,7 @@ export const LiveSupportInbox: React.FC = () => {
   const [messages, setMessages] = useState<SupportMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const socketRef = useRef<Socket | null>(null);
   const queueLoadSequence = useRef(0);
@@ -22,22 +23,22 @@ export const LiveSupportInbox: React.FC = () => {
     const token = adminAuthService.getToken();
     const response = await fetch(API_BASE_URL + path, {
       ...init,
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (token || ''), ...(init.headers || {}) },
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache, no-store, max-age=0', Pragma: 'no-cache', Authorization: 'Bearer ' + (token || ''), ...(init.headers || {}) },
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.message || 'Support service request failed');
     return data;
   }, []);
 
-  // Normalize direct and enveloped API responses so the selected request always
-  // carries the canonical chat id and support state returned by the backend.
+  // Unwrap API envelopes BEFORE checking status/success: envelopes can also
+  // carry success:true while the actual chat/action result is nested in data.
   const unwrapPayload = (value: any): any => {
     let current = value;
-    for (let i = 0; i < 5 && current && typeof current === 'object'; i += 1) {
-      if (current._id || current.success === true || current.status) return current;
+    for (let i = 0; i < 6 && current && typeof current === 'object'; i += 1) {
       const next = current.data ?? current.result ?? current.chat ?? current.request;
-      if (next === undefined || next === current) break;
-      current = next;
+      if (next !== undefined && next !== current) { current = next; continue; }
+      return current;
     }
     return current;
   };
@@ -45,7 +46,7 @@ export const LiveSupportInbox: React.FC = () => {
   const loadQueue = useCallback(async () => {
     const sequence = ++queueLoadSequence.current;
     try {
-      const result = await call('/admin/support/requests');
+      const result = await call('/admin/support/requests?_refresh=' + Date.now());
       if (sequence !== queueLoadSequence.current) return;
       // Accept the response shapes used by both the raw controller and API envelopes.
       const unwrap = (value: any): any[] => {
@@ -67,6 +68,7 @@ export const LiveSupportInbox: React.FC = () => {
         return !['resolved', 'rejected', 'closed', 'cancelled', 'canceled'].includes(state);
       });
       setRequests(activeRequests);
+      setSelected(previous => previous ? (activeRequests.find(item => item._id === previous._id) || previous) : null);
       setError('');
     } catch (e: any) {
       if (sequence === queueLoadSequence.current) setError(e.message || 'Unable to load live support queue');
@@ -147,11 +149,13 @@ export const LiveSupportInbox: React.FC = () => {
     finally { setBusy(false); }
   };
 
+  const refreshQueue = async () => { setRefreshing(true); try { await loadQueue(); } finally { setRefreshing(false); } };
+
   const user = (item: Request) => item.participants?.[0];
   return <div className="min-h-screen p-4 text-slate-100 md:p-8">
     <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-xs font-bold uppercase tracking-[.2em] text-blue-400">FemoSpace Support</p><h1 className="mt-1 text-3xl font-black">Live Support Inbox</h1><p className="mt-2 text-sm text-slate-400">Accept incoming requests and reply to users. Conversations refresh automatically.</p></div>
-      <button onClick={loadQueue} className="flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-3 text-sm"><RefreshCw size={16}/> Refresh queue</button>
+      <button type="button" onClick={refreshQueue} disabled={refreshing} className="flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-blue-900/30 transition-colors hover:bg-blue-500 disabled:cursor-wait disabled:bg-blue-300"><RefreshCw size={16} className={refreshing ? 'animate-spin' : ''}/> {refreshing ? 'Refreshing…' : 'Refresh queue'}</button>
     </div>
     {error && <div className="mb-4 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</div>}
     <div className="grid min-h-[65vh] gap-5 lg:grid-cols-[340px_1fr]">
