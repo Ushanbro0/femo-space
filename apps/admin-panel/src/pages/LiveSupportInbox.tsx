@@ -106,7 +106,7 @@ export const LiveSupportInbox: React.FC = () => {
       {label:'Admin rejected support',at:meta.rejectedAt||history.find((e:any)=>e.action==='reject')?.at,who:meta.lastActionAdminName||history.find((e:any)=>e.action==='reject')?.adminFullName},
     ].filter(e=>e.at);
     const adminName=meta.assignedAdminName||meta.lastActionAdminName||meta.agentFirstName||'Not assigned yet';
-    const serviceNumber=meta.assignedAdminServiceNumber||meta.lastActionAdminServiceNumber;
+    const serviceNumber=meta.assignedAdminServiceNumber||meta.lastActionAdminServiceNumber||history.find((e:any)=>e.action==='accepted'&&e.serviceNumber)?.serviceNumber||[...history].reverse().find((e:any)=>e.serviceNumber)?.serviceNumber;
     const serviceType=meta.assignedAdminServiceType||meta.lastActionAdminServiceType||meta.assignedAdminRole;
     return <div className="mt-3 rounded-lg border border-slate-700/70 bg-slate-950/70 p-3 text-xs">
       <p className="font-semibold text-slate-300">Support staff details</p>
