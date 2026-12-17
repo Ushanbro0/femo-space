@@ -121,7 +121,7 @@ export const Welcome = () => {
         <LanguageSelector onClose={() => setShowLanguageSelector(false)} />
       )}
       {showContactModal && (
-        <ContactModal onClose={() => setShowContactModal(false)} />
+        <ContactModal mode="public" onClose={() => setShowContactModal(false)} />
       )}
     </div>
   );
