@@ -308,7 +308,6 @@ export const Chat = () => {
     const handleSendMessage = async (text: string, file?: File, extraMetadata?: { duration?: number }) => {
         if (!selectedChat) return;
         const isAccountCenterChat = selectedChat.type === 'account-center' || selectedChat.supportMeta?.channel === 'account-center' || String(selectedChat.name || '').trim().toLowerCase() === 'femospace account center';
-        if (!isAccountCenterChat && selectedChat.supportMeta?.isSupport && selectedChat.supportMeta.resolution !== 'reject' && selectedChat.supportMeta.liveAgentState !== 'rejected' && (selectedChat.supportMeta.status === 'resolved' || selectedChat.supportMeta.liveAgentState === 'resolved')) return;
         if (!socket || !socket.connected) {
             alert('Chat connection is unavailable. Please wait for reconnection and try again.');
             return;
