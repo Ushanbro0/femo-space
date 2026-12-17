@@ -133,10 +133,12 @@ export const Chat = () => {
         socket.on('new_message', (message: Message) => {
             if (selectedChat && message.chatId === selectedChat._id) {
                 setMessages(prev => prev.some(existing => existing._id === message._id) ? prev : [...prev, message]);
-                if (message.metadata?.system === 'support-submitted' || message.metadata?.system === 'support-rejected') {
-                    const resolution = message.metadata.system === 'support-rejected' ? 'reject' : 'submit';
-                    setSelectedChat(prev => prev && prev._id === message.chatId ? { ...prev, supportMeta: { ...prev.supportMeta, isSupport: true, status: 'resolved', liveAgentState: 'resolved', resolution } } : prev);
-                    setChats(prev => prev.map(chat => chat._id === message.chatId ? { ...chat, supportMeta: { ...chat.supportMeta, isSupport: true, status: 'resolved', liveAgentState: 'resolved', resolution } } : chat));
+                if (message.metadata?.system === 'support-submitted' || message.metadata?.system === 'support-rejected' || message.metadata?.system === 'support-request-rejected') {
+                    const rejected = message.metadata.system !== 'support-submitted';
+                    const resolution = rejected ? 'reject' : 'submit';
+                    const supportMeta = { isSupport: true, status: rejected ? 'open' as const : 'resolved' as const, liveAgentState: rejected ? 'rejected' : 'resolved', resolution };
+                    setSelectedChat(prev => prev && prev._id === message.chatId ? { ...prev, supportMeta: { ...prev.supportMeta, ...supportMeta } } : prev);
+                    setChats(prev => prev.map(chat => chat._id === message.chatId ? { ...chat, supportMeta: { ...chat.supportMeta, ...supportMeta } } : chat));
                 }
                 void chatService.markAsSeen(selectedChat._id);
             } else {
@@ -285,7 +287,7 @@ export const Chat = () => {
 
     const handleSendMessage = async (text: string, file?: File, extraMetadata?: { duration?: number }) => {
         if (!selectedChat) return;
-        if (selectedChat.supportMeta?.isSupport && (selectedChat.supportMeta.status === 'resolved' || selectedChat.supportMeta.liveAgentState === 'resolved')) return;
+        if (selectedChat.type === 'support' && selectedChat.supportMeta?.isSupport && selectedChat.supportMeta.resolution !== 'reject' && selectedChat.supportMeta.liveAgentState !== 'rejected' && (selectedChat.supportMeta.status === 'resolved' || selectedChat.supportMeta.liveAgentState === 'resolved')) return;
         if (!socket || !socket.connected) {
             alert('Chat connection is unavailable. Please wait for reconnection and try again.');
             return;
