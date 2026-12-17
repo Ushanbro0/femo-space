@@ -264,7 +264,7 @@ export const Menu = () => {
             </AnimatePresence>
             <AnimatePresence>
                 {showContactModal && (
-                    <ContactModal onClose={() => setShowContactModal(false)} />
+                    <ContactModal mode="authenticated" onClose={() => setShowContactModal(false)} />
                 )}
             </AnimatePresence>
         </div>
