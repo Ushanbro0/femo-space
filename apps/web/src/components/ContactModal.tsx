@@ -8,16 +8,19 @@ import { useAuth } from '../contexts/AuthContext';
 
 interface ContactModalProps {
     onClose: () => void;
+    mode?: 'public' | 'authenticated';
 }
 
-export const ContactModal: React.FC<ContactModalProps> = ({ onClose }) => {
+export const ContactModal: React.FC<ContactModalProps> = ({ onClose, mode = 'authenticated' }) => {
     const { t } = useTranslation();
     const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
     const { isAuthenticated } = useAuth();
     const navigate = useNavigate();
 
     const contacts = [
-        { type: 'chat', value: 'Start Live Chat', label: 'Instant Support', action: 'chat' },
+        ...(mode === 'public'
+            ? [{ type: 'chat', value: 'Chat with the FemoSpace Support team', label: '💬 Live Support', action: 'public-ai' }]
+            : [{ type: 'chat', value: 'Start Live Chat', label: 'Instant Support', action: 'chat' }]),
         { type: 'community', value: 'Visit Community', label: 'Community Help', action: 'community' },
         { type: 'email', value: 'femospace@gmail.com', label: 'Support Email' },
         { type: 'email', value: 'femospace@femo.com', label: 'Official Email' },
@@ -67,7 +70,10 @@ export const ContactModal: React.FC<ContactModalProps> = ({ onClose }) => {
                                 className="flex items-center gap-3 p-3 rounded-xl bg-white/5 border border-white/5 hover:border-blue-500/30 hover:bg-white/10 transition-colors group cursor-pointer"
                                 onClick={() => {
                                     if ((contact as any).action) {
-                                        if ((contact as any).action === 'chat') {
+                                        if ((contact as any).action === 'public-ai') {
+                                            navigate('/support-ai');
+                                            onClose();
+                                        } else if ((contact as any).action === 'chat') {
                                             if (!isAuthenticated) {
                                                 localStorage.setItem('pendingSupportAction', 'chat');
                                                 navigate('/auth/login');
