@@ -351,6 +351,26 @@ export const Chat = () => {
                     resolve();
                 });
             });
+
+            // Keep the composer usable after an Admin has completed or rejected
+            // a support request. The next user message starts a fresh AI exchange.
+            const wasTerminalSupport = ['support', 'account-center'].includes(selectedChat.type) &&
+                (selectedChat.supportMeta?.status === 'resolved' ||
+                 selectedChat.supportMeta?.liveAgentState === 'resolved' ||
+                 selectedChat.supportMeta?.liveAgentState === 'rejected' ||
+                 ['submit', 'reject'].includes(String(selectedChat.supportMeta?.resolution || '')));
+            if (wasTerminalSupport) {
+                const reopenedMeta = {
+                    ...selectedChat.supportMeta,
+                    status: 'open',
+                    liveAgentState: 'idle',
+                    liveRequestStatus: 'open',
+                    liveAgentRequestCount: 0,
+                    resolution: undefined,
+                };
+                setSelectedChat(prev => prev && prev._id === selectedChat._id ? { ...prev, supportMeta: reopenedMeta } : prev);
+                setChats(prev => prev.map(chat => chat._id === selectedChat._id ? { ...chat, supportMeta: reopenedMeta } : chat));
+            }
         } catch (error) {
             console.error('Send message failed', error);
             const message = error instanceof Error ? error.message : 'Could not send message. Please try again.';
