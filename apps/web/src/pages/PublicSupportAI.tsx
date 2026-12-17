@@ -43,8 +43,8 @@ export const PublicSupportAI = () => {
   };
 
   return (
-    <main className="min-h-[100svh] bg-[#0b1220] text-white flex flex-col">
-      <header className="flex items-center gap-3 border-b border-white/10 bg-[#111c30] px-4 py-4 sm:px-6">
+    <main className="h-[100dvh] min-h-0 overflow-hidden bg-[#0b1220] text-white flex flex-col">
+      <header className="flex shrink-0 items-center gap-3 border-b border-white/10 bg-[#111c30] px-4 py-4 sm:px-6">
         <button onClick={() => navigate('/welcome')} aria-label="Back to Welcome" className="rounded-xl p-2 hover:bg-white/10"><ArrowLeft size={20}/></button>
         <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/20 text-blue-300"><Headset size={22}/></div>
         <div className="min-w-0 flex-1">
@@ -54,11 +54,11 @@ export const PublicSupportAI = () => {
         <ShieldCheck className="text-emerald-300" size={20}/>
       </header>
 
-      <section className="mx-auto flex w-full max-w-3xl flex-1 min-h-0 flex-col px-3 py-4 sm:px-6">
-        <div className="mb-3 rounded-2xl border border-blue-400/20 bg-blue-500/10 p-3 text-xs leading-5 text-blue-100">
+      <section className="mx-auto flex h-full min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden px-3 py-4 sm:px-6">
+        <div className="mb-3 shrink-0 rounded-2xl border border-blue-400/20 bg-blue-500/10 p-3 text-xs leading-5 text-blue-100">
           FemoSpace AI Support uses the configured Gemini, Groq and OpenRouter services with automatic fallback. Do not share passwords, verification codes or payment card details.
         </div>
-        <div className="flex-1 min-h-[40vh] space-y-4 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain rounded-2xl border border-white/10 bg-white/[0.03] p-3 sm:p-5">
           {messages.map((item, index) => (
             <div key={index} className={`flex gap-2.5 ${item.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {item.role === 'assistant' && <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-600"><Bot size={17}/></div>}
@@ -69,11 +69,11 @@ export const PublicSupportAI = () => {
           <div ref={bottomRef}/>
         </div>
         {error && <p role="alert" className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200">{error}</p>}
-        <form onSubmit={send} className="mt-3 flex items-end gap-2 rounded-2xl border border-white/10 bg-[#17243a] p-2">
-          <textarea value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(event as any); } }} maxLength={2000} rows={1} placeholder="Ask FemoSpace Support…" className="max-h-32 min-h-11 flex-1 resize-y bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-slate-400"/>
+        <form onSubmit={send} className="mt-3 flex shrink-0 items-end gap-2 rounded-2xl border border-white/10 bg-[#17243a] p-2">
+          <textarea value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void send(event as any); } }} maxLength={2000} rows={1} placeholder="Ask FemoSpace Support…" className="max-h-32 min-h-11 flex-1 resize-none bg-transparent px-3 py-3 text-sm text-white outline-none placeholder:text-slate-400"/>
           <button type="submit" disabled={busy || !input.trim()} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white hover:bg-blue-500 disabled:opacity-40"><Send size={18}/></button>
         </form>
-        <p className="mt-2 text-center text-[11px] text-slate-500">For account-specific help, you may be asked to sign in and continue with a human support agent.</p>
+        <p className="mt-2 shrink-0 text-center text-[11px] text-slate-500">For account-specific help, you may be asked to sign in and continue with a human support agent.</p>
       </section>
     </main>
   );
