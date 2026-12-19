@@ -9,7 +9,7 @@ export class CartController {
 
     @Get()
     async getCart(@Req() req: any) {
-        const cart = await this.marketplaceService.getCart(req.user.userId);
+        const cart = await this.marketplaceService.getCartWithProducts(req.user.userId);
         return { success: true, data: cart };
     }
 
