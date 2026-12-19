@@ -1,168 +1,58 @@
-import { useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import {
-    ChevronLeft,
-    Search,
-    Star,
-    ShieldCheck,
-    Users,
-    ShoppingBag,
-    Info,
-    MessageSquare,
-    Share2,
-    Calendar
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { ChevronLeft, ShieldCheck, ShoppingBag, Star, Loader2, AlertCircle } from 'lucide-react';
+import api from '../../lib/api';
+
+type Store = { _id: string; name: string; slug: string; description?: string; logoUrl?: string; bannerUrl?: string; rating?: number; reviewCount?: number; followerCount?: number; isVerified?: boolean; status?: string };
+type Product = { _id: string; title: string; price: number; currency?: string; images?: Array<{ url: string; type?: string }>; rating?: number };
+
+const money = (amount: number, currency = 'LKR') => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(Number(amount || 0));
 
 export const StorePage = () => {
     const { slug } = useParams();
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState('Home');
+    const [store, setStore] = useState<Store | null>(null);
+    const [products, setProducts] = useState<Product[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
 
-    // Mock Store Data
-    const store = {
-        name: 'TechStore Mega',
-        slug: slug || 'techstore-mega',
-        logo: 'https://api.dicebear.com/7.x/initials/svg?seed=TS',
-        banner: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=1200&q=80',
-        rating: 4.9,
-        reviews: 1420,
-        followers: '24.5K',
-        joinedDate: 'Mar 2024',
-        isVerified: true,
-        description: 'Leading provider of high-quality electronics and smart accessories. We focus on innovation and customer satisfaction.',
-        location: 'Silicon Valley, CA'
-    };
+    useEffect(() => {
+        if (!slug) return;
+        let active = true;
+        (async () => {
+            setLoading(true); setError('');
+            try {
+                const { data } = await api.get(`/marketplace/stores/${encodeURIComponent(slug)}`);
+                const currentStore = data?.data;
+                if (!currentStore) throw new Error('This store is not available.');
+                const productResponse = await api.get(`/marketplace/products/store/${encodeURIComponent(currentStore._id)}`);
+                if (active) {
+                    setStore(currentStore);
+                    const list = productResponse.data?.data?.products || [];
+                    setProducts(Array.isArray(list) ? list.filter((product: Product & { status?: string }) => !product.status || product.status === 'active') : []);
+                }
+            } catch (err: any) {
+                if (active) setError(err?.response?.data?.message || err.message || 'Store could not be loaded.');
+            } finally { if (active) setLoading(false); }
+        })();
+        return () => { active = false; };
+    }, [slug]);
 
-    const products = [
-        { id: '1', title: 'Premium Wireless Headphones', price: 299, rating: 4.8, image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=500&q=80' },
-        { id: '2', title: 'Smart Watch Pro', price: 199, rating: 4.7, image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=500&q=80' },
-        { id: '3', title: 'Gaming Mouse', price: 89, rating: 4.9, image: 'https://images.unsplash.com/photo-1527814050087-37a3d7199143?w=500&q=80' },
-        { id: '4', title: 'Portable Charger', price: 59, rating: 4.6, image: 'https://images.unsplash.com/photo-1583863788434-e58a36330cf0?w=500&q=80' },
-    ];
+    if (loading) return <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-[#0f172a]"><Loader2 size={32} className="animate-spin text-blue-600" /></div>;
+    if (!store) return <div className="min-h-screen bg-gray-50 dark:bg-[#0f172a] flex flex-col items-center justify-center p-6 text-center"><AlertCircle size={40} className="text-gray-300 mb-3" /><h1 className="text-xl font-bold text-gray-900 dark:text-white">Store unavailable</h1><p className="text-gray-500 mt-2">{error || 'This seller store could not be found.'}</p><button onClick={() => navigate('/marketplace')} className="mt-5 px-6 py-3 bg-blue-600 text-white rounded-xl font-bold">Back to Marketplace</button></div>;
 
-    const tabs = ['Home', 'Products', 'Reviews', 'About'];
-
-    return (
-        <div className="min-h-screen bg-white dark:bg-[#0f172a] pb-24">
-            {/* Store Banner */}
-            <div className="relative h-48 md:h-80 bg-gray-200 overflow-hidden">
-                <img src={store.banner} className="w-full h-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                <button
-                    onClick={() => navigate(-1)}
-                    className="absolute top-6 left-6 p-2 rounded-full bg-white/20 backdrop-blur-md text-white hover:bg-white/40 transition"
-                >
-                    <ChevronLeft size={24} />
-                </button>
-                <div className="absolute top-6 right-6 flex gap-3">
-                    <button className="p-2 rounded-full bg-white/20 backdrop-blur-md text-white hover:bg-white/40 transition">
-                        <Share2 size={20} />
-                    </button>
-                    <button className="p-2 rounded-full bg-white/20 backdrop-blur-md text-white hover:bg-white/40 transition">
-                        <Search size={20} />
-                    </button>
-                </div>
-            </div>
-
-            {/* Store Profile Section */}
-            <div className="max-w-7xl mx-auto px-6 -mt-12 relative z-10 transition-all">
-                <div className="bg-white dark:bg-[#1e293b] rounded-[40px] p-8 shadow-2xl border border-gray-100 dark:border-gray-800 flex flex-col md:flex-row items-center md:items-end justify-between gap-8">
-                    <div className="flex flex-col md:flex-row items-center md:items-end gap-6 text-center md:text-left">
-                        <div className="w-32 h-32 rounded-3xl border-4 border-white dark:border-gray-900 overflow-hidden shadow-xl bg-gray-100">
-                            <img src={store.logo} className="w-full h-full object-cover" />
-                        </div>
-                        <div className="space-y-2 pb-2">
-                            <div className="flex items-center justify-center md:justify-start gap-2">
-                                <h1 className="text-3xl font-black text-gray-900 dark:text-white uppercase tracking-tight">{store.name}</h1>
-                                {store.isVerified && <ShieldCheck size={24} className="text-blue-500" fill="currentColor" />}
-                            </div>
-                            <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 text-sm font-bold text-gray-500">
-                                <span className="flex items-center gap-1.5"><Star size={16} className="text-yellow-500 fill-yellow-500" /> {store.rating} ({store.reviews} Reviews)</span>
-                                <span className="flex items-center gap-1.5"><Users size={16} /> {store.followers} Followers</span>
-                                <span className="flex items-center gap-1.5"><Calendar size={16} /> Member since {store.joinedDate}</span>
-                            </div>
-                        </div>
-                    </div>
-                    <div className="flex gap-4 w-full md:w-auto">
-                        <button className="flex-1 md:flex-none px-8 py-3.5 bg-blue-600 text-white font-black rounded-2xl shadow-lg shadow-blue-500/30 hover:scale-105 transition-transform">
-                            Follow
-                        </button>
-                        <button className="flex-1 md:flex-none px-6 py-3.5 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white font-black rounded-2xl hover:bg-gray-200 dark:hover:bg-gray-700 transition">
-                            <MessageSquare size={20} />
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Content Tabs */}
-            <div className="max-w-7xl mx-auto px-6 mt-12 space-y-10">
-                <div className="flex border-b border-gray-100 dark:border-gray-800">
-                    {tabs.map((tab) => (
-                        <button
-                            key={tab}
-                            onClick={() => setActiveTab(tab)}
-                            className={`px-8 py-4 text-sm font-black uppercase tracking-widest transition-all relative ${activeTab === tab ? 'text-blue-600' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'
-                                }`}
-                        >
-                            {tab}
-                            {activeTab === tab && (
-                                <motion.div layoutId="activeTab" className="absolute bottom-0 left-0 right-0 h-1 bg-blue-600 rounded-t-full" />
-                            )}
-                        </button>
-                    ))}
-                </div>
-
-                {/* Tab content - Home View */}
-                {activeTab === 'Home' && (
-                    <div className="space-y-12">
-                        {/* New Arrivals Section */}
-                        <div className="space-y-6">
-                            <div className="flex items-center justify-between">
-                                <h3 className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
-                                    <ShoppingBag size={24} className="text-blue-600" /> New Arrivals
-                                </h3>
-                                <button className="text-sm font-black text-blue-500 uppercase tracking-widest hover:underline">View All</button>
-                            </div>
-                            <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-                                {products.map((product) => (
-                                    <div
-                                        key={product.id}
-                                        onClick={() => navigate(`/marketplace/product/${product.id}`)}
-                                        className="group bg-white dark:bg-[#1e293b] rounded-3xl overflow-hidden border border-gray-100 dark:border-gray-800 hover:shadow-2xl transition-all cursor-pointer"
-                                    >
-                                        <div className="aspect-square bg-gray-50 dark:bg-gray-800 overflow-hidden">
-                                            <img src={product.image} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
-                                        </div>
-                                        <div className="p-4 space-y-2">
-                                            <h4 className="font-bold text-gray-900 dark:text-white truncate uppercase text-sm">{product.title}</h4>
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-lg font-black text-blue-600">${product.price}</span>
-                                                <div className="flex items-center gap-1">
-                                                    <Star size={12} className="text-yellow-500 fill-yellow-500" />
-                                                    <span className="text-[10px] font-bold text-gray-500">{product.rating}</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* About Highlight */}
-                        <div className="bg-gray-50 dark:bg-[#1e293b]/50 rounded-[40px] p-10 border border-gray-100 dark:border-gray-800">
-                            <div className="flex items-center gap-3 mb-4">
-                                <Info size={24} className="text-blue-500" />
-                                <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tight">About the Store</h3>
-                            </div>
-                            <p className="text-gray-600 dark:text-gray-400 font-medium text-lg leading-relaxed">
-                                {store.description}
-                            </p>
-                        </div>
-                    </div>
-                )}
-            </div>
-        </div>
-    );
+    return <div className="min-h-screen bg-gray-50 dark:bg-[#0f172a] pb-24">
+        <div className="relative h-44 md:h-64 bg-gray-200 dark:bg-gray-800">{store.bannerUrl && <img src={store.bannerUrl} alt="" className="w-full h-full object-cover" />}<div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" /><button onClick={() => navigate(-1)} className="absolute top-5 left-5 p-2 rounded-full bg-black/30 text-white"><ChevronLeft size={24} /></button></div>
+        <main className="max-w-6xl mx-auto px-4 md:px-6 -mt-10 relative space-y-8">
+            <section className="bg-white dark:bg-[#1e293b] rounded-3xl p-5 md:p-7 shadow-lg border border-gray-100 dark:border-gray-800 flex items-center gap-4">
+                <div className="w-20 h-20 rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-800 shrink-0">{store.logoUrl ? <img src={store.logoUrl} alt="" className="w-full h-full object-cover" /> : <ShoppingBag size={32} className="m-6 text-gray-400" />}</div>
+                <div className="min-w-0"><div className="flex items-center gap-2"><h1 className="text-xl md:text-2xl font-black text-gray-900 dark:text-white">{store.name}</h1>{store.isVerified && <ShieldCheck size={20} className="text-blue-500" />}</div><p className="text-sm text-gray-500 mt-1 flex items-center gap-1"><Star size={14} className="text-yellow-500 fill-yellow-500" />{Number(store.rating || 0).toFixed(1)} · {store.reviewCount || 0} reviews · {store.followerCount || 0} followers</p><p className="text-xs text-gray-500 mt-1">Seller status: {store.status || 'unknown'}</p></div>
+            </section>
+            {error && <div role="alert" className="p-4 rounded-2xl bg-red-50 text-red-600">{error}</div>}
+            <section className="space-y-4"><div><h2 className="text-xl font-black text-gray-900 dark:text-white">Products</h2><p className="text-sm text-gray-500">{products.length} live listings</p></div>
+                {products.length ? <div className="grid grid-cols-2 md:grid-cols-4 gap-4">{products.map(product => { const image = product.images?.find(item => item.type !== 'video')?.url || product.images?.[0]?.url; return <button key={product._id} onClick={() => navigate(`/marketplace/product/${product._id}`)} className="text-left bg-white dark:bg-[#1e293b] rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800"><div className="aspect-square bg-gray-100 dark:bg-gray-800">{image && <img src={image} alt={product.title} className="w-full h-full object-cover" />}</div><div className="p-3"><p className="font-bold text-sm text-gray-900 dark:text-white line-clamp-2">{product.title}</p><p className="mt-2 font-black text-blue-600">{money(product.price, product.currency || 'LKR')}</p></div></button>; })}</div> : <div className="py-14 text-center bg-white dark:bg-[#1e293b] rounded-3xl"><ShoppingBag className="mx-auto text-gray-300 mb-3" size={36} /><p className="font-semibold text-gray-800 dark:text-white">No active products from this store yet.</p></div>}
+            </section>
+            {store.description && <section className="bg-white dark:bg-[#1e293b] rounded-3xl p-6"><h2 className="font-black text-gray-900 dark:text-white mb-2">About this store</h2><p className="text-gray-600 dark:text-gray-300 whitespace-pre-wrap">{store.description}</p></section>}
+        </main>
+    </div>;
 };
