@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
@@ -88,6 +88,30 @@ export const Videos = () => {
     const [commentsLoading, setCommentsLoading] = useState(false);
 
     const videoRefs = useRef<Record<string, HTMLVideoElement | null>>({});
+
+    // Count one qualified view per video per page session. The backend is the
+    // source of truth; a view is recorded only after the media has played while
+    // its card/reel is visible for at least two seconds.
+    const recordedVideoViewsRef = useRef<Set<string>>(new Set());
+    const recordVideoView = useCallback(async (videoId: string) => {
+        if (!videoId || recordedVideoViewsRef.current.has(videoId)) return;
+        recordedVideoViewsRef.current.add(videoId);
+        try {
+            const response = await fetch(`${API_BASE_URL}/videos/${videoId}/view`, {
+                method: 'POST',
+                headers: token ? { Authorization: `Bearer ${token}` } : {},
+            });
+            if (!response.ok) throw new Error(`View tracking failed (${response.status})`);
+            const result = await response.json();
+            const views = Number(result?.metrics?.views ?? result?.views);
+            setVideos(prev => prev.map(item => item._id === videoId
+                ? { ...item, views: Number.isFinite(views) ? views : item.views + 1 }
+                : item));
+        } catch (error) {
+            recordedVideoViewsRef.current.delete(videoId);
+            console.error('Record video view failed:', error);
+        }
+    }, [token]);
 
     useEffect(() => {
         const params = new URLSearchParams(location.search);
@@ -333,6 +357,7 @@ export const Videos = () => {
                                     onShare={() => shareVideo(video)}
                                     onSave={() => saveVideo(video._id)}
                                     onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))}
+                                    onView={() => void recordVideoView(video._id)}
                                     isLiked={video.likes.includes(user?.id || '')}
                                 />
                             ))
@@ -372,7 +397,7 @@ export const Videos = () => {
                             ) : videos.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
-                                        <VideoCard key={video._id} video={video} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
+                                        <VideoCard key={video._id} video={video} onView={() => void recordVideoView(video._id)} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
                                     ))}
                                 </div>
                             ) : (
@@ -419,30 +444,44 @@ export const Videos = () => {
     );
 };
 
-const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, onSave, onOpenProfile, isLiked }: any) => {
+const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, onSave, onOpenProfile, onView, isLiked }: any) => {
     const { t } = useTranslation();
     const [playing, setPlaying] = useState(false);
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
+    const viewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    // Autoplay when reel is visible in viewport
+    // Count a reel view only after it is substantially visible and playing.
     useEffect(() => {
         const el = containerRef.current;
         if (!el) return;
         const observer = new IntersectionObserver(
             ([entry]) => {
-                if (entry.isIntersecting) {
-                    videoRef.current?.play().then(() => setPlaying(true)).catch(() => {});
+                if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+                    videoRef.current?.play().then(() => {
+                        setPlaying(true);
+                        if (!viewTimerRef.current) {
+                            viewTimerRef.current = setTimeout(() => {
+                                viewTimerRef.current = null;
+                                onView?.();
+                            }, 2000);
+                        }
+                    }).catch(() => {});
                 } else {
+                    if (viewTimerRef.current) clearTimeout(viewTimerRef.current);
+                    viewTimerRef.current = null;
                     videoRef.current?.pause();
                     setPlaying(false);
                 }
             },
-            { threshold: 0.6 }
+            { threshold: [0, 0.6] }
         );
         observer.observe(el);
-        return () => observer.disconnect();
-    }, []);
+        return () => {
+            observer.disconnect();
+            if (viewTimerRef.current) clearTimeout(viewTimerRef.current);
+        };
+    }, [onView]);
 
     const togglePlay = () => {
         if (!videoRef.current) return;
@@ -674,11 +713,12 @@ const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: str
     );
 };
 
-const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, onOpenProfile, isOwner, isLiked }: { video: Video; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; onOpenProfile: () => void; isOwner: boolean; isLiked: boolean }) => {
+const VideoCard = ({ video, onView, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, onOpenProfile, isOwner, isLiked }: { video: Video; onView: () => void; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; onOpenProfile: () => void; isOwner: boolean; isLiked: boolean }) => {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const [isInView, setIsInView] = useState(false);
+    const viewTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // IntersectionObserver: track if card is in the viewport
     useEffect(() => {
@@ -692,16 +732,30 @@ const VideoCard = ({ video, onJoin, onLike, onComments, onShare, onSave, onEdit,
         return () => observer.disconnect();
     }, []);
 
-    // Autoplay muted previews whenever the card is visible (including touch/mobile devices).
+    // Count a normal video preview once after two seconds of actual playback
+    // while the card is at least half visible. Leaving the viewport cancels it.
     useEffect(() => {
         const media = videoRef.current;
         if (!media) return;
         if (isInView) {
-            void media.play().catch(() => undefined);
+            void media.play().then(() => {
+                if (!viewTimerRef.current) {
+                    viewTimerRef.current = setTimeout(() => {
+                        viewTimerRef.current = null;
+                        onView();
+                    }, 2000);
+                }
+            }).catch(() => undefined);
         } else {
+            if (viewTimerRef.current) clearTimeout(viewTimerRef.current);
+            viewTimerRef.current = null;
             media.pause();
         }
-    }, [isInView, video.videoUrl]);
+        return () => {
+            if (viewTimerRef.current) clearTimeout(viewTimerRef.current);
+            viewTimerRef.current = null;
+        };
+    }, [isInView, video.videoUrl, onView]);
 
     return (
         <motion.div
