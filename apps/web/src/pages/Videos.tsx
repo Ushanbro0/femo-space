@@ -357,7 +357,7 @@ export const Videos = () => {
                                     onShare={() => shareVideo(video)}
                                     onSave={() => saveVideo(video._id)}
                                     onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))}
-                                    onView={() => void recordVideoView(video._id)}
+                                    onView={recordVideoView}
                                     isLiked={video.likes.includes(user?.id || '')}
                                 />
                             ))
@@ -397,7 +397,7 @@ export const Videos = () => {
                             ) : videos.length > 0 ? (
                                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-8 min-w-0">
                                     {videos.map(video => (
-                                        <VideoCard key={video._id} video={video} onView={() => void recordVideoView(video._id)} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
+                                        <VideoCard key={video._id} video={video} onView={recordVideoView} onJoin={() => video.isLive && setSelectedLive(video)} onLike={() => toggleLike(video._id)} onComments={() => openComments(video)} onShare={() => shareVideo(video)} onSave={() => saveVideo(video._id)} onEdit={() => editVideo(video)} onDelete={() => deleteVideo(video)} onOpenProfile={() => video.creator.username && navigate('/profile/' + encodeURIComponent(video.creator.username))} isOwner={video.creator._id === user?.id} isLiked={video.likes.includes(user?.id || '')} />
                                     ))}
                                 </div>
                             ) : (
@@ -463,7 +463,7 @@ const ReelItem = ({ video, isMuted, onToggleMute, onLike, onComments, onShare, o
                         if (!viewTimerRef.current) {
                             viewTimerRef.current = setTimeout(() => {
                                 viewTimerRef.current = null;
-                                onView?.();
+                                onView?.(video._id);
                             }, 2000);
                         }
                     }).catch(() => {});
@@ -713,7 +713,7 @@ const LiveViewer = ({ video, token, onClose }: { video: Video | null; token: str
     );
 };
 
-const VideoCard = ({ video, onView, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, onOpenProfile, isOwner, isLiked }: { video: Video; onView: () => void; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; onOpenProfile: () => void; isOwner: boolean; isLiked: boolean }) => {
+const VideoCard = ({ video, onView, onJoin, onLike, onComments, onShare, onSave, onEdit, onDelete, onOpenProfile, isOwner, isLiked }: { video: Video; onView: (videoId: string) => void; onJoin: () => void; onLike: () => void; onComments: () => void; onShare: () => void; onSave: () => void; onEdit: () => void; onDelete: () => void; onOpenProfile: () => void; isOwner: boolean; isLiked: boolean }) => {
     const { t } = useTranslation();
     const videoRef = useRef<HTMLVideoElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -742,7 +742,7 @@ const VideoCard = ({ video, onView, onJoin, onLike, onComments, onShare, onSave,
                 if (!viewTimerRef.current) {
                     viewTimerRef.current = setTimeout(() => {
                         viewTimerRef.current = null;
-                        onView();
+                        onView(video._id);
                     }, 2000);
                 }
             }).catch(() => undefined);
