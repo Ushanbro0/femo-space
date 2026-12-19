@@ -66,6 +66,13 @@ export class MarketplaceService {
     }
 
     // --- CART ---
+    async getCartWithProducts(userId: string) {
+        const cart = await this.getCart(userId);
+        return this.cartModel.findById((cart as any)._id)
+            .populate({ path: 'items.productId', populate: { path: 'storeId', select: 'name slug logoUrl isVerified' } })
+            .exec();
+    }
+
     async getCart(userId: string): Promise<Cart> {
         let cart = await this.cartModel.findOne({ userId: new Types.ObjectId(userId) }).exec();
         if (!cart) {
