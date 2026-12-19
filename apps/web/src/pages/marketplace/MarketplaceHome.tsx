@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { MouseEvent } from 'react';
 import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
 import { Search, ShoppingCart, ChevronRight, Star, Zap, ShoppingBag, Grid, List as ListIcon, Loader2, Store, AlertCircle } from 'lucide-react';
@@ -85,7 +86,7 @@ export const MarketplaceHome = () => {
             .catch(err => console.error('Marketplace cart count could not be loaded:', err));
     }, [isAuthenticated]);
 
-    const addToCart = async (event: React.MouseEvent, product: Product) => {
+    const addToCart = async (event: MouseEvent, product: Product) => {
         event.stopPropagation();
         if (!isAuthenticated) { navigate('/login'); return; }
         setAddingId(product._id);
