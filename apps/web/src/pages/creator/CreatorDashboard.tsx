@@ -25,6 +25,10 @@ export const CreatorDashboard = () => {
     const [posts, setPosts] = useState<ContentItem[]>([]);
     const [videos, setVideos] = useState<ContentItem[]>([]);
     const [entities, setEntities] = useState<any[]>([]);
+    const [selectedAccountId, setSelectedAccountId] = useState('profile');
+    const [selectedEntity, setSelectedEntity] = useState<any>(null);
+    const [entityPosts, setEntityPosts] = useState<ContentItem[]>([]);
+    const [entityLoading, setEntityLoading] = useState(false);
     const [followers, setFollowers] = useState(0);
     const [unread, setUnread] = useState(0);
     const [creatorNotifications, setCreatorNotifications] = useState<any[]>([]);
@@ -65,16 +69,44 @@ export const CreatorDashboard = () => {
     }, [userId]);
 
     useEffect(() => { void load(); }, [load]);
-    const content = useMemo(() => [
-        // Video records already create a linked feed post. Exclude that post here so
-        // the same publication is not counted twice in Creator Studio analytics.
-        ...posts.filter(p => !videos.some(v => v.postId && String(v.postId) === String(p._id)))
-            .map(p => ({ ...p, _kind: p.type === 'reel' ? 'Reel' : p.type === 'video' ? 'Video post' : 'Post', _views: number(p.stats?.views), _comments: number(p.stats?.comments) })),
-        ...videos.map(v => ({ ...v, _kind: v.type === 'reel' ? 'Reel' : v.type === 'live' ? 'Live' : 'Video', _views: number(v.metrics?.views), _comments: number(v.metrics?.comments) })),
-    ].filter(item => !search || (item.title || item.content || '').toLowerCase().includes(search.toLowerCase()))
-      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()), [posts, videos, search]);
+
+    useEffect(() => {
+        if (selectedAccountId === 'profile') {
+            setSelectedEntity(null);
+            setEntityPosts([]);
+            return;
+        }
+        let active = true;
+        setEntityLoading(true);
+        setError('');
+        Promise.all([
+            api.get('/creator-studio/entity/' + encodeURIComponent(selectedAccountId)),
+            api.get('/posts/by/' + encodeURIComponent(entities.find(e => String(e._id) === selectedAccountId)?.type || 'page') + '/' + encodeURIComponent(selectedAccountId))
+        ]).then(([space, publications]) => {
+            if (!active) return;
+            setSelectedEntity(space.data);
+            setEntityPosts(unwrap(publications.data));
+        }).catch((e:any) => {
+            if (!active) return;
+            setSelectedEntity(null);
+            setEntityPosts([]);
+            setError(e?.response?.data?.message || 'Could not load this Creator Space.');
+        }).finally(() => { if (active) setEntityLoading(false); });
+        return () => { active = false; };
+    }, [selectedAccountId, entities]);
+
+    const content = useMemo(() => {
+        const source = selectedAccountId === 'profile' ? [
+            ...posts.filter(p => !videos.some(v => v.postId && String(v.postId) === String(p._id)))
+                .map(p => ({ ...p, _kind: p.type === 'reel' ? 'Reel' : p.type === 'video' ? 'Video post' : 'Post', _views: number(p.stats?.views), _comments: number(p.stats?.comments) })),
+            ...videos.map(v => ({ ...v, _kind: v.type === 'reel' ? 'Reel' : v.type === 'live' ? 'Live' : 'Video', _views: number(v.metrics?.views), _comments: number(v.metrics?.comments) })),
+        ] : entityPosts.map(p => ({ ...p, _kind: p.type === 'reel' ? 'Reel' : p.type === 'video' ? 'Video post' : 'Post', _views: number(p.stats?.views), _comments: number(p.stats?.comments) }));
+        return source.filter(item => !search || (item.title || item.content || '').toLowerCase().includes(search.toLowerCase()))
+            .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    }, [posts, videos, search, selectedAccountId, entityPosts]);
     const totalViews = content.reduce((sum, item) => sum + item._views, 0);
     const totalComments = content.reduce((sum, item) => sum + item._comments, 0);
+    const activeFollowers = selectedAccountId === 'profile' ? followers : number(selectedEntity?.stats?.followersCount ?? (selectedEntity?.members || []).filter((m:any)=>m.status==='active' && (selectedEntity?.type==='channel' ? m.role==='subscriber' : m.role!=='owner' && m.role!=='admin').length);
     const totalLikes = content.reduce((sum, item) => sum + number(item.stats?.likes ?? item.metrics?.likes), 0);
     const card = isDark ? 'bg-[#1e293b] border-gray-800 text-white' : 'bg-white border-slate-100 text-slate-900';
     const muted = isDark ? 'text-gray-400' : 'text-slate-500';
@@ -104,7 +136,7 @@ export const CreatorDashboard = () => {
                 <div className="flex flex-wrap items-center gap-2">
                     <label className="flex items-center gap-2 text-xs font-semibold">
                         <span className={muted}>Account</span>
-                        <select value="profile" onChange={e=>{const value=e.target.value;if(value!=='profile')navigate('/creator/entity/'+encodeURIComponent(value));}} aria-label="Select Creator Studio account" className={`max-w-[230px] rounded-xl border px-3 py-2 text-xs font-semibold outline-none focus:border-blue-500 ${isDark?'border-slate-700 bg-slate-900 text-white':'border-slate-200 bg-white text-slate-900'}`}>
+                        <select value={selectedAccountId} onChange={e=>{setSelectedAccountId(e.target.value);setActiveTab('overview');}} aria-label="Select Creator Studio account" className={`max-w-[230px] rounded-xl border px-3 py-2 text-xs font-semibold outline-none focus:border-blue-500 ${isDark?'border-slate-700 bg-slate-900 text-white':'border-slate-200 bg-white text-slate-900'}`}>
                             <option value="profile">👤 Original Account Profile</option>
                             {entities.map(entity=><option key={entity._id} value={entity._id}>{entity.type==='page'?'📄 Page':entity.type==='group'?'👥 Group':'▶️ Channel'} — {entity.name}</option>)}
                         </select>
@@ -124,11 +156,13 @@ export const CreatorDashboard = () => {
             <main className="w-full flex-1 space-y-5 overflow-auto p-3 sm:p-5 md:p-8">
                 {error && <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><AlertCircle size={18}/>{error}</div>}
                 {loading ? <div className={`rounded-2xl border p-8 text-center ${card}`}>Loading live Creator Studio data…</div> : <>
+                    {selectedAccountId !== 'profile' && selectedEntity && <div className={`flex items-center gap-3 rounded-2xl border p-4 ${card}`}><img src={selectedEntity.avatarUrl || '/icons/PWA_icon.png'} alt="" className="h-12 w-12 rounded-xl object-cover"/><div className="min-w-0"><strong className="block truncate">{selectedEntity.name}</strong><span className={`text-xs ${muted}`}>{selectedEntity.type?.toUpperCase()} · {selectedEntity.visibility} · {activeFollowers.toLocaleString()} {selectedEntity.type==='group'?'members':selectedEntity.type==='channel'?'subscribers':'followers'}</span></div><button onClick={()=>navigate('/creator/entity/'+encodeURIComponent(selectedAccountId))} className="ml-auto rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white">Open Space</button></div>}
+                    {entityLoading ? <div className={`rounded-2xl border p-8 text-center ${card}`}>Loading selected account…</div> : <>
                     {(activeTab === 'overview' || activeTab === 'analytics') && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
                         {[
                             ['Published content', compact(content.length), 'Posts, reels and videos'],
                             ['Total views', compact(totalViews), 'Recorded views on your content'],
-                            ['Followers', compact(followers), 'Current audience count'],
+                            ['Followers', compact(activeFollowers), selectedAccountId === 'profile' ? 'Current audience count' : selectedEntity?.type === 'group' ? 'Group members' : selectedEntity?.type === 'channel' ? 'Channel subscribers' : 'Page followers'],
                             ['Engagement', compact(totalLikes + totalComments), 'Likes and comments recorded'],
                         ].map(([label, value, note]) => <div key={label} className={`rounded-2xl border p-5 ${card}`}><p className={`text-sm ${muted}`}>{label}</p><p className="mt-2 text-3xl font-bold">{value}</p><p className={`mt-2 text-xs ${muted}`}>{note}</p></div>)}
                     </div>}
@@ -141,8 +175,9 @@ export const CreatorDashboard = () => {
                     {activeTab === 'audience' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Audience</h2><p className="mt-3 text-3xl font-bold">{compact(followers)}</p><p className={muted}>Current followers from FemoSpace follow records.</p></div>}
                     {activeTab === 'monetization' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Monetization</h2><p className={`mt-2 ${muted}`}>Open the live monetization dashboard to review eligibility, balances and payout records.</p><button onClick={() => navigate('/monetization')} className="mt-4 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white">Open Monetization</button></div>}
                     {activeTab === 'overview' && authorInvites.length>0 && <section className={`mb-4 rounded-2xl border p-5 ${card}`}><h2 className="mb-3 text-lg font-bold">Author invitations</h2>{authorInvites.map((invite:any)=><div key={invite._id} className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex items-center gap-3">{invite.avatarUrl&&<img src={invite.avatarUrl} alt="" className="h-10 w-10 rounded-xl object-cover"/>}<div><strong>{invite.name}</strong><p className={`text-xs ${muted}`}>{invite.type} · invited to publish posts, videos and reels</p></div></div><div className="flex gap-2"><button onClick={async()=>{await api.post('/creator-studio/entity/'+invite._id+'/author-invite-response',{decision:'accept'});setAuthorInvites(old=>old.filter(x=>x._id!==invite._id));void load();}} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white">Approve</button><button onClick={async()=>{await api.post('/creator-studio/entity/'+invite._id+'/author-invite-response',{decision:'decline'});setAuthorInvites(old=>old.filter(x=>x._id!==invite._id));}} className="rounded-lg border px-3 py-2 text-xs font-bold">Decline</button></div></div>)}</section>}
-                    {activeTab === 'notifications' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Creator Studio notifications</h2>{creatorNotifications.length ? creatorNotifications.map((item:any)=><button key={item._id} onClick={async()=>{await api.patch('/creator-studio/notifications/'+item._id+'/read').catch(()=>{});setCreatorNotifications((old:any[])=>old.map(n=>n._id===item._id?{...n,read:true}:n));setUnread((n:number)=>Math.max(0,n-(item.read?0:1)));if(item.targetUrl)navigate(item.targetUrl);}} className={`mb-2 block w-full rounded-xl border p-3 text-left ${item.read?'border-slate-100 dark:border-slate-700':'border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30'}`}><strong className="block text-sm">{item.title}</strong><span className={`text-xs ${muted}`}>{item.message}</span></button>):<p className={muted}>No Creator Studio notifications yet.</p>}</div>}
-                    {activeTab === 'settings' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Creator Studio settings</h2><p className={`mb-4 mt-2 text-sm ${muted}`}>Separate from your main FemoSpace settings and notifications.</p>{[['inAppNotifications','In-app notifications'],['emailNotifications','Email notifications'],['memberRequests','Member requests'],['newMembers','New members and subscribers'],['comments','Comments'],['reactions','Reactions'],['contentPerformance','Content performance'],['allowMemberPosts','Allow member posts'],['requireApprovalForMemberPosts','Require approval for member posts']].map(([key,label])=><label key={key} className="mb-2 flex items-center justify-between rounded-xl border border-slate-100 p-3 text-sm dark:border-slate-700">{label}<input type="checkbox" checked={Boolean(creatorSettings[key])} onChange={async e=>{const value=e.target.checked;setCreatorSettings((s:any)=>({...s,[key]:value}));try{const {data}=await api.patch('/creator-studio/settings',{[key]:value});setCreatorSettings((s:any)=>({...s,...data}));}catch{setCreatorSettings((s:any)=>({...s,[key]:!value}));}}}/></label>)}</div>}
+                    {activeTab === 'notifications' && selectedAccountId === 'profile' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Creator Studio notifications</h2>{creatorNotifications.length ? creatorNotifications.map((item:any)=><button key={item._id} onClick={async()=>{await api.patch('/creator-studio/notifications/'+item._id+'/read').catch(()=>{});setCreatorNotifications((old:any[])=>old.map(n=>n._id===item._id?{...n,read:true}:n));setUnread((n:number)=>Math.max(0,n-(item.read?0:1)));if(item.targetUrl)navigate(item.targetUrl);}} className={`mb-2 block w-full rounded-xl border p-3 text-left ${item.read?'border-slate-100 dark:border-slate-700':'border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30'}`}><strong className="block text-sm">{item.title}</strong><span className={`text-xs ${muted}`}>{item.message}</span></button>):<p className={muted}>No Creator Studio notifications yet.</p>}</div>}
+                    {activeTab === 'settings' && selectedAccountId === 'profile' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Creator Studio settings</h2><p className={`mb-4 mt-2 text-sm ${muted}`}>Separate from your main FemoSpace settings and notifications.</p>{[['inAppNotifications','In-app notifications'],['emailNotifications','Email notifications'],['memberRequests','Member requests'],['newMembers','New members and subscribers'],['comments','Comments'],['reactions','Reactions'],['contentPerformance','Content performance'],['allowMemberPosts','Allow member posts'],['requireApprovalForMemberPosts','Require approval for member posts']].map(([key,label])=><label key={key} className="mb-2 flex items-center justify-between rounded-xl border border-slate-100 p-3 text-sm dark:border-slate-700">{label}<input type="checkbox" checked={Boolean(creatorSettings[key])} onChange={async e=>{const value=e.target.checked;setCreatorSettings((s:any)=>({...s,[key]:value}));try{const {data}=await api.patch('/creator-studio/settings',{[key]:value});setCreatorSettings((s:any)=>({...s,...data}));}catch{setCreatorSettings((s:any)=>({...s,[key]:!value}));}}}/></label>)}</div>}
+                    </>}
                 </>}
             </main>
         </section>
