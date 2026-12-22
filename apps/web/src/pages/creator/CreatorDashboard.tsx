@@ -217,11 +217,12 @@ function ContentTable({ items, muted, onDelete }: { items: any[]; muted: string;
                 <div className="p-4">
                     <h3 className="line-clamp-2 min-h-[2.75rem] text-sm font-bold leading-5 text-slate-900 dark:text-white" title={title}>{title}</h3>
                     <p className={`mt-2 text-[11px] ${muted}`}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Publication date unavailable'}{item.status ? ' · '+item.status : ''}</p>
-                    <div className="mt-4 grid grid-cols-4 gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
+                    <div className="mt-4 grid grid-cols-5 gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
                         <Metric icon={<Eye size={14}/>} label="Views" value={item._views}/>
                         <Metric icon={<Heart size={14}/>} label="Likes" value={number(item.stats?.likes ?? item.metrics?.likes)}/>
                         <Metric icon={<MessageCircle size={14}/>} label="Comments" value={item._comments}/>
                         <Metric icon={<Share2 size={14}/>} label="Shares" value={number(item.stats?.shares ?? item.metrics?.shares)}/>
+                        <Metric icon={<Bookmark size={14}/>} label="Saves" value={number(item.stats?.saves ?? item.metrics?.saves)}/>
                     </div>
                     <div className="mt-3 flex justify-end"><button title="Delete content" aria-label="Delete content" onClick={() => { if (window.confirm('Delete this content? This cannot be undone.')) void onDelete(item._id); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-red-500 transition hover:bg-red-50 dark:hover:bg-red-950/30"><Trash2 size={14}/> Delete</button></div>
                 </div>
