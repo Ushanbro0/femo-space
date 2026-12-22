@@ -15,7 +15,7 @@ export const vipService = {
     },
     getManageableAccounts: async () => {
         const { data } = await api.get('/creator-studio/mine');
-        return Array.isArray(data) ? data.filter((a: any) => ['owner', 'admin'].includes(a.members?.find((m: any) => String(m.userId?._id || m.userId) === String(a.ownerId?._id || a.ownerId))?.role) || true : [];
+        return Array.isArray(data) ? data : [];
     },
     getStatus: async () => {
         const { data } = await api.get('/vip/status');
