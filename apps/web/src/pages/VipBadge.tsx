@@ -13,17 +13,29 @@ export const VipBadge: React.FC = () => {
     const [buying, setBuying] = useState(false);
     const selectedPlan = 1;
     const [pricing, setPricing] = useState<any>(null);
+    const [accounts, setAccounts] = useState<any[]>([]);
+    const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>(['profile']);
     const [selectedMethod, setSelectedMethod] = useState('stripe');
     const [proofUrl, setProofUrl] = useState('');
     const [transactionId, setTransactionId] = useState('');
     const [success, setSuccess] = useState(false);
 
     useEffect(() => {
-        fetchPricing();
+        const loadAccounts = async () => {
+            try {
+                const list = await vipService.getManageableAccounts();
+                setAccounts(list);
+                const requested = new URLSearchParams(window.location.search).get('accountId');
+                if (requested && (requested === 'profile' || list.some((a: any) => String(a._id) === requested))) setSelectedAccountIds([requested]);
+            } catch (error) { console.error('Creator account list failed', error); }
+        };
+        loadAccounts();
     }, []);
 
+    useEffect(() => { if (selectedAccountIds.length) fetchPricing(); }, [selectedAccountIds.join(',')]);
+
     const fetchPricing = async () => {
-        try { setPricing(await vipService.getPricing()); }
+        try { setPricing(await vipService.getPricing(selectedAccountIds)); }
         catch (error) { console.error('VIP pricing load failed', error); }
         finally { setLoading(false); }
     };
@@ -32,12 +44,12 @@ export const VipBadge: React.FC = () => {
         setBuying(true);
         try {
             if (selectedMethod === 'stripe') {
-                const checkout = await vipService.createStripeCheckout(selectedPlan);
+                const checkout = await vipService.createStripeCheckout(selectedPlan, selectedAccountIds);
                 if (!checkout?.url) throw new Error('Secure checkout URL unavailable');
                 window.location.href = checkout.url;
                 return;
             }
-            await vipService.buyVip(selectedPlan, selectedMethod, proofUrl, transactionId);
+            await vipService.buyVip(selectedPlan, selectedMethod, proofUrl, transactionId, selectedAccountIds);
             setSuccess(true);
             if (refreshUser) refreshUser();
         } catch (error) {
@@ -87,6 +99,22 @@ export const VipBadge: React.FC = () => {
             </header>
 
             <main className="max-w-2xl mx-auto px-6 pt-8">
+                <section className="bg-white dark:bg-[#1e293b] rounded-3xl p-6 border border-gray-100 dark:border-gray-800 shadow-sm mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Select accounts for VIP</h3>
+                    <p className="text-sm text-gray-500 mb-4">Choose your profile and any Pages, Groups or Channels you own or administer.</p>
+                    <div className="space-y-2">
+                        {[{ _id: 'profile', name: 'Original Profile', type: 'Personal account' }, ...accounts].map((account: any) => {
+                            const id = String(account._id);
+                            const checked = selectedAccountIds.includes(id);
+                            return <label key={id} className="flex items-center gap-3 p-3 rounded-xl border border-gray-100 dark:border-gray-700 cursor-pointer">
+                                <input type="checkbox" checked={checked} onChange={() => setSelectedAccountIds(prev => checked ? (prev.length > 1 ? prev.filter(v => v !== id) : prev) : [...prev, id])} />
+                                <span className="flex-1 text-sm font-semibold text-gray-800 dark:text-gray-100">{account.name}</span>
+                                <span className="text-xs text-gray-500 capitalize">{account.type}</span>
+                            </label>;
+                        })}
+                    </div>
+                    <p className="mt-3 text-xs text-gray-500">Selected accounts: {selectedAccountIds.length}</p>
+                </section>
                 {/* Badge Preview */}
                 <div className="bg-white dark:bg-[#1e293b] rounded-3xl p-8 border border-gray-100 dark:border-gray-800 shadow-sm text-center mb-8">
                     <div className="inline-block p-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/10 dark:to-indigo-900/10 rounded-2xl mb-6">
@@ -126,7 +154,7 @@ export const VipBadge: React.FC = () => {
                                     <p className="text-3xl font-black text-blue-600">$0.99</p>
                                     <span className="text-[10px] bg-blue-500 text-white px-2 py-1 rounded-full font-black uppercase">{pricing?.offerPending ? 'Offer reserved' : 'First purchase only'}</span>
                                 </> : <>
-                                    <p className="text-3xl font-black text-blue-600">$8.00</p>
+                                    <p className="text-3xl font-black text-blue-600">${Number(pricing?.totalMonthlyPrice ?? 8).toFixed(2)}</p>
                                     <span className="text-xs text-gray-500">per month</span>
                                 </>}
                             </div>
@@ -166,13 +194,13 @@ export const VipBadge: React.FC = () => {
                         </div>
                     )}
                     <button
-                        disabled={buying || user?.isVip || !pricing || pricing?.offerPending || (selectedMethod !== 'stripe' && (!proofUrl.startsWith('https://') || transactionId.trim().length < 3))}
+                        disabled={buying || !selectedAccountIds.length || !pricing || pricing?.offerPending || (selectedMethod !== 'stripe' && (!proofUrl.startsWith('https://') || transactionId.trim().length < 3))}
                         onClick={handleBuy}
                         className="w-full mt-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl font-bold text-lg shadow-xl shadow-blue-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-3"
                     >
                         {buying ? (
                             <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                        ) : user?.isVip ? 'Already VIP' : selectedMethod === 'stripe' ? `Pay securely - ${Number(pricing?.isFirstPurchaseEligible ? pricing?.firstMonthPrice : (pricing?.monthlyPrice ?? 8)).toFixed(2)}` : `Submit ${Number(pricing?.isFirstPurchaseEligible ? pricing?.firstMonthPrice : (pricing?.monthlyPrice ?? 8)).toFixed(2)} payment for review`}
+                        ) : selectedMethod === 'stripe' ? `Pay securely - ${Number(pricing?.totalFirstMonthPrice ?? pricing?.totalMonthlyPrice ?? 8).toFixed(2)}` : `Submit ${Number(pricing?.totalFirstMonthPrice ?? pricing?.totalMonthlyPrice ?? 8).toFixed(2)} payment for review`}
                     </button>
                 </div>
             </main>
