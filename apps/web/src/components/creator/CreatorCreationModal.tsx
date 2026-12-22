@@ -47,13 +47,27 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
                     api.get('/follows/' + encodeURIComponent(userId) + '/followers'),
                     api.get('/follows/' + encodeURIComponent(userId) + '/following'),
                 ]);
-                const rows = (value: any) => Array.isArray(value?.data?.data) ? value.data.data : Array.isArray(value?.data) ? value.data : [];
-                const followerRows = rows(followersRes);
-                const followingRows = rows(followingRes);
-                const followerIds = new Set(followerRows.map((r:any) => String(r.followerId?._id || r.followerId || '')));
-                const mutual = followingRows.map((r:any) => r.followingId).filter((u:any) => u && followerIds.has(String(u._id || u.id || ''))).map((u:any) => ({ id:String(u._id || u.id), profileName:[u.profile?.firstName,u.profile?.lastName].filter(Boolean).join(' ').trim() || u.profile?.name || u.name || u.displayName || u.fullName || 'FemoSpace user', avatarUrl:u.profile?.avatarUrl || u.avatarUrl || '' }));
+                const rows = (value: any) => {
+                    const payload = value?.data?.data ?? value?.data?.users ?? value?.data ?? value;
+                    return Array.isArray(payload) ? payload : Array.isArray(payload?.items) ? payload.items : [];
+                };
+                const idOf = (value: any): string => {
+                    const candidate = value?.userId ?? value?.followerId ?? value?.followingId ?? value?._id ?? value?.id ?? value;
+                    if (candidate && typeof candidate === 'object') return String(candidate._id ?? candidate.id ?? candidate.userId ?? '');
+                    return String(candidate ?? '');
+                };
+                const followerIds = new Set(rows(followersRes).map((row:any)=>idOf(row?.followerId ?? row?.user ?? row)).filter(Boolean));
+                const followingUsers = rows(followingRes).map((row:any)=>row?.followingId ?? row?.user ?? row).filter(Boolean);
+                const mutual = followingUsers.filter((person:any)=>{const id=idOf(person);return !!id&&followerIds.has(id);}).map((person:any)=>{
+                    const profile=person.profile ?? person.user?.profile ?? {};
+                    const profileName=[profile.firstName,profile.lastName].filter(Boolean).join(' ').trim() || profile.name || person.displayName || person.fullName || person.name || '';
+                    return { id:idOf(person), profileName:profileName || 'Profile name unavailable', avatarUrl:profile.avatarUrl || person.avatarUrl || '' };
+                }).filter((person:any)=>person.id);
                 if (!cancelled) setAuthorCandidates(mutual);
-            } catch { if (!cancelled) setAuthorCandidates([]); }
+            } catch (error) {
+                console.error('Unable to load mutual friends for Creator Studio author selection', error);
+                if (!cancelled) setAuthorCandidates([]);
+            }
         })();
         return () => { cancelled = true; };
     }, [isOpen, userId, selectedType]);
