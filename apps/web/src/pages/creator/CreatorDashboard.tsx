@@ -12,6 +12,17 @@ type ContentItem = { _id: string; postId?: string; title?: string; content?: str
 const unwrap = (value: any): any[] => Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : Array.isArray(value?.posts) ? value.posts : [];
 const number = (value: any) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const compact = (value: number) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
+const fetchAllCreatorVideos = async (creatorId: string) => {
+    const all: any[] = [];
+    for (let page = 1; page <= 100; page += 1) {
+        const response = await api.get('/videos', { params: { creatorId, limit: 30, page } });
+        const payload = response.data;
+        const rows = Array.isArray(payload?.data) ? payload.data : unwrap(payload);
+        all.push(...rows);
+        if (!payload?.meta?.hasMore || !rows.length) break;
+    }
+    return all;
+};
 
 export const CreatorDashboard = () => {
     const { t } = useTranslation();
@@ -43,7 +54,7 @@ export const CreatorDashboard = () => {
         setLoading(true); setError('');
         const results = await Promise.allSettled([
             api.get('/posts/by/user/' + encodeURIComponent(userId)),
-            api.get('/videos', { params: { creatorId: userId, limit: 30 } }),
+            fetchAllCreatorVideos(userId),
             api.get('/follows/' + encodeURIComponent(userId) + '/follow-stats'),
             api.get('/creator-studio/notifications/unread-count'),
             api.get('/creator-studio/notifications'),
@@ -68,7 +79,7 @@ export const CreatorDashboard = () => {
         setLoading(false);
     }, [userId]);
 
-    useEffect(() => { void load(); }, [load]);
+    useEffect(() => { void load(); const timer = window.setInterval(() => { void load(); }, 60000); return () => window.clearInterval(timer); }, [load]);
 
     useEffect(() => {
         if (selectedAccountId === 'profile') {
