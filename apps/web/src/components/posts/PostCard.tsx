@@ -21,6 +21,59 @@ interface PostCardProps {
     onUpdate?: () => void;
 }
 
+const CreatorEntityActionButton: React.FC<{ entity: any; currentUserId: string; size?: 'sm' | 'md' }> = ({ entity, currentUserId, size = 'sm' }) => {
+    const entityId = String(entity?._id || entity?.id || '');
+    const [membership, setMembership] = useState<'none' | 'active' | 'pending'>('none');
+    const [count, setCount] = useState<number>(Number(entity?.stats?.followersCount ?? entity?.stats?.membersCount ?? entity?.stats?.subscribersCount ?? 0));
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const type = entity?.type === 'group' ? 'group' : entity?.type === 'channel' ? 'channel' : 'page';
+    const label = type === 'channel' ? 'Subscribe' : type === 'group' ? 'Join' : 'Follow';
+    const activeLabel = type === 'channel' ? 'Subscribed' : type === 'group' ? 'Joined' : 'Following';
+    const countLabel = type === 'channel' ? 'subscribers' : type === 'group' ? 'members' : 'followers';
+    const ownerId = String(entity?.ownerId?._id || entity?.ownerId || '');
+
+    const refresh = async () => {
+        if (!entityId) { setLoading(false); return; }
+        try {
+            const response = await api.get('/creator-studio/entity/' + encodeURIComponent(entityId));
+            const data = response.data || {};
+            const me = (data.members || []).find((member: any) => String(member.userId?._id || member.userId) === currentUserId);
+            setMembership(me?.status === 'active' ? 'active' : me?.status === 'pending' ? 'pending' : 'none');
+            const stats = data.stats || {};
+            const actualCount = type === 'channel' ? stats.subscribersCount : type === 'group' ? stats.membersCount : stats.followersCount;
+            if (Number.isFinite(Number(actualCount))) setCount(Number(actualCount));
+        } catch (error) { console.error('Could not load creator-space membership', error); }
+        finally { setLoading(false); }
+    };
+
+    useEffect(() => { void refresh(); }, [entityId, currentUserId, type]);
+
+    const toggle = async () => {
+        if (!entityId || busy || loading) return;
+        setBusy(true);
+        try {
+            if (membership !== 'none') await api.delete('/creator-studio/entity/' + encodeURIComponent(entityId) + '/membership');
+            else await api.post('/creator-studio/entity/' + encodeURIComponent(entityId) + '/join');
+            await refresh();
+            window.dispatchEvent(new CustomEvent('femo:creator-entity-membership', { detail: { entityId } }));
+        } catch (error: any) {
+            console.error('Could not update creator-space membership', error);
+            window.alert(error?.response?.data?.message || 'Could not update membership. Please try again.');
+        } finally { setBusy(false); }
+    };
+
+    if (!entityId || !currentUserId || currentUserId === ownerId) return null;
+    const buttonSize = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm';
+    const buttonLabel = membership === 'pending' ? 'Requested' : membership === 'active' ? activeLabel : label;
+    return (
+        <button type="button" onClick={() => void toggle()} disabled={loading || busy} aria-pressed={membership === 'active'}
+            className={'inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-xl border font-bold transition-all disabled:opacity-60 ' + buttonSize + ' ' + (membership === 'none' ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700' : 'border-blue-500 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-300')}>
+            {loading || busy ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" /> : <><span>{buttonLabel}</span><span className="text-[10px] opacity-75">{count.toLocaleString()} {countLabel}</span></>}
+        </button>
+    );
+};
+
 // ─── Image Lightbox ─────────────────────────────────────────────────────────
 const ImageLightbox: React.FC<{
     images: string[];
@@ -460,8 +513,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                             <Link to={ownerLink} className="font-bold text-gray-900 dark:text-white hover:underline decoration-blue-500/50 underline-offset-2">
                                 {name}
                             </Link>
-                            {owner?.isVip && <UserBadge type="vip" size={16} />}
-                            {owner?.isCreatorCertified && <UserBadge type="creator" size={16} />}
+                            {(owner?.isVip || creator?.isVip || creator?.vip) && <UserBadge type="vip" size={16} />}
+                            {(owner?.isCreatorCertified || creator?.isCreatorCertified || creator?.creatorCertified) && <UserBadge type="creator" size={16} />}
                             {owner?.verified && <CheckCircle size={14} className="text-blue-500 fill-blue-500 text-white" />}
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium">
@@ -485,7 +538,9 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                         </div>
                     )}
                     {!isOwner && currentUser && (
-                        <FollowButton userId={owner?._id} size="sm" variant="outline" />
+                        creatorPost
+                            ? <CreatorEntityActionButton entity={creator} currentUserId={String((currentUser as any).id || (currentUser as any)._id || '')} />
+                            : <FollowButton userId={owner?._id} size="sm" variant="outline" />
                     )}
                     <button
                         onClick={handleReport}
