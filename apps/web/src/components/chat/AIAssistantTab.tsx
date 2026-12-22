@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Send, Bot, Copy, RefreshCw, Paperclip, Code, Mic, Trash2, Plus, MessageSquare, Menu, X, Volume2, ImagePlus, AlertCircle } from 'lucide-react';
+import { Send, Bot, Copy, RefreshCw, Paperclip, Mic, Trash2, Plus, MessageSquare, Menu, X, Volume2, ImagePlus, AlertCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { aiService, AIConversation, AIMessage as ServiceAIMessage } from '../../services/ai.service';
 import { format } from 'date-fns';
