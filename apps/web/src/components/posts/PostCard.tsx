@@ -270,21 +270,25 @@ const ShareMenu: React.FC<{
     );
 };
 
+// One qualified feed playback view per video per browser page session.
+const recordedFeedVideoViews = new Set<string>();
+
 // ─── Video Player (inline, click to play/pause) ──────────────────────────────
-const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void }> = ({ src, onOpen }) => {
+const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void }> = ({ src, videoId, onOpen }) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const [playing, setPlaying] = useState(false);
+    const [visible, setVisible] = useState(false);
     const [muted, setMuted] = useState(true);
     const [videoFailed, setVideoFailed] = useState(false);
+    const viewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         const el = videoRef.current;
         if (!el) return;
-        let isVisible = false;
         const tryAutoplay = () => {
-            if (!isVisible || !el.isConnected || el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
+            if (!visible || !el.isConnected || el.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) return;
             el.muted = true;
-            void el.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+            void el.play().catch(() => setPlaying(false));
         };
         const onLoaded = () => tryAutoplay();
         const onError = () => setVideoFailed(true);
@@ -293,10 +297,11 @@ const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void
         el.addEventListener('error', onError);
         const observer = new IntersectionObserver(entries => {
             const entry = entries[0];
-            isVisible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.35);
-            if (isVisible) tryAutoplay();
+            const nowVisible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.5);
+            setVisible(nowVisible);
+            if (nowVisible) tryAutoplay();
             else { el.pause(); setPlaying(false); }
-        }, { threshold: [0, 0.35, 0.6, 1] });
+        }, { threshold: [0, 0.35, 0.5, 0.6, 1] });
         observer.observe(el);
         return () => {
             observer.disconnect();
@@ -304,7 +309,30 @@ const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void
             el.removeEventListener('canplay', onLoaded);
             el.removeEventListener('error', onError);
         };
-    }, [src]);
+    }, [src, visible]);
+
+    useEffect(() => {
+        if (!videoId || !playing || !visible || recordedFeedVideoViews.has(videoId)) {
+            if (viewTimer.current) clearTimeout(viewTimer.current);
+            viewTimer.current = null;
+            return;
+        }
+        viewTimer.current = setTimeout(async () => {
+            viewTimer.current = null;
+            if (recordedFeedVideoViews.has(videoId)) return;
+            try {
+                await api.post('/videos/' + encodeURIComponent(videoId) + '/view');
+                recordedFeedVideoViews.add(videoId);
+                window.dispatchEvent(new CustomEvent('femo:video-view-recorded', { detail: { videoId } }));
+            } catch (error) {
+                console.error('Feed video view tracking failed:', error);
+            }
+        }, 2000);
+        return () => {
+            if (viewTimer.current) clearTimeout(viewTimer.current);
+            viewTimer.current = null;
+        };
+    }, [videoId, playing, visible]);
 
     const toggle = (e: React.MouseEvent) => {
         e.stopPropagation();
