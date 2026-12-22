@@ -15,8 +15,8 @@ const compact = (value: number) => new Intl.NumberFormat(undefined, { notation: 
 const fetchAllCreatorVideos = async (creatorId: string) => {
     const all: any[] = [];
     for (let page = 1; page <= 100; page += 1) {
-        const response = await api.get('/videos', { params: { creatorId, limit: 30, page } });
-        const payload = response.data;
+        const response: any = await api.get('/videos', { params: { creatorId, limit: 30, page } });
+        const payload: any = response?.data ?? response;
         const rows = Array.isArray(payload?.data) ? payload.data : unwrap(payload);
         all.push(...rows);
         if (!payload?.meta?.hasMore || !rows.length) break;
