@@ -24,6 +24,7 @@ export const CreatorDashboard = () => {
     const [showCreationModal, setShowCreationModal] = useState(false);
     const [posts, setPosts] = useState<ContentItem[]>([]);
     const [videos, setVideos] = useState<ContentItem[]>([]);
+    const [entities, setEntities] = useState<any[]>([]);
     const [followers, setFollowers] = useState(0);
     const [unread, setUnread] = useState(0);
     const [loading, setLoading] = useState(true);
@@ -38,6 +39,7 @@ export const CreatorDashboard = () => {
             api.get('/videos', { params: { creatorId: userId, limit: 30 } }),
             api.get('/follows/' + encodeURIComponent(userId) + '/follow-stats'),
             api.get('/notifications/unread-count'),
+            api.get('/creator-studio/mine'),
         ]);
         const failed: string[] = [];
         if (results[0].status === 'fulfilled') setPosts(unwrap(results[0].value.data)); else failed.push('posts');
@@ -47,7 +49,8 @@ export const CreatorDashboard = () => {
             setFollowers(number(d.followersCount ?? d.followers ?? d.totalFollowers));
         } else failed.push('audience');
         if (results[3].status === 'fulfilled') setUnread(number(results[3].value.data?.count)); else failed.push('notifications');
-        if (failed.length === 4) setError('Creator data could not be loaded. Please retry.');
+        if (results[4].status === 'fulfilled') setEntities(Array.isArray(results[4].value.data) ? results[4].value.data : Array.isArray(results[4].value.data?.data) ? results[4].value.data.data : []); else failed.push('pages/groups/channels');
+        if (failed.length === 5) setError('Creator data could not be loaded. Please retry.');
         else if (failed.length) setError('Some live metrics are temporarily unavailable: ' + failed.join(', ') + '.');
         setLoading(false);
     }, [userId]);
@@ -102,7 +105,10 @@ export const CreatorDashboard = () => {
                             ['Engagement', compact(totalLikes + totalComments), 'Likes and comments recorded'],
                         ].map(([label, value, note]) => <div key={label} className={`rounded-2xl border p-5 ${card}`}><p className={`text-sm ${muted}`}>{label}</p><p className="mt-2 text-3xl font-bold">{value}</p><p className={`mt-2 text-xs ${muted}`}>{note}</p></div>)}
                     </div>}
-                    {activeTab === 'overview' && <div className={`rounded-2xl border p-5 ${card}`}><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Recent content</h2><button onClick={() => setActiveTab('content')} className="text-sm font-semibold text-blue-500">View all</button></div><ContentTable items={content.slice(0, 8)} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>}
+                    {activeTab === 'overview' && <>
+                        <div className={`rounded-2xl border p-5 ${card}`}><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Recent content</h2><button onClick={() => setActiveTab('content')} className="text-sm font-semibold text-blue-500">View all</button></div><ContentTable items={content.slice(0, 8)} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>
+                        <div className={`rounded-2xl border p-5 ${card}`}><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Your Pages, Groups & Channels</h2><button onClick={() => setShowCreationModal(true)} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white">Create</button></div>{entities.length ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{entities.map(entity => <div key={entity._id} className="rounded-xl border border-slate-200 p-4 dark:border-slate-700"><div className="flex items-center justify-between gap-2"><strong className="truncate">{entity.name}</strong><span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-bold uppercase text-blue-700">{entity.type}</span></div><p className={`mt-2 line-clamp-2 text-xs ${muted}`}>{entity.description || 'No description added.'}</p><div className={`mt-3 text-xs ${muted}`}>{(entity.members || []).filter((m:any)=>m.status==='active').length} members · {entity.visibility}</div></div>)}</div> : <p className={`py-5 text-center text-sm ${muted}`}>You have not created a Page, Group or Channel yet.</p>}</div>
+                    </>}
                     {activeTab === 'content' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Your published content</h2><ContentTable items={content} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>}
                     {activeTab === 'analytics' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-2 text-lg font-bold">Analytics</h2><p className={muted}>These totals are calculated from the view, like and comment counters currently stored against your published posts and videos. Historical daily trend and watch-duration tracking are not exposed by the current API, so no estimated chart or invented watch-time value is shown.</p></div>}
                     {activeTab === 'audience' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Audience</h2><p className="mt-3 text-3xl font-bold">{compact(followers)}</p><p className={muted}>Current followers from FemoSpace follow records.</p></div>}
