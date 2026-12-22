@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, FileText, Video, Play, Layout, Users, Radio, ChevronRight, ArrowLeft, AlertCircle } from 'lucide-react';
 import clsx from 'clsx';
@@ -6,6 +6,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { PostComposer } from '../posts/PostComposer';
 import { VideoUpload } from '../videos/VideoUpload';
 import api from '../../lib/api';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface CreatorCreationModalProps {
     isOpen: boolean;
@@ -16,6 +17,8 @@ type CreationType = 'post' | 'video' | 'reel' | 'page' | 'group' | 'channel' | n
 
 export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOpen, onClose, onSuccess }) => {
     const { theme } = useTheme();
+    const { user } = useAuth();
+    const userId = String((user as any)?.id || (user as any)?._id || '');
     const isDark = theme === 'dark';
     const [selectedType, setSelectedType] = useState<CreationType>(null);
     const [videoOpen, setVideoOpen] = useState(false);
@@ -31,6 +34,25 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
     const [formVisibility, setFormVisibility] = useState('public');
     const [formBusy, setFormBusy] = useState(false);
     const [formError, setFormError] = useState('');
+    useEffect(() => {
+        if (!isOpen || !userId || !['page','group','channel'].includes(String(selectedType))) return;
+        let cancelled = false;
+        (async () => {
+            try {
+                const [followersRes, followingRes] = await Promise.all([
+                    api.get('/follows/' + encodeURIComponent(userId) + '/followers'),
+                    api.get('/follows/' + encodeURIComponent(userId) + '/following'),
+                ]);
+                const rows = (value: any) => Array.isArray(value?.data?.data) ? value.data.data : Array.isArray(value?.data) ? value.data : [];
+                const followerRows = rows(followersRes);
+                const followingRows = rows(followingRes);
+                const followerIds = new Set(followerRows.map((r:any) => String(r.followerId?._id || r.followerId || '')));
+                const mutual = followingRows.map((r:any) => r.followingId).filter((u:any) => u && followerIds.has(String(u._id || u.id || ''))).map((u:any) => ({ id:String(u._id || u.id), username:u.username || 'FemoSpace user', avatarUrl:u.profile?.avatarUrl || u.avatarUrl || '' }));
+                if (!cancelled) setAuthorCandidates(mutual);
+            } catch { if (!cancelled) setAuthorCandidates([]); }
+        })();
+        return () => { cancelled = true; };
+    }, [isOpen, userId, selectedType]);
     const options = [
         { id: 'post', label: 'Feed Post', icon: FileText, desc: 'Publish text, photos, polls and supported media.', color: 'bg-blue-500' },
         { id: 'video', label: 'Long Video', icon: Video, desc: 'Upload and publish a long-form video.', color: 'bg-indigo-500' },
@@ -85,7 +107,7 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
                                 <label className="block text-sm font-semibold">Bio <span className="font-normal text-slate-500">(up to 100 words)</span><textarea value={formBio} onChange={e=>setFormBio(e.target.value)} rows={2} placeholder="A short introduction" className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-500"/><span className="text-xs font-normal text-slate-500">{formBio.trim()?formBio.trim().split(/\s+/).length:0}/100 words</span></label>
                                 <label className="block text-sm font-semibold">Visibility<select value={formVisibility} onChange={e=>setFormVisibility(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900"><option value="public">Public</option><option value="private">Private</option><option value="hidden">Hidden / invite only</option></select></label>
                                 <section className="rounded-xl border border-slate-200 p-3"><h3 className="font-semibold">Admin</h3><p className="mt-1 text-xs text-slate-500">You will be shown as the primary owner on your main account profile.</p><label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked readOnly/> Primary admin (you)</label></section>
-                                <section className="rounded-xl border border-slate-200 p-3"><h3 className="font-semibold">Author control</h3><p className="mt-1 text-xs text-slate-500">Choose up to 5 friends. They must approve the invitation before they can publish posts, videos and reels.</p><p className="mt-2 text-sm text-amber-700">Friend selection will appear here once your FemoSpace friends list is connected to this creation form.</p><span className="text-xs text-slate-500">{authorIds.length}/5 selected</span></section>
+                                <section className="rounded-xl border border-slate-200 p-3"><h3 className="font-semibold">Author control</h3><p className="mt-1 text-xs text-slate-500">Select up to five mutual friends. Each person must approve before publishing.</p><div className="mt-3 max-h-48 space-y-2 overflow-y-auto">{authorCandidates.length ? authorCandidates.map((friend:any)=><label key={friend.id} className="flex items-center gap-3 rounded-lg border border-slate-100 p-2 text-sm"><input type="checkbox" checked={authorIds.includes(friend.id)} disabled={!authorIds.includes(friend.id)&&authorIds.length>=5} onChange={e=>setAuthorIds(old=>e.target.checked?[...old,friend.id].slice(0,5):old.filter(id=>id!==friend.id))}/>{friend.avatarUrl&&<img src={friend.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover"/>}<span>{friend.username}</span></label>) : <p className="text-sm text-slate-500">No mutual friends found yet.</p>}</div><span className="text-xs text-slate-500">{authorIds.length}/5 selected</span></section>
                                 <section className="rounded-xl border border-slate-200 p-3"><h3 className="font-semibold">Audience countries</h3><p className="mb-2 mt-1 text-xs text-slate-500">Choose countries to prioritize. Your content can still be shown to people in every country.</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[['LK','Sri Lanka'],['IN','India'],['US','United States'],['GB','United Kingdom'],['AU','Australia'],['CA','Canada'],['AE','United Arab Emirates'],['SG','Singapore'],['PK','Pakistan'],['BD','Bangladesh'],['MY','Malaysia'],['DE','Germany'],['FR','France'],['IT','Italy'],['JP','Japan'],['KR','South Korea'],['NZ','New Zealand'],['ZA','South Africa'],['NG','Nigeria'],['BR','Brazil'],['PH','Philippines'],['TH','Thailand'],['ID','Indonesia'],['SA','Saudi Arabia'],['QA','Qatar'],['KW','Kuwait']].map(([code,label])=><label key={code} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={targetCountries.includes(code)} onChange={e=>setTargetCountries(old=>e.target.checked?[...old,code]:old.filter(v=>v!==code))}/>{label}</label>)}</div></section>
                                 {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
                                 <button type="button" disabled={formBusy} onClick={()=>void createEntity()} className="w-full rounded-xl bg-blue-600 px-4 py-3 font-bold text-white disabled:opacity-60">{formBusy ? 'Creating…' : 'Create ' + selectedType}</button>
