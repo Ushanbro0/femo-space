@@ -5,6 +5,7 @@ import clsx from 'clsx';
 import { useTheme } from '../../contexts/ThemeContext';
 import { PostComposer } from '../posts/PostComposer';
 import { VideoUpload } from '../videos/VideoUpload';
+import api from '../../lib/api';
 
 interface CreatorCreationModalProps {
     isOpen: boolean;
@@ -19,6 +20,11 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
     const [selectedType, setSelectedType] = useState<CreationType>(null);
     const [videoOpen, setVideoOpen] = useState(false);
     const [notice, setNotice] = useState('');
+    const [formName, setFormName] = useState('');
+    const [formDescription, setFormDescription] = useState('');
+    const [formVisibility, setFormVisibility] = useState('public');
+    const [formBusy, setFormBusy] = useState(false);
+    const [formError, setFormError] = useState('');
     const options = [
         { id: 'post', label: 'Feed Post', icon: FileText, desc: 'Publish text, photos, polls and supported media.', color: 'bg-blue-500' },
         { id: 'video', label: 'Long Video', icon: Video, desc: 'Upload and publish a long-form video.', color: 'bg-indigo-500' },
@@ -27,13 +33,24 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
         { id: 'group', label: 'Community Group', icon: Users, desc: 'Create a community and manage members.', color: 'bg-green-500' },
         { id: 'channel', label: 'Broadcast Channel', icon: Radio, desc: 'Create a channel and manage subscribers.', color: 'bg-purple-500' },
     ];
-    const close = () => { setSelectedType(null); setNotice(''); onClose(); };
+    const close = () => { setSelectedType(null); setNotice(''); setFormError(''); setFormName(''); setFormDescription(''); setFormVisibility('public'); onClose(); };
     const choose = (type: CreationType) => {
         setNotice('');
         setSelectedType(type);
         if (type === 'video' || type === 'reel') { setVideoOpen(true); return; }
     };
     const isUnsupported = selectedType === 'page' || selectedType === 'group' || selectedType === 'channel';
+    const createEntity = async () => {
+        if (!selectedType || !isUnsupported || formBusy) return;
+        if (formName.trim().length < 2) { setFormError('Enter a name with at least 2 characters.'); return; }
+        setFormBusy(true); setFormError('');
+        try {
+            await api.post('/creator-studio/' + selectedType, { name: formName.trim(), description: formDescription.trim(), visibility: formVisibility });
+            onSuccess?.(); close();
+        } catch (error: any) {
+            setFormError(error?.response?.data?.message || 'Could not create this space. Please try again.');
+        } finally { setFormBusy(false); }
+    };
 
     return <>
         <AnimatePresence>
@@ -51,7 +68,14 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
                         <div className="p-4 sm:p-6">
                             {!selectedType ? <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{options.map(opt => <button key={opt.id} onClick={() => choose(opt.id as CreationType)} className={clsx("flex items-center gap-4 rounded-2xl border p-4 text-left transition-colors", isDark ? "border-white/10 bg-white/5 hover:bg-white/10" : "border-slate-100 bg-slate-50 hover:bg-blue-50")}>
                                 <span className={clsx("flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white", opt.color)}><opt.icon size={22}/></span><span className="min-w-0 flex-1"><strong className={clsx("block", isDark ? "text-white" : "text-slate-900")}>{opt.label}</strong><span className={clsx("mt-1 block text-xs", isDark ? "text-slate-400" : "text-slate-500")}>{opt.desc}</span></span><ChevronRight size={18} className="shrink-0 text-slate-400"/>
-                            </button>)}</div> : selectedType === 'post' ? <PostComposer onSuccess={() => { onSuccess?.(); close(); }}/> : isUnsupported ? <div className={clsx("rounded-2xl border p-5", isDark ? "border-amber-500/20 bg-amber-500/10 text-amber-100" : "border-amber-200 bg-amber-50 text-amber-900")}><div className="flex items-center gap-2 font-semibold"><AlertCircle size={18}/>This feature is not connected to a working backend yet.</div><p className="mt-2 text-sm">No page, group or channel will be created until FemoSpace has the required ownership, membership, privacy and publishing APIs. This prevents showing a fake success message or losing your data.</p></div> : null}
+                            </button>)}</div> : selectedType === 'post' ? <PostComposer onSuccess={() => { onSuccess?.(); close(); }}/> : isUnsupported ? <div className="space-y-4">
+                                <div className={clsx("rounded-2xl border p-4", isDark ? "border-white/10 bg-white/5 text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600")}><p className="text-sm">{selectedType === 'page' ? 'Create a public identity for your brand, organization or public presence.' : selectedType === 'group' ? 'Create a community. Private groups require approval before people can join.' : 'Create a broadcast channel for your followers and subscribers.'}</p></div>
+                                <label className="block text-sm font-semibold">Name<input value={formName} onChange={e=>setFormName(e.target.value)} maxLength={80} placeholder={selectedType === 'page' ? 'Page name' : selectedType === 'group' ? 'Group name' : 'Channel name'} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-500"/></label>
+                                <label className="block text-sm font-semibold">Description<textarea value={formDescription} onChange={e=>setFormDescription(e.target.value)} maxLength={2000} rows={4} placeholder="What is this space about?" className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-500"/></label>
+                                <label className="block text-sm font-semibold">Visibility<select value={formVisibility} onChange={e=>setFormVisibility(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900"><option value="public">Public</option><option value="private">Private</option><option value="hidden">Hidden / invite only</option></select></label>
+                                {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
+                                <button type="button" disabled={formBusy} onClick={()=>void createEntity()} className="w-full rounded-xl bg-blue-600 px-4 py-3 font-bold text-white disabled:opacity-60">{formBusy ? 'Creating…' : 'Create ' + selectedType}</button>
+                            </div> : null}
                         </div>
                     </motion.div>
                 </div>
