@@ -102,6 +102,13 @@ export const CreatorDashboard = () => {
             <header className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 md:px-8 ${card}`}>
                 <h1 className="text-xl font-bold capitalize">{activeTab}</h1>
                 <div className="flex flex-wrap items-center gap-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold">
+                        <span className={muted}>Account</span>
+                        <select value="profile" onChange={e=>{const value=e.target.value;if(value!=='profile')navigate('/creator/entity/'+encodeURIComponent(value));}} aria-label="Select Creator Studio account" className={`max-w-[230px] rounded-xl border px-3 py-2 text-xs font-semibold outline-none focus:border-blue-500 ${isDark?'border-slate-700 bg-slate-900 text-white':'border-slate-200 bg-white text-slate-900'}`}>
+                            <option value="profile">👤 Original Account Profile</option>
+                            {entities.map(entity=><option key={entity._id} value={entity._id}>{entity.type==='page'?'📄 Page':entity.type==='group'?'👥 Group':'▶️ Channel'} — {entity.name}</option>)}
+                        </select>
+                    </label>
                     <button type="button" onClick={() => navigate('/creator-certification')} className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950">
                         <Award size={16}/> <span>Creator Certification</span>
                     </button>
@@ -127,15 +134,7 @@ export const CreatorDashboard = () => {
                     </div>}
                     {activeTab === 'overview' && <>
                         <div className={`rounded-2xl border p-5 ${card}`}><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Recent content</h2><button onClick={() => setActiveTab('content')} className="text-sm font-semibold text-blue-500">View all</button></div><ContentTable items={content.slice(0, 8)} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>
-                        <div className={`rounded-2xl border p-4 ${card}`}>
-                            <label className="block text-sm font-bold" htmlFor="creator-account-selector">Creator account</label>
-                            <p className={`mb-3 mt-1 text-xs ${muted}`}>Select the profile, Page, Group or Channel whose Creator Studio details you want to view.</p>
-                            <select id="creator-account-selector" value="profile" onChange={e=>{const value=e.target.value;if(value!=='profile')navigate('/creator/entity/'+encodeURIComponent(value));}} className={`w-full rounded-xl border px-3 py-3 text-sm font-semibold outline-none focus:border-blue-500 ${isDark?'border-slate-700 bg-slate-900 text-white':'border-slate-200 bg-white text-slate-900'}`}>
-                                <option value="profile">👤 Original Account Profile — Personal Creator Studio</option>
-                                {entities.map(entity=><option key={entity._id} value={entity._id}>{entity.type==='page'?'📄 Page':entity.type==='group'?'👥 Group':'▶️ Channel'} — {entity.name}</option>)}
-                            </select>
-                            <p className={`mt-2 text-xs ${muted}`}>{entities.length} Pages, Groups and Channels available to manage.</p>
-                        </div>
+
                     </>}
                     {activeTab === 'content' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Your published content</h2><ContentTable items={content} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>}
                     {activeTab === 'analytics' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-2 text-lg font-bold">Analytics</h2><p className={muted}>These totals are calculated from the view, like and comment counters currently stored against your published posts and videos. Historical daily trend and watch-duration tracking are not exposed by the current API, so no estimated chart or invented watch-time value is shown.</p></div>}
