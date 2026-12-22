@@ -13,6 +13,8 @@ export const CreatorCertification: React.FC = () => {
     const [application, setApplication] = useState<any>(null);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
+    const [accounts, setAccounts] = useState<any[]>([]);
+    const [selectedAccountId, setSelectedAccountId] = useState('profile');
 
     const [formData, setFormData] = useState({
         fullName: '',
@@ -28,12 +30,22 @@ export const CreatorCertification: React.FC = () => {
     });
 
     useEffect(() => {
-        fetchApplication();
+        const loadAccounts = async () => {
+            try {
+                const list = await creatorService.getManageableAccounts();
+                setAccounts(list);
+                const requested = new URLSearchParams(window.location.search).get('accountId');
+                if (requested && (requested === 'profile' || list.some((a: any) => String(a._id) === requested))) setSelectedAccountId(requested);
+            } catch (error) { console.error('Creator account list failed', error); }
+        };
+        loadAccounts();
     }, []);
+
+    useEffect(() => { fetchApplication(); }, [selectedAccountId]);
 
     const fetchApplication = async () => {
         try {
-            const data = await creatorService.getMyApplication();
+            const data = await creatorService.getMyApplication(selectedAccountId);
             setApplication(data);
         } catch (error) {
             console.error('Failed to fetch application', error);
@@ -48,8 +60,12 @@ export const CreatorCertification: React.FC = () => {
         setSubmitting(true);
         try {
             const finalMobileNumber = formData.phoneCountryCode + formData.mobileNumber.replace(/\s+/g, '');
+            const selected = accounts.find((a: any) => String(a._id) === selectedAccountId);
             await creatorService.apply({
                 ...formData,
+                accountId: selectedAccountId,
+                creatorAccountName: selectedAccountId === 'profile' ? (formData.creatorAccountName || user?.username || 'Personal Profile') : selected?.name,
+                accountType: selectedAccountId === 'profile' ? 'account' : selected?.type,
                 mobileNumber: finalMobileNumber,
                 portfolioLinks: formData.portfolioLinks.filter(l => l)
             });
@@ -89,8 +105,16 @@ export const CreatorCertification: React.FC = () => {
             </header>
 
             <main className="max-w-2xl mx-auto px-6 pt-8">
+                <section className="bg-white dark:bg-[#1e293b] rounded-3xl p-6 border border-gray-100 dark:border-gray-800 shadow-sm mb-8">
+                    <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Select account to certify</h3>
+                    <p className="text-sm text-gray-500 mb-4">Certification applies only to the account selected below.</p>
+                    <select value={selectedAccountId} onChange={e => setSelectedAccountId(e.target.value)} className="w-full p-4 bg-white dark:bg-[#1e293b] border border-gray-200 dark:border-gray-700 rounded-xl dark:text-white">
+                        <option value="profile">Original Profile — {user?.username || 'Personal account'}</option>
+                        {accounts.map((a: any) => <option key={a._id} value={String(a._id)}>{a.name} ({a.type})</option>)}
+                    </select>
+                </section>
                 {/* Status Section */}
-                {user?.isCreatorCertified ? (
+                {(selectedAccountId === 'profile' && user?.isCreatorCertified) ? (
                     <div className="bg-white dark:bg-[#1e293b] rounded-3xl p-10 border border-gray-100 dark:border-gray-800 shadow-sm text-center mb-8">
                         <div className="inline-block p-4 bg-blue-50 dark:bg-blue-900/10 rounded-2xl mb-6">
                             <UserBadge type="creator" size={80} />
