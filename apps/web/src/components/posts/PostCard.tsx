@@ -441,20 +441,23 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
 
     const renderOwnerInfo = () => {
         const owner = post.ownerId;
-        const avatar = owner?.profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${owner?.username}`;
-        const name = owner?.profile ? `${owner.profile.firstName} ${owner.profile.lastName}` : owner?.username || 'Femo User';
-        const isOwner = Boolean(currentUser && (currentUser.username === owner?.username || String((currentUser as any).id || (currentUser as any)._id) === String(owner?._id)));
+        const creator = post.creatorEntity;
+        const creatorPost = Boolean(creator && ['page','group','channel'].includes(creator.type));
+        const avatar = creatorPost ? (creator.avatarUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${creator.slug || creator.id}`) : (owner?.profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${owner?.username}`);
+        const name = creatorPost ? creator.name : (owner?.profile ? `${owner.profile.firstName} ${owner.profile.lastName}` : owner?.username || 'Femo User');
+        const ownerLink = creatorPost ? `/creator/entity/${creator.id}` : `/profile/${owner?.username}`;
+        const isOwner = Boolean(currentUser && (creatorPost ? String((currentUser as any).id || (currentUser as any)._id) === String(owner?._id || creator.id) : (currentUser.username === owner?.username || String((currentUser as any).id || (currentUser as any)._id) === String(owner?._id))));
 
         return (
             <div className="flex items-center justify-between w-full">
                 <div className="flex items-center gap-3">
-                    <Link to={`/profile/${owner?.username}`} className="relative group cursor-pointer">
+                    <Link to={ownerLink} className="relative group cursor-pointer">
                         <img src={avatar} alt={name} className="w-10 h-10 rounded-full border border-gray-100 dark:border-gray-700 object-cover" />
                         <div className="absolute inset-0 rounded-full border-2 border-transparent group-hover:border-blue-500/50 transition-all" />
                     </Link>
                     <div className="flex-1">
                         <div className="flex items-center gap-1.5">
-                            <Link to={`/profile/${owner?.username}`} className="font-bold text-gray-900 dark:text-white hover:underline decoration-blue-500/50 underline-offset-2">
+                            <Link to={ownerLink} className="font-bold text-gray-900 dark:text-white hover:underline decoration-blue-500/50 underline-offset-2">
                                 {name}
                             </Link>
                             {owner?.isVip && <UserBadge type="vip" size={16} />}
