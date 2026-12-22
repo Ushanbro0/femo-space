@@ -64,7 +64,7 @@ export const CreatorDashboard = () => {
         ]);
         const failed: string[] = [];
         if (results[0].status === 'fulfilled') setPosts(unwrap(results[0].value.data)); else failed.push('posts');
-        if (results[1].status === 'fulfilled') setVideos(unwrap(results[1].value.data)); else failed.push('videos');
+        if (results[1].status === 'fulfilled') setVideos(unwrap(results[1].value)); else failed.push('videos');
         if (results[2].status === 'fulfilled') {
             const d = results[2].value.data?.data || results[2].value.data || {};
             setFollowers(number(d.followersCount ?? d.followers ?? d.totalFollowers));
