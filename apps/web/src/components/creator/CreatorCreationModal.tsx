@@ -22,6 +22,7 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
     const [notice, setNotice] = useState('');
     const [formName, setFormName] = useState('');
     const [formDescription, setFormDescription] = useState('');
+    const [formAvatarUrl, setFormAvatarUrl] = useState('');
     const [formVisibility, setFormVisibility] = useState('public');
     const [formBusy, setFormBusy] = useState(false);
     const [formError, setFormError] = useState('');
@@ -33,7 +34,7 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
         { id: 'group', label: 'Community Group', icon: Users, desc: 'Create a community and manage members.', color: 'bg-green-500' },
         { id: 'channel', label: 'Broadcast Channel', icon: Radio, desc: 'Create a channel and manage subscribers.', color: 'bg-purple-500' },
     ];
-    const close = () => { setSelectedType(null); setNotice(''); setFormError(''); setFormName(''); setFormDescription(''); setFormVisibility('public'); onClose(); };
+    const close = () => { setSelectedType(null); setNotice(''); setFormError(''); setFormName(''); setFormDescription(''); setFormAvatarUrl(''); setFormVisibility('public'); onClose(); };
     const choose = (type: CreationType) => {
         setNotice('');
         setSelectedType(type);
@@ -46,7 +47,7 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
         if (formName.trim().length < 2) { setFormError('Enter a name with at least 2 characters.'); return; }
         setFormBusy(true); setFormError('');
         try {
-            await api.post('/creator-studio/' + selectedType, { name: formName.trim(), description: formDescription.trim(), visibility: formVisibility });
+            await api.post('/creator-studio/' + selectedType, { name: formName.trim(), description: formDescription.trim(), avatarUrl: formAvatarUrl, visibility: formVisibility });
             onSuccess?.(); close();
         } catch (error: any) {
             setFormError(error?.response?.data?.message || 'Could not create this space. Please try again.');
@@ -72,6 +73,7 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
                             </button>)}</div> : selectedType === 'post' ? <PostComposer onSuccess={() => { onSuccess?.(); close(); }}/> : isUnsupported ? <div className="space-y-4">
                                 <div className={clsx("rounded-2xl border p-4", isDark ? "border-white/10 bg-white/5 text-slate-300" : "border-slate-200 bg-slate-50 text-slate-600")}><p className="text-sm">{selectedType === 'page' ? 'Create a public identity for your brand, organization or public presence.' : selectedType === 'group' ? 'Create a community. Private groups require approval before people can join.' : 'Create a broadcast channel for your followers and subscribers.'}</p></div>
                                 <label className="block text-sm font-semibold">Name<input value={formName} onChange={e=>setFormName(e.target.value)} maxLength={80} placeholder={selectedType === 'page' ? 'Page name' : selectedType === 'group' ? 'Group name' : 'Channel name'} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-500"/></label>
+                                <label className="block text-sm font-semibold">Page / Group / Channel image<input type="file" accept="image/*" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setFormError('');try{const data=new FormData();data.append('file',file);const response=await api.post('/videos/upload',data);const url=response.data?.url||response.data?.fileUrl||response.data?.path||response.data?.location;if(!url)throw new Error('Upload returned no image URL');setFormAvatarUrl(url);}catch(error:any){setFormError(error?.response?.data?.message||error.message||'Could not upload image.');}}} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-700"/></label>{formAvatarUrl&&<img src={formAvatarUrl} alt="Creator space preview" className="h-20 w-20 rounded-2xl border object-cover"/>}
                                 <label className="block text-sm font-semibold">Description<textarea value={formDescription} onChange={e=>setFormDescription(e.target.value)} maxLength={2000} rows={4} placeholder="What is this space about?" className="mt-2 w-full resize-y rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-500"/></label>
                                 <label className="block text-sm font-semibold">Visibility<select value={formVisibility} onChange={e=>setFormVisibility(e.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-slate-900"><option value="public">Public</option><option value="private">Private</option><option value="hidden">Hidden / invite only</option></select></label>
                                 {formError && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
