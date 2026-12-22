@@ -28,6 +28,9 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
     const [media, setMedia] = useState<any[]>([]);
     const [type, setType] = useState('text');
     const [visibility, setVisibility] = useState('public');
+    const [destinations, setDestinations] = useState<any[]>([]);
+    const [ownerType, setOwnerType] = useState('user');
+    const [ownerId, setOwnerId] = useState(String((user as any)?.id || (user as any)?._id || ''));
     const [showVisibilityMenu, setShowVisibilityMenu] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isExpanded, setIsExpanded] = useState(false);
@@ -36,6 +39,12 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
     const [locationName, setLocationName] = useState('');
     const [showLocation, setShowLocation] = useState(false);
     const fileInputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        let active = true;
+        api.get('/creator-studio/mine').then(({data}) => { if (active) setDestinations(Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : []); }).catch(() => undefined);
+        return () => { active = false; };
+    }, []);
 
     const generateAICaption = () => {
         const captions = [
@@ -99,7 +108,7 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
             // would duplicate the same publication in the Home feed.
             if (uploadedMedia.some((item: any) => !item.url)) throw new Error('Media upload completed without a usable file URL.');
             const videoItems = uploadedMedia.filter((item: any) => item.type === 'video');
-            for (const vid of videoItems) {
+            for (const vid of videoItems.filter(() => ownerType === 'user')) {
                 await api.post('/videos', {
                     title: postContent ? postContent.slice(0, 80) : 'Video Post',
                     description: postContent || undefined,
@@ -113,15 +122,16 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
             // and Home feed by /videos. Publish a separate feed post only when it
             // contains non-video media or is a poll/text-only post.
             const nonVideoMedia = uploadedMedia.filter((item: any) => item.type !== 'video');
-            const shouldCreateFeedPost = videoItems.length === 0 || nonVideoMedia.length > 0 || showPoll;
+            const feedMedia = ownerType === 'user' ? nonVideoMedia : uploadedMedia;
+            const shouldCreateFeedPost = ownerType !== 'user' || videoItems.length === 0 || nonVideoMedia.length > 0 || showPoll;
             if (shouldCreateFeedPost) {
                 const payload = {
-                    ownerType: 'user',
-                    ownerId: (user as any)?.id || (user as any)?.['_id'],
-                    type: showPoll ? 'poll' : (nonVideoMedia.length > 0 ? 'image' : 'text'),
+                    ownerType,
+                    ownerId: ownerType === 'user' ? ((user as any)?.id || (user as any)?.['_id']) : ownerId,
+                    type: showPoll ? 'poll' : (feedMedia.some((m:any)=>m.type==='video') ? (isShortReel ? 'reel' : 'video') : (feedMedia.length > 0 ? 'image' : 'text')),
                     content: postContent,
                     visibility,
-                    media: nonVideoMedia.map((m: any) => ({ url: m.url, type: m.type })),
+                    media: feedMedia.map((m: any) => ({ url: m.url, type: m.type })),
                     pollOptions: showPoll ? pollOptions.filter(o => o.text.trim()) : undefined,
                     location: showLocation && locationName ? { name: locationName, coordinates: [0, 0] } : undefined,
                     status: 'published'
@@ -204,6 +214,12 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
                 />
 
                 <div className="flex-1 space-y-3">
+                    <label className="block text-xs font-semibold text-slate-500">Publish as
+                        <select value={ownerType === 'user' ? 'user' : ownerType + ':' + ownerId} onChange={e => { const value=e.target.value; if(value==='user'){setOwnerType('user');setOwnerId(String((user as any)?.id || (user as any)?._id || ''));} else {const [kind,id]=value.split(':');setOwnerType(kind);setOwnerId(id);} }} className="ml-2 max-w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-800">
+                            <option value="user">My profile</option>
+                            {destinations.map(item => <option key={item._id} value={item.type + ':' + item._id}>{item.name} ({item.type})</option>)}
+                        </select>
+                    </label>
                     <div
                         className={`min-h-[60px] p-3 rounded-2xl bg-gray-50/50 dark:bg-black/20 border border-transparent focus-within:border-blue-500/30 focus-within:bg-white dark:focus-within:bg-gray-900 transition-all cursor-text`}
                         onClick={() => !isExpanded && setIsExpanded(true)}
