@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
     Heart, MessageCircle, Share2, Bookmark,
     CheckCircle, Globe, Lock,
-    Users, Send, Play, Volume2, VolumeX, Maximize2,
+    Users, UserPlus, UserCheck, Send, Play, Volume2, VolumeX, Maximize2,
     X, Link2, Facebook, Twitter, Copy, Check,
     ChevronLeft, ChevronRight, ZoomIn, MoreVertical, EyeOff, Trash2
 } from 'lucide-react';
@@ -64,12 +64,18 @@ const CreatorEntityActionButton: React.FC<{ entity: any; currentUserId: string; 
     };
 
     if (!entityId || !currentUserId || currentUserId === ownerId) return null;
-    const buttonSize = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-sm';
+    const buttonSize = size === 'sm' ? 'px-3 py-1.5 text-xs gap-1' : 'px-4 py-2 text-sm gap-1.5';
     const buttonLabel = membership === 'pending' ? 'Requested' : membership === 'active' ? activeLabel : label;
+    const buttonClass = membership === 'active' || membership === 'pending'
+        ? 'border-blue-500 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20'
+        : 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-blue-500 hover:text-blue-500';
     return (
         <button type="button" onClick={() => void toggle()} disabled={loading || busy} aria-pressed={membership === 'active'}
-            className={'inline-flex min-w-[92px] items-center justify-center gap-1.5 rounded-xl border font-bold transition-all disabled:opacity-60 ' + buttonSize + ' ' + (membership === 'none' ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700' : 'border-blue-500 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-500/10 dark:text-blue-300')}>
-            {loading || busy ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" /> : <><span>{buttonLabel}</span><span className="text-[10px] opacity-75">{count.toLocaleString()} {countLabel}</span></>}
+            aria-label={buttonLabel}
+            className={'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-xl border-2 font-bold transition-all disabled:opacity-50 ' + buttonSize + ' ' + buttonClass}>
+            {loading || busy
+                ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current/30 border-t-current" />
+                : <>{membership === 'active' ? <UserCheck size={16} /> : <UserPlus size={16} />}<span>{buttonLabel}</span></>}
         </button>
     );
 };
@@ -498,6 +504,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
         const creatorPost = Boolean(creator && ['page','group','channel'].includes(creator.type));
         const avatar = creatorPost ? (creator.avatarUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${creator.slug || creator.id}`) : (owner?.profile?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${owner?.username}`);
         const name = creatorPost ? creator.name : (owner?.profile ? `${owner.profile.firstName} ${owner.profile.lastName}` : owner?.username || 'Femo User');
+        const creatorOwner = creator?.ownerId && typeof creator.ownerId === 'object' ? creator.ownerId : creator?.owner;
         const ownerLink = creatorPost ? `/creator/entity/${creator.id}` : `/profile/${owner?.username}`;
         const isOwner = Boolean(currentUser && (creatorPost ? String((currentUser as any).id || (currentUser as any)._id) === String(owner?._id || creator.id) : (currentUser.username === owner?.username || String((currentUser as any).id || (currentUser as any)._id) === String(owner?._id))));
 
@@ -513,9 +520,9 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                             <Link to={ownerLink} className="font-bold text-gray-900 dark:text-white hover:underline decoration-blue-500/50 underline-offset-2">
                                 {name}
                             </Link>
-                            {(owner?.isVip || creator?.isVip || creator?.vip) && <UserBadge type="vip" size={16} />}
-                            {(owner?.isCreatorCertified || creator?.isCreatorCertified || creator?.creatorCertified) && <UserBadge type="creator" size={16} />}
-                            {owner?.verified && <CheckCircle size={14} className="text-blue-500 fill-blue-500 text-white" />}
+                            {(owner?.isVip || creator?.isVip || creator?.vip || creatorOwner?.isVip || creatorOwner?.vip) && <UserBadge type="vip" size={16} />}
+                            {(owner?.isCreatorCertified || creator?.isCreatorCertified || creator?.creatorCertified || creatorOwner?.isCreatorCertified || creatorOwner?.creatorCertified) && <UserBadge type="creator" size={16} />}
+                            {(owner?.verified || creatorOwner?.verified) && <CheckCircle size={14} className="text-blue-500 fill-blue-500 text-white" />}
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium">
                             <span>{formatDistanceToNow(new Date(post.createdAt))} ago</span>
