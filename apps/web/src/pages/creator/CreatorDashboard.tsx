@@ -27,6 +27,8 @@ export const CreatorDashboard = () => {
     const [entities, setEntities] = useState<any[]>([]);
     const [followers, setFollowers] = useState(0);
     const [unread, setUnread] = useState(0);
+    const [creatorNotifications, setCreatorNotifications] = useState<any[]>([]);
+    const [creatorSettings, setCreatorSettings] = useState<any>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
@@ -38,7 +40,9 @@ export const CreatorDashboard = () => {
             api.get('/posts/by/user/' + encodeURIComponent(userId)),
             api.get('/videos', { params: { creatorId: userId, limit: 30 } }),
             api.get('/follows/' + encodeURIComponent(userId) + '/follow-stats'),
-            api.get('/notifications/unread-count'),
+            api.get('/creator-studio/notifications/unread-count'),
+            api.get('/creator-studio/notifications'),
+            api.get('/creator-studio/settings'),
             api.get('/creator-studio/mine'),
         ]);
         const failed: string[] = [];
@@ -48,9 +52,11 @@ export const CreatorDashboard = () => {
             const d = results[2].value.data?.data || results[2].value.data || {};
             setFollowers(number(d.followersCount ?? d.followers ?? d.totalFollowers));
         } else failed.push('audience');
-        if (results[3].status === 'fulfilled') setUnread(number(results[3].value.data?.count)); else failed.push('notifications');
-        if (results[4].status === 'fulfilled') setEntities(Array.isArray(results[4].value.data) ? results[4].value.data : Array.isArray(results[4].value.data?.data) ? results[4].value.data.data : []); else failed.push('pages/groups/channels');
-        if (failed.length === 5) setError('Creator data could not be loaded. Please retry.');
+        if (results[3].status === 'fulfilled') setUnread(number(results[3].value.data?.count)); else failed.push('creator notifications');
+        if (results[4].status === 'fulfilled') setCreatorNotifications(unwrap(results[4].value.data)); else failed.push('creator notification list');
+        if (results[5].status === 'fulfilled') setCreatorSettings(results[5].value.data || {}); else failed.push('creator settings');
+        if (results[6].status === 'fulfilled') setEntities(Array.isArray(results[6].value.data) ? results[6].value.data : Array.isArray(results[6].value.data?.data) ? results[6].value.data.data : []); else failed.push('pages/groups/channels');
+        if (failed.length === 7) setError('Creator data could not be loaded. Please retry.');
         else if (failed.length) setError('Some live metrics are temporarily unavailable: ' + failed.join(', ') + '.');
         setLoading(false);
     }, [userId]);
@@ -71,7 +77,7 @@ export const CreatorDashboard = () => {
     const muted = isDark ? 'text-gray-400' : 'text-slate-500';
     const tabs = [
         ['overview', LayoutDashboard, 'Overview'], ['content', Video, 'Content'], ['analytics', BarChart2, 'Analytics'],
-        ['monetization', DollarSign, 'Monetization'], ['audience', Users, 'Audience'], ['settings', Settings, 'Settings'],
+        ['monetization', DollarSign, 'Monetization'], ['audience', Users, 'Audience'], ['notifications', Bell, 'Notifications'], ['settings', Settings, 'Settings'],
     ] as const;
 
     return <PageWrapper className="flex min-h-[100dvh] w-full flex-col md:flex-row overflow-hidden">
@@ -89,7 +95,7 @@ export const CreatorDashboard = () => {
                 <h1 className="text-xl font-bold capitalize">{activeTab}</h1>
                 <div className="flex flex-wrap items-center gap-2">
                     <label className="relative"><Search className="absolute left-3 top-2.5 text-gray-400" size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search your content" className="w-44 rounded-full bg-slate-100 py-2 pl-9 pr-3 text-sm text-slate-900 dark:bg-slate-800 dark:text-white"/></label>
-                    <button onClick={() => navigate('/notifications')} className={`relative rounded-full p-2 ${muted}`} aria-label="Notifications"><Bell size={20}/>{unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white">{unread > 99 ? '99+' : unread}</span>}</button>
+                    <button onClick={() => setActiveTab('notifications')} className={`relative rounded-full p-2 ${muted}`} aria-label="Notifications"><Bell size={20}/>{unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white">{unread > 99 ? '99+' : unread}</span>}</button>
                     <button onClick={() => setShowCreationModal(true)} className="flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white"><Plus size={18}/>Create</button>
                     <button onClick={() => void load()} className={`rounded-full p-2 ${muted}`} aria-label="Refresh"><RefreshCw size={18}/></button>
                 </div>
@@ -113,7 +119,8 @@ export const CreatorDashboard = () => {
                     {activeTab === 'analytics' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-2 text-lg font-bold">Analytics</h2><p className={muted}>These totals are calculated from the view, like and comment counters currently stored against your published posts and videos. Historical daily trend and watch-duration tracking are not exposed by the current API, so no estimated chart or invented watch-time value is shown.</p></div>}
                     {activeTab === 'audience' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Audience</h2><p className="mt-3 text-3xl font-bold">{compact(followers)}</p><p className={muted}>Current followers from FemoSpace follow records.</p></div>}
                     {activeTab === 'monetization' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Monetization</h2><p className={`mt-2 ${muted}`}>Open the live monetization dashboard to review eligibility, balances and payout records.</p><button onClick={() => navigate('/monetization')} className="mt-4 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white">Open Monetization</button></div>}
-                    {activeTab === 'settings' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Creator settings</h2><p className={`mt-2 ${muted}`}>Manage your account settings and profile preferences.</p><button onClick={() => navigate('/settings')} className="mt-4 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white">Open Settings</button></div>}
+                    {activeTab === 'notifications' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Creator Studio notifications</h2>{creatorNotifications.length ? creatorNotifications.map((item:any)=><button key={item._id} onClick={async()=>{await api.patch('/creator-studio/notifications/'+item._id+'/read').catch(()=>{});setCreatorNotifications((old:any[])=>old.map(n=>n._id===item._id?{...n,read:true}:n));setUnread((n:number)=>Math.max(0,n-(item.read?0:1)));if(item.targetUrl)navigate(item.targetUrl);}} className={`mb-2 block w-full rounded-xl border p-3 text-left ${item.read?'border-slate-100 dark:border-slate-700':'border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30'}`}><strong className="block text-sm">{item.title}</strong><span className={`text-xs ${muted}`}>{item.message}</span></button>):<p className={muted}>No Creator Studio notifications yet.</p>}</div>}
+                    {activeTab === 'settings' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Creator Studio settings</h2><p className={`mb-4 mt-2 text-sm ${muted}`}>Separate from your main FemoSpace settings and notifications.</p>{[['inAppNotifications','In-app notifications'],['emailNotifications','Email notifications'],['memberRequests','Member requests'],['newMembers','New members and subscribers'],['comments','Comments'],['reactions','Reactions'],['contentPerformance','Content performance'],['allowMemberPosts','Allow member posts'],['requireApprovalForMemberPosts','Require approval for member posts']].map(([key,label])=><label key={key} className="mb-2 flex items-center justify-between rounded-xl border border-slate-100 p-3 text-sm dark:border-slate-700">{label}<input type="checkbox" checked={Boolean(creatorSettings[key])} onChange={async e=>{const value=e.target.checked;setCreatorSettings((s:any)=>({...s,[key]:value}));try{const {data}=await api.patch('/creator-studio/settings',{[key]:value});setCreatorSettings((s:any)=>({...s,...data}));}catch{setCreatorSettings((s:any)=>({...s,[key]:!value}));}}}/></label>)}</div>}
                 </>}
             </main>
         </section>
