@@ -127,21 +127,14 @@ export const CreatorDashboard = () => {
                     </div>}
                     {activeTab === 'overview' && <>
                         <div className={`rounded-2xl border p-5 ${card}`}><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Recent content</h2><button onClick={() => setActiveTab('content')} className="text-sm font-semibold text-blue-500">View all</button></div><ContentTable items={content.slice(0, 8)} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>
-                        <div className={`rounded-2xl border p-5 ${card}`}>
-                            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                                <div><h2 className="text-lg font-bold">Select an account</h2><p className={`mt-1 text-xs ${muted}`}>Choose your personal profile or a Page, Group or Channel you own or have permission to manage.</p></div>
-                                <button onClick={() => setShowCreationModal(true)} className="rounded-xl bg-blue-600 px-4 py-2 text-sm font-bold text-white">+ Create</button>
-                            </div>
-                            <button type="button" onClick={()=>setActiveTab('overview')} className="mb-3 flex w-full items-center gap-3 rounded-2xl border-2 border-blue-500 bg-blue-50 p-3 text-left dark:bg-blue-950/30">
-                                <img src={(user as any)?.profilePicture || (user as any)?.avatarUrl || (user as any)?.profileImage || '/icons/PWA_icon.png'} alt="" className="h-12 w-12 rounded-full border-2 border-white object-cover shadow-sm" onError={e=>{e.currentTarget.src='/icons/PWA_icon.png';}}/>
-                                <span className="min-w-0 flex-1"><strong className="block truncate text-sm">Original Account Profile</strong><span className={`text-xs ${muted}`}>Personal Creator Studio · currently selected</span></span>
-                                <span className="rounded-full bg-blue-600 px-3 py-1 text-xs font-bold text-white">Selected</span>
-                            </button>
-                            {entities.length ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{entities.map(entity => <button key={entity._id} type="button" onClick={()=>navigate('/creator/entity/'+encodeURIComponent(entity._id))} className={`flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition hover:border-blue-400 hover:bg-blue-50/60 dark:hover:bg-slate-800 ${isDark?'border-slate-700':'border-slate-200'}`}>
-                                <img src={entity.avatarUrl||('/icons/PWA_icon.png')} alt="" className="h-12 w-12 shrink-0 rounded-xl border border-slate-200 bg-white object-cover dark:border-slate-700" onError={e=>{e.currentTarget.src='/icons/PWA_icon.png';}}/>
-                                <span className="min-w-0 flex-1"><strong className="block truncate text-sm">{entity.name}</strong><span className="text-[10px] font-bold uppercase tracking-wider text-blue-600">{entity.type==='page'?'Page':entity.type==='group'?'Group':'Channel'}</span><span className={`block truncate text-xs ${muted}`}>{String(entity.ownerId?._id||entity.ownerId||'')===userId?'Owner':'Authorized member / author'}</span></span>
-                                <span className={`shrink-0 text-xs font-semibold ${muted}`}>Open →</span>
-                            </button>)}</div> : <p className={`py-4 text-center text-sm ${muted}`}>No Pages, Groups or Channels are currently available to this account.</p>}
+                        <div className={`rounded-2xl border p-4 ${card}`}>
+                            <label className="block text-sm font-bold" htmlFor="creator-account-selector">Creator account</label>
+                            <p className={`mb-3 mt-1 text-xs ${muted}`}>Select the profile, Page, Group or Channel whose Creator Studio details you want to view.</p>
+                            <select id="creator-account-selector" value="profile" onChange={e=>{const value=e.target.value;if(value!=='profile')navigate('/creator/entity/'+encodeURIComponent(value));}} className={`w-full rounded-xl border px-3 py-3 text-sm font-semibold outline-none focus:border-blue-500 ${isDark?'border-slate-700 bg-slate-900 text-white':'border-slate-200 bg-white text-slate-900'}`}>
+                                <option value="profile">👤 Original Account Profile — Personal Creator Studio</option>
+                                {entities.map(entity=><option key={entity._id} value={entity._id}>{entity.type==='page'?'📄 Page':entity.type==='group'?'👥 Group':'▶️ Channel'} — {entity.name}</option>)}
+                            </select>
+                            <p className={`mt-2 text-xs ${muted}`}>{entities.length} Pages, Groups and Channels available to manage.</p>
                         </div>
                     </>}
                     {activeTab === 'content' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Your published content</h2><ContentTable items={content} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>}
