@@ -150,8 +150,8 @@ export const VipBadge: React.FC = () => {
                             </div>
                             <div className="text-right">
                                 {(pricing?.isFirstPurchaseEligible || pricing?.offerPending) ? <>
-                                    <p className="text-sm text-gray-400 line-through font-bold">$8.00</p>
-                                    <p className="text-3xl font-black text-blue-600">$0.99</p>
+                                    <p className="text-sm text-gray-400 line-through font-bold">${Number(pricing?.totalMonthlyPrice ?? 8).toFixed(2)}</p>
+                                    <p className="text-3xl font-black text-blue-600">${Number(pricing?.totalFirstMonthPrice ?? 0.99).toFixed(2)}</p>
                                     <span className="text-[10px] bg-blue-500 text-white px-2 py-1 rounded-full font-black uppercase">{pricing?.offerPending ? 'Offer reserved' : 'First purchase only'}</span>
                                 </> : <>
                                     <p className="text-3xl font-black text-blue-600">${Number(pricing?.totalMonthlyPrice ?? 8).toFixed(2)}</p>
@@ -161,8 +161,8 @@ export const VipBadge: React.FC = () => {
                         </div>
                         <p className="mt-4 text-sm text-gray-600 dark:text-gray-300">
                             {pricing?.offerPending ? 'Your first-month offer is reserved for a pending payment or Admin review.' :
-                                pricing?.isFirstPurchaseEligible ? 'One-time introductory price for your first VIP purchase. Future monthly purchases are $8.00.' :
-                                'Your first-purchase offer has already been used. VIP access is $8.00 per month.'}
+                                pricing?.isFirstPurchaseEligible ? 'One-time introductory price for the selected accounts. Future monthly purchases are charged at the regular per-account rate.' :
+                                'Your first-purchase offer has already been used. VIP access is $8.00 per selected account per month.'}
                         </p>
                     </div>
 
