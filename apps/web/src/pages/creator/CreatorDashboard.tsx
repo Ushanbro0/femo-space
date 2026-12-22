@@ -9,7 +9,14 @@ import { CreatorCreationModal } from '../../components/creator/CreatorCreationMo
 import api from '../../lib/api';
 
 type ContentItem = { _id: string; postId?: string; title?: string; content?: string; type?: string; createdAt?: string; status?: string; visibility?: string; stats?: any; metrics?: any; url?: string; thumbnailUrl?: string; };
-const unwrap = (value: any): any[] => Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : Array.isArray(value?.posts) ? value.posts : [];
+const unwrap = (value: any): any[] => {
+    if (Array.isArray(value)) return value;
+    if (Array.isArray(value?.data)) return value.data;
+    if (Array.isArray(value?.posts)) return value.posts;
+    if (value?.data && typeof value.data === 'object') return unwrap(value.data);
+    if (value?.result && typeof value.result === 'object') return unwrap(value.result);
+    return [];
+};
 const number = (value: any) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const compact = (value: number) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 const fetchAllCreatorVideos = async (creatorId: string) => {
@@ -17,7 +24,7 @@ const fetchAllCreatorVideos = async (creatorId: string) => {
     for (let page = 1; page <= 100; page += 1) {
         const response: any = await api.get('/videos', { params: { creatorId, limit: 30, page } });
         const payload: any = response?.data ?? response;
-        const rows = Array.isArray(payload?.data) ? payload.data : unwrap(payload);
+        const rows = unwrap(payload);
         all.push(...rows);
         if (!payload?.meta?.hasMore || !rows.length) break;
     }
@@ -63,7 +70,7 @@ export const CreatorDashboard = () => {
             api.get('/creator-studio/author-invites'),
         ]);
         const failed: string[] = [];
-        if (results[0].status === 'fulfilled') setPosts(unwrap(results[0].value.data)); else failed.push('posts');
+        if (results[0].status === 'fulfilled') setPosts(unwrap(results[0].value)); else failed.push('posts');
         if (results[1].status === 'fulfilled') setVideos(unwrap(results[1].value)); else failed.push('videos');
         if (results[2].status === 'fulfilled') {
             const d = results[2].value.data?.data || results[2].value.data || {};
@@ -200,9 +207,13 @@ function ContentTable({ items, muted, onDelete }: { items: any[]; muted: string;
     if (!items.length) return <div className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-5 py-12 text-center dark:border-slate-700 ${muted}`}><Video size={30} className="mb-3 opacity-50"/><p className="font-semibold">No published content yet</p><p className="mt-1 text-xs">Your posts, reels and videos will appear here.</p></div>;
     const mediaFor = (item: any) => {
         const media = Array.isArray(item.media) ? item.media : [];
-        const first = media.find((m:any) => m?.thumbnailUrl || m?.url) || {};
-        const isVideo = item._kind === 'Video' || item._kind === 'Reel' || item._kind === 'Live' || first.type === 'video';
-        return { image: item.thumbnailUrl || first.thumbnailUrl || (first.type === 'image' ? first.url : ''), video: item.url || (first.type === 'video' ? first.url : ''), isVideo };
+        const first = media.find((m:any) => m?.thumbnailUrl || m?.url || m?.src || m?.fileUrl) || {};
+        const mediaUrl = first.url || first.src || first.fileUrl || first.mediaUrl || '';
+        const mediaType = String(first.type || first.mediaType || first.mimeType || '').toLowerCase();
+        const isVideo = item._kind === 'Video' || item._kind === 'Reel' || item._kind === 'Live' || mediaType.startsWith('video');
+        const image = item.thumbnailUrl || first.thumbnailUrl || (mediaType.startsWith('image') || (!mediaType && /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(mediaUrl)) ? mediaUrl : '');
+        const video = item.url || (isVideo ? mediaUrl : '');
+        return { image, video, isVideo };
     };
     return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {items.map(item => {
@@ -210,7 +221,7 @@ function ContentTable({ items, muted, onDelete }: { items: any[]; muted: string;
             const title = String(item.title || item.content || 'Untitled content').replace(/\\s+/g, ' ').trim();
             return <article key={item._id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-700 dark:bg-slate-900">
                 <div className="relative aspect-video overflow-hidden bg-slate-100 dark:bg-slate-800">
-                    {media.image ? <img src={media.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" onError={e=>{e.currentTarget.style.display='none';}}/> : media.video ? <video src={media.video} muted playsInline preload="metadata" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400 dark:from-slate-800 dark:to-slate-700"><Video size={36}/></div>}
+                    {media.image ? <img src={media.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" onError={e=>{e.currentTarget.style.display='none';}}/> : media.video ? <video src={media.video} muted playsInline preload="metadata" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center bg-gradient-to-br from-blue-50 via-slate-100 to-indigo-100 px-6 text-center dark:from-slate-800 dark:via-slate-800 dark:to-indigo-950"><div><span className="mx-auto mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-white/80 text-blue-500 shadow-sm dark:bg-slate-700"><MessageCircle size={21}/></span><p className="line-clamp-4 text-sm font-medium text-slate-600 dark:text-slate-300">{String(item.content || 'Text post').slice(0,180)}</p></div></div>}
                     {media.isVideo && <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[11px] font-bold text-white"><Play size={11} fill="currentColor"/>{item._kind}</span>}
                     {!media.isVideo && <span className="absolute bottom-3 right-3 rounded-lg bg-black/65 px-2 py-1 text-[11px] font-semibold text-white">{item._kind}</span>}
                 </div>
