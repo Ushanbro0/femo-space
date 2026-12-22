@@ -29,6 +29,7 @@ export const CreatorDashboard = () => {
     const [unread, setUnread] = useState(0);
     const [creatorNotifications, setCreatorNotifications] = useState<any[]>([]);
     const [creatorSettings, setCreatorSettings] = useState<any>({});
+    const [authorInvites, setAuthorInvites] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
@@ -44,6 +45,7 @@ export const CreatorDashboard = () => {
             api.get('/creator-studio/notifications'),
             api.get('/creator-studio/settings'),
             api.get('/creator-studio/mine'),
+            api.get('/creator-studio/author-invites'),
         ]);
         const failed: string[] = [];
         if (results[0].status === 'fulfilled') setPosts(unwrap(results[0].value.data)); else failed.push('posts');
@@ -56,7 +58,8 @@ export const CreatorDashboard = () => {
         if (results[4].status === 'fulfilled') setCreatorNotifications(unwrap(results[4].value.data)); else failed.push('creator notification list');
         if (results[5].status === 'fulfilled') setCreatorSettings(results[5].value.data || {}); else failed.push('creator settings');
         if (results[6].status === 'fulfilled') setEntities(Array.isArray(results[6].value.data) ? results[6].value.data : Array.isArray(results[6].value.data?.data) ? results[6].value.data.data : []); else failed.push('pages/groups/channels');
-        if (failed.length === 7) setError('Creator data could not be loaded. Please retry.');
+        if (results[7].status === 'fulfilled') setAuthorInvites(unwrap(results[7].value.data)); else failed.push('author invitations');
+        if (failed.length === 8) setError('Creator data could not be loaded. Please retry.');
         else if (failed.length) setError('Some live metrics are temporarily unavailable: ' + failed.join(', ') + '.');
         setLoading(false);
     }, [userId]);
@@ -119,6 +122,7 @@ export const CreatorDashboard = () => {
                     {activeTab === 'analytics' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-2 text-lg font-bold">Analytics</h2><p className={muted}>These totals are calculated from the view, like and comment counters currently stored against your published posts and videos. Historical daily trend and watch-duration tracking are not exposed by the current API, so no estimated chart or invented watch-time value is shown.</p></div>}
                     {activeTab === 'audience' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Audience</h2><p className="mt-3 text-3xl font-bold">{compact(followers)}</p><p className={muted}>Current followers from FemoSpace follow records.</p></div>}
                     {activeTab === 'monetization' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Monetization</h2><p className={`mt-2 ${muted}`}>Open the live monetization dashboard to review eligibility, balances and payout records.</p><button onClick={() => navigate('/monetization')} className="mt-4 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white">Open Monetization</button></div>}
+                    {activeTab === 'overview' && authorInvites.length>0 && <section className={`mb-4 rounded-2xl border p-5 ${card}`}><h2 className="mb-3 text-lg font-bold">Author invitations</h2>{authorInvites.map((invite:any)=><div key={invite._id} className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-700"><div className="flex items-center gap-3">{invite.avatarUrl&&<img src={invite.avatarUrl} alt="" className="h-10 w-10 rounded-xl object-cover"/>}<div><strong>{invite.name}</strong><p className={`text-xs ${muted}`}>{invite.type} · invited to publish posts, videos and reels</p></div></div><div className="flex gap-2"><button onClick={async()=>{await api.post('/creator-studio/entity/'+invite._id+'/author-invite-response',{decision:'accept'});setAuthorInvites(old=>old.filter(x=>x._id!==invite._id));void load();}} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white">Approve</button><button onClick={async()=>{await api.post('/creator-studio/entity/'+invite._id+'/author-invite-response',{decision:'decline'});setAuthorInvites(old=>old.filter(x=>x._id!==invite._id));}} className="rounded-lg border px-3 py-2 text-xs font-bold">Decline</button></div></div>)}</section>}
                     {activeTab === 'notifications' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Creator Studio notifications</h2>{creatorNotifications.length ? creatorNotifications.map((item:any)=><button key={item._id} onClick={async()=>{await api.patch('/creator-studio/notifications/'+item._id+'/read').catch(()=>{});setCreatorNotifications((old:any[])=>old.map(n=>n._id===item._id?{...n,read:true}:n));setUnread((n:number)=>Math.max(0,n-(item.read?0:1)));if(item.targetUrl)navigate(item.targetUrl);}} className={`mb-2 block w-full rounded-xl border p-3 text-left ${item.read?'border-slate-100 dark:border-slate-700':'border-blue-200 bg-blue-50 dark:border-blue-900 dark:bg-blue-950/30'}`}><strong className="block text-sm">{item.title}</strong><span className={`text-xs ${muted}`}>{item.message}</span></button>):<p className={muted}>No Creator Studio notifications yet.</p>}</div>}
                     {activeTab === 'settings' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Creator Studio settings</h2><p className={`mb-4 mt-2 text-sm ${muted}`}>Separate from your main FemoSpace settings and notifications.</p>{[['inAppNotifications','In-app notifications'],['emailNotifications','Email notifications'],['memberRequests','Member requests'],['newMembers','New members and subscribers'],['comments','Comments'],['reactions','Reactions'],['contentPerformance','Content performance'],['allowMemberPosts','Allow member posts'],['requireApprovalForMemberPosts','Require approval for member posts']].map(([key,label])=><label key={key} className="mb-2 flex items-center justify-between rounded-xl border border-slate-100 p-3 text-sm dark:border-slate-700">{label}<input type="checkbox" checked={Boolean(creatorSettings[key])} onChange={async e=>{const value=e.target.checked;setCreatorSettings((s:any)=>({...s,[key]:value}));try{const {data}=await api.patch('/creator-studio/settings',{[key]:value});setCreatorSettings((s:any)=>({...s,...data}));}catch{setCreatorSettings((s:any)=>({...s,[key]:!value}));}}}/></label>)}</div>}
                 </>}
