@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, Video, BarChart2, DollarSign, Users, Settings, Bell, Plus, Search, Eye, MessageCircle, RefreshCw, AlertCircle, Trash2, ArrowLeft, Award, Crown } from 'lucide-react';
+import { LayoutDashboard, Video, BarChart2, DollarSign, Users, Settings, Bell, Plus, Search, Eye, MessageCircle, RefreshCw, AlertCircle, Trash2, ArrowLeft, Award, Crown, Heart, Share2, Play } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { PageWrapper } from '../../components/common/PageWrapper';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -186,6 +186,43 @@ export const CreatorDashboard = () => {
 };
 
 function ContentTable({ items, muted, onDelete }: { items: any[]; muted: string; onDelete: (id: string) => Promise<void> }) {
-    if (!items.length) return <p className={`py-8 text-center text-sm ${muted}`}>No published content found for this account.</p>;
-    return <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className={muted}><tr><th className="py-3">Content</th><th>Type</th><th>Published</th><th>Views</th><th>Comments</th><th></th></tr></thead><tbody>{items.map(item => <tr key={item._id} className="border-t border-slate-100/70 dark:border-slate-700"><td className="max-w-[260px] py-3 font-semibold"><span className="block truncate">{item.title || item.content || 'Untitled content'}</span></td><td>{item._kind}</td><td>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td><td>{compact(item._views)}</td><td>{compact(item._comments)}</td><td><button title="Delete content" onClick={() => { if (window.confirm('Delete this content? This cannot be undone.')) void onDelete(item._id); }} className="rounded-lg p-2 text-red-500"><Trash2 size={16}/></button></td></tr>)}</tbody></table></div>;
+    if (!items.length) return <div className={`flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 px-5 py-12 text-center dark:border-slate-700 ${muted}`}><Video size={30} className="mb-3 opacity-50"/><p className="font-semibold">No published content yet</p><p className="mt-1 text-xs">Your posts, reels and videos will appear here.</p></div>;
+    const mediaFor = (item: any) => {
+        const media = Array.isArray(item.media) ? item.media : [];
+        const first = media.find((m:any) => m?.thumbnailUrl || m?.url) || {};
+        const isVideo = item._kind === 'Video' || item._kind === 'Reel' || item._kind === 'Live' || first.type === 'video';
+        return { image: item.thumbnailUrl || first.thumbnailUrl || (first.type === 'image' ? first.url : ''), video: item.url || (first.type === 'video' ? first.url : ''), isVideo };
+    };
+    return <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {items.map(item => {
+            const media = mediaFor(item);
+            const title = String(item.title || item.content || 'Untitled content').replace(/\\s+/g, ' ').trim();
+            return <article key={item._id} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg dark:border-slate-700 dark:bg-slate-900">
+                <div className="relative aspect-video overflow-hidden bg-slate-100 dark:bg-slate-800">
+                    {media.image ? <img src={media.image} alt="" loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" onError={e=>{e.currentTarget.style.display='none';}}/> : media.video ? <video src={media.video} muted playsInline preload="metadata" className="h-full w-full object-cover"/> : <div className="flex h-full items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400 dark:from-slate-800 dark:to-slate-700"><Video size={36}/></div>}
+                    {media.isVideo && <span className="absolute bottom-3 right-3 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[11px] font-bold text-white"><Play size={11} fill="currentColor"/>{item._kind}</span>}
+                    {!media.isVideo && <span className="absolute bottom-3 right-3 rounded-lg bg-black/65 px-2 py-1 text-[11px] font-semibold text-white">{item._kind}</span>}
+                </div>
+                <div className="p-4">
+                    <h3 className="line-clamp-2 min-h-[2.75rem] text-sm font-bold leading-5 text-slate-900 dark:text-white" title={title}>{title}</h3>
+                    <p className={`mt-2 text-[11px] ${muted}`}>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : 'Publication date unavailable'}{item.status ? ' · '+item.status : ''}</p>
+                    <div className="mt-4 grid grid-cols-4 gap-2 border-t border-slate-100 pt-3 dark:border-slate-700">
+                        <Metric icon={<Eye size={14}/>} label="Views" value={item._views}/>
+                        <Metric icon={<Heart size={14}/>} label="Likes" value={number(item.stats?.likes ?? item.metrics?.likes)}/>
+                        <Metric icon={<MessageCircle size={14}/>} label="Comments" value={item._comments}/>
+                        <Metric icon={<Share2 size={14}/>} label="Shares" value={number(item.stats?.shares ?? item.metrics?.shares)}/>
+                    </div>
+                    <div className="mt-3 flex justify-end"><button title="Delete content" aria-label="Delete content" onClick={() => { if (window.confirm('Delete this content? This cannot be undone.')) void onDelete(item._id); }} className="inline-flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold text-red-500 transition hover:bg-red-50 dark:hover:bg-red-950/30"><Trash2 size={14}/> Delete</button></div>
+                </div>
+            </article>;
+        })}
+    </div>;
+}
+
+function Metric({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+    return <div className="min-w-0 text-center">
+        <span className="mx-auto mb-1 flex items-center justify-center gap-1 text-slate-400">{icon}</span>
+        <strong className="block truncate text-xs font-extrabold text-slate-800 dark:text-slate-100">{compact(value)}</strong>
+        <span className="block truncate text-[10px] text-slate-500">{label}</span>
+    </div>;
 }
