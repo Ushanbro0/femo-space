@@ -30,8 +30,8 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
     const close = () => { setSelectedType(null); setNotice(''); onClose(); };
     const choose = (type: CreationType) => {
         setNotice('');
-        if (type === 'video' || type === 'reel') { setVideoOpen(true); return; }
         setSelectedType(type);
+        if (type === 'video' || type === 'reel') { setVideoOpen(true); return; }
     };
     const isUnsupported = selectedType === 'page' || selectedType === 'group' || selectedType === 'channel';
 
