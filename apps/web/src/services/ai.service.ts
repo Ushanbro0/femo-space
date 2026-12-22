@@ -18,7 +18,7 @@ export interface AIConversation {
 export interface AIMessage {
     role: 'user' | 'assistant' | 'system';
     content: string;
-    attachments?: Array<{ type: string; url: string }>;
+    attachments?: Array<{ type: string; url: string; metadata?: Record<string, any> }>;
     createdAt?: string;
 }
 
@@ -39,8 +39,8 @@ export const aiService = {
         return res.data;
     },
 
-    sendMessage: async (conversationId: string, content: string, attachments: Array<{ type: string; url: string }> = []) => {
-        const res = await axios.post(`${API_URL}/message`, { conversationId, content, attachments }, { headers: getAuthHeader() });
+    sendMessage: async (conversationId: string, content: string, attachments: Array<{ type: string; url: string }> = [], mode: 'chat' | 'image' = 'chat') => {
+        const res = await axios.post(`${API_URL}/message`, { conversationId, content, attachments, mode }, { headers: getAuthHeader() });
         return res.data; // Returns array [userMsg, aiMsg]
     },
 
