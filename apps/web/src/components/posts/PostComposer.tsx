@@ -94,39 +94,39 @@ export const PostComposer: React.FC<PostComposerProps> = ({ onSuccess }) => {
             const videoDuration = videoFile ? await getVideoDuration(videoFile) : 0;
             const isShortReel = Boolean(videoFile && videoDuration > 0 && videoDuration <= 90);
 
-            // 2. Create post
-            const payload = {
-                ownerType: 'user',
-                ownerId: (user as any)?.id || (user as any)?.['_id'],
-                type: showPoll ? 'poll' : (uploadedMedia.length > 0 ? (type === 'video' ? (isShortReel ? 'reel' : 'video') : 'image') : 'text'),
-                content: postContent,
-                visibility,
-                media: uploadedMedia.map(m => ({ url: m.url, type: m.type })),
-                pollOptions: showPoll ? pollOptions.filter(o => o.text.trim()) : undefined,
-                location: showLocation && locationName ? { name: locationName, coordinates: [0, 0] } : undefined,
-                status: 'published'
-            };
-
+            // Register video/reel records first. The backend creates their linked
+            // feed post transactionally, so creating a second /posts record here
+            // would duplicate the same publication in the Home feed.
             if (uploadedMedia.some((item: any) => !item.url)) throw new Error('Media upload completed without a usable file URL.');
-            const postResponse = await api.post('/posts', payload);
+            const videoItems = uploadedMedia.filter((item: any) => item.type === 'video');
+            for (const vid of videoItems) {
+                await api.post('/videos', {
+                    title: postContent ? postContent.slice(0, 80) : 'Video Post',
+                    description: postContent || undefined,
+                    url: vid.url,
+                    type: isShortReel ? 'reel' : 'video',
+                    visibility: visibility === 'public' ? 'public' : 'private',
+                });
+            }
 
-            // Auto-register videos to the Videos tab
-            const videoItems = uploadedMedia.filter(m => m.type === 'video');
-            if (videoItems.length > 0) {
-                for (const vid of videoItems) {
-                    try {
-                        await api.post('/videos', {
-                            title: postContent ? postContent.slice(0, 80) : 'Video Post',
-                            description: postContent || undefined,
-                            url: vid.url,
-                            type: isShortReel ? 'reel' : 'video',
-                            visibility: visibility === 'public' ? 'public' : 'private',
-                        });
-                    } catch (videoErr) {
-                        // Non-fatal: post still succeeded
-                        console.warn('Could not register video to Videos tab:', videoErr);
-                    }
-                }
+            // A video-only publication is already published to both the Videos tab
+            // and Home feed by /videos. Publish a separate feed post only when it
+            // contains non-video media or is a poll/text-only post.
+            const nonVideoMedia = uploadedMedia.filter((item: any) => item.type !== 'video');
+            const shouldCreateFeedPost = videoItems.length === 0 || nonVideoMedia.length > 0 || showPoll;
+            if (shouldCreateFeedPost) {
+                const payload = {
+                    ownerType: 'user',
+                    ownerId: (user as any)?.id || (user as any)?.['_id'],
+                    type: showPoll ? 'poll' : (nonVideoMedia.length > 0 ? 'image' : 'text'),
+                    content: postContent,
+                    visibility,
+                    media: nonVideoMedia.map((m: any) => ({ url: m.url, type: m.type })),
+                    pollOptions: showPoll ? pollOptions.filter(o => o.text.trim()) : undefined,
+                    location: showLocation && locationName ? { name: locationName, coordinates: [0, 0] } : undefined,
+                    status: 'published'
+                };
+                await api.post('/posts', payload);
             }
 
             // Clear state
