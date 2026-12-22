@@ -106,7 +106,7 @@ export const CreatorDashboard = () => {
     }, [posts, videos, search, selectedAccountId, entityPosts]);
     const totalViews = content.reduce((sum, item) => sum + item._views, 0);
     const totalComments = content.reduce((sum, item) => sum + item._comments, 0);
-    const activeFollowers = selectedAccountId === 'profile' ? followers : number(selectedEntity?.stats?.followersCount ?? (selectedEntity?.members || []).filter((m:any)=>m.status==='active' && (selectedEntity?.type==='channel' ? m.role==='subscriber' : m.role!=='owner' && m.role!=='admin').length);
+    const activeFollowers = selectedAccountId === 'profile' ? followers : number(selectedEntity?.stats?.followersCount ?? (selectedEntity?.members || []).filter((m:any) => m.status === 'active' && (selectedEntity?.type === 'channel' ? m.role === 'subscriber' : selectedEntity?.type === 'group' ? true : m.role !== 'owner' && m.role !== 'admin')).length);
     const totalLikes = content.reduce((sum, item) => sum + number(item.stats?.likes ?? item.metrics?.likes), 0);
     const card = isDark ? 'bg-[#1e293b] border-gray-800 text-white' : 'bg-white border-slate-100 text-slate-900';
     const muted = isDark ? 'text-gray-400' : 'text-slate-500';
