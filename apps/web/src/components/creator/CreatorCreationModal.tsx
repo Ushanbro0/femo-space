@@ -75,7 +75,9 @@ export const CreatorCreationModal: React.FC<CreatorCreationModalProps> = ({ isOp
         if (formName.trim().length < 2) { setFormError('Enter a name with at least 2 characters.'); return; }
         setFormBusy(true); setFormError('');
         try {
-            if(formDescription.trim().length>750){setFormError('Description must be 750 characters or fewer.');return;} if(formBio.trim().length>100){setFormError('Bio must be 100 characters or fewer.');return;}\n            await api.post('/creator-studio/' + selectedType, { name: formName.trim(), description: formDescription.trim(), bio:formBio.trim(), avatarUrl: formAvatarUrl, coverUrl:formCoverUrl, visibility: formVisibility, targetCountries, authorIds });
+            if (formDescription.trim().split(/\s+/).filter(Boolean).length > 750) { setFormError('Description must be 750 words or fewer.'); return; }
+            if (formBio.trim().split(/\s+/).filter(Boolean).length > 100) { setFormError('Bio must be 100 words or fewer.'); return; }
+            await api.post('/creator-studio/' + selectedType, { name: formName.trim(), description: formDescription.trim(), bio:formBio.trim(), avatarUrl: formAvatarUrl, coverUrl:formCoverUrl, visibility: formVisibility, targetCountries, authorIds });
             onSuccess?.(); close();
         } catch (error: any) {
             setFormError(error?.response?.data?.message || 'Could not create this space. Please try again.');
