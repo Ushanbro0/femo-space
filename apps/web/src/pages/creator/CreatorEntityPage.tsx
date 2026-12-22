@@ -47,7 +47,7 @@ export const CreatorEntityPage = () => {
   const activeMembers=entity?.members||[];
   const myMember=activeMembers.find((m:any)=>String(m.userId?._id||m.userId)===userId&&m.status==='active');
   const owner=String(entity?.ownerId?._id||entity?.ownerId||'')===userId;
-  const admin=owner||activeMembers.some((m:any)=>String(m.userId?._id||m.userId)===userId&&m.role==='admin'&&m.status==='active');
+  const admin=owner;
   const audienceCount=Number(entity?.type==='channel'
     ? (entity?.stats?.subscribersCount??activeMembers.filter((m:any)=>m.status==='active'&&m.role==='subscriber').length)
     : entity?.type==='group'
