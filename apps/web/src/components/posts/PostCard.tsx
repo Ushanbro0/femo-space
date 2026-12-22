@@ -404,6 +404,8 @@ const InlineVideo: React.FC<{ src: string; videoId?: string; postId?: string; on
 };
 
 // ─── Main PostCard ────────────────────────────────────────────────────────────
+const recordedTextPostViews = new Set<string>();
+
 export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const { user: currentUser } = useAuth();
     const navigate = useNavigate();
@@ -422,6 +424,42 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const [lightboxImages, setLightboxImages] = useState<string[] | null>(null);
     const [lightboxStart, setLightboxStart] = useState(0);
     const shareButtonRef = useRef<HTMLButtonElement>(null);
+    const postViewRef = useRef<HTMLElement | null>(null);
+
+    useEffect(() => {
+        const postId = String(post?._id || '');
+        const media = Array.isArray(post?.media) ? post.media : [];
+        const hasVideo = ['video', 'reel'].includes(String(post?.type || '').toLowerCase()) ||
+            media.some((item:any) => String(item?.type || item?.mediaType || '').toLowerCase().startsWith('video'));
+        if (!postId || hasVideo || recordedTextPostViews.has(postId) || typeof IntersectionObserver === 'undefined') return;
+        const element = postViewRef.current;
+        if (!element) return;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const observer = new IntersectionObserver((entries) => {
+            const visible = entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 0.5);
+            if (visible && !timer && !recordedTextPostViews.has(postId)) {
+                timer = setTimeout(async () => {
+                    timer = null;
+                    if (recordedTextPostViews.has(postId)) return;
+                    try {
+                        await api.post('/posts/' + encodeURIComponent(postId) + '/view');
+                        recordedTextPostViews.add(postId);
+                        window.dispatchEvent(new CustomEvent('femo:post-view-recorded', { detail: { postId } }));
+                    } catch (error) {
+                        console.error('Failed to record post view', error);
+                    }
+                }, 1000);
+            } else if (!visible && timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+        }, { threshold: [0.5] });
+        observer.observe(element);
+        return () => {
+            observer.disconnect();
+            if (timer) clearTimeout(timer);
+        };
+    }, [post?._id, post?.type, post?.media]);
 
     const handleLike = async () => {
         try {
@@ -666,6 +704,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     return (
         <>
             <motion.article
+                ref={postViewRef as any}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="bg-white dark:bg-[#1e293b] rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden"
