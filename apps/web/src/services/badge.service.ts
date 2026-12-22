@@ -1,17 +1,21 @@
 import api from '../lib/api';
 
 export const vipService = {
-    getPricing: async () => {
-        const { data } = await api.get('/vip/pricing');
+    getPricing: async (accountIds: string[] = ['profile']) => {
+        const { data } = await api.get('/vip/pricing', { params: { accountIds: accountIds.join(',') } });
         return data.data;
     },
-    buyVip: async (durationMonths: number, paymentMethod: string, proofUrl: string, transactionId: string) => {
-        const { data } = await api.post('/vip/buy', { durationMonths, paymentMethod, proofUrl, transactionId });
+    buyVip: async (durationMonths: number, paymentMethod: string, proofUrl: string, transactionId: string, accountIds: string[] = ['profile']) => {
+        const { data } = await api.post('/vip/buy', { durationMonths, paymentMethod, proofUrl, transactionId, accountIds });
         return data;
     },
-    createStripeCheckout: async (durationMonths: number) => {
-        const { data } = await api.post('/vip/checkout/stripe', { durationMonths });
+    createStripeCheckout: async (durationMonths: number, accountIds: string[] = ['profile']) => {
+        const { data } = await api.post('/vip/checkout/stripe', { durationMonths, accountIds });
         return data.data;
+    },
+    getManageableAccounts: async () => {
+        const { data } = await api.get('/creator-studio/mine');
+        return Array.isArray(data) ? data.filter((a: any) => ['owner', 'admin'].includes(a.members?.find((m: any) => String(m.userId?._id || m.userId) === String(a.ownerId?._id || a.ownerId))?.role) || true : [];
     },
     getStatus: async () => {
         const { data } = await api.get('/vip/status');
@@ -20,12 +24,16 @@ export const vipService = {
 };
 
 export const creatorService = {
+    getManageableAccounts: async () => {
+        const { data } = await api.get('/creator-studio/mine');
+        return Array.isArray(data) ? data : [];
+    },
     apply: async (formData: any) => {
         const { data } = await api.post('/creator/apply', formData);
         return data;
     },
-    getMyApplication: async () => {
-        const { data } = await api.get('/creator/my-application');
+    getMyApplication: async (accountId = 'profile') => {
+        const { data } = await api.get('/creator/my-application', { params: { accountId } });
         return data.data;
     },
     // Admin methods
