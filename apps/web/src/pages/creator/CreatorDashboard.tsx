@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, Video, BarChart2, DollarSign, Users, Settings, Bell, Plus, Search, Eye, MessageCircle, RefreshCw, AlertCircle, Trash2, ArrowLeft, Award, Crown, Heart, Share2, Play } from 'lucide-react';
+import { LayoutDashboard, Video, BarChart2, DollarSign, Users, Settings, Bell, Plus, Search, Eye, MessageCircle, RefreshCw, AlertCircle, Trash2, ArrowLeft, Bookmark, Award, Crown, Heart, Share2, Play } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { PageWrapper } from '../../components/common/PageWrapper';
 import { useTheme } from '../../contexts/ThemeContext';
