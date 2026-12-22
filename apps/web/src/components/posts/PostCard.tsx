@@ -274,7 +274,7 @@ const ShareMenu: React.FC<{
 const recordedFeedVideoViews = new Set<string>();
 
 // ─── Video Player (inline, click to play/pause) ──────────────────────────────
-const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void }> = ({ src, videoId, onOpen }) => {
+const InlineVideo: React.FC<{ src: string; videoId?: string; postId?: string; onOpen?: () => void }> = ({ src, videoId, postId, onOpen }) => {
     const videoRef = useRef<HTMLVideoElement>(null);
     const [playing, setPlaying] = useState(false);
     const [visible, setVisible] = useState(false);
@@ -312,18 +312,20 @@ const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void
     }, [src, visible]);
 
     useEffect(() => {
-        if (!videoId || !playing || !visible || recordedFeedVideoViews.has(videoId)) {
+        const trackingId = videoId || (postId ? 'post:' + postId : '');
+        if (!trackingId || !playing || !visible || recordedFeedVideoViews.has(trackingId)) {
             if (viewTimer.current) clearTimeout(viewTimer.current);
             viewTimer.current = null;
             return;
         }
         viewTimer.current = setTimeout(async () => {
             viewTimer.current = null;
-            if (recordedFeedVideoViews.has(videoId)) return;
+            if (recordedFeedVideoViews.has(trackingId)) return;
             try {
-                await api.post('/videos/' + encodeURIComponent(videoId) + '/view');
-                recordedFeedVideoViews.add(videoId);
-                window.dispatchEvent(new CustomEvent('femo:video-view-recorded', { detail: { videoId } }));
+                if (videoId) await api.post('/videos/' + encodeURIComponent(videoId) + '/view');
+                else await api.post('/videos/post/' + encodeURIComponent(postId || '') + '/view');
+                recordedFeedVideoViews.add(trackingId);
+                window.dispatchEvent(new CustomEvent('femo:video-view-recorded', { detail: { videoId: videoId || postId } }));
             } catch (error) {
                 console.error('Feed video view tracking failed:', error);
             }
@@ -332,7 +334,7 @@ const InlineVideo: React.FC<{ src: string; videoId?: string; onOpen?: () => void
             if (viewTimer.current) clearTimeout(viewTimer.current);
             viewTimer.current = null;
         };
-    }, [videoId, playing, visible]);
+    }, [videoId, postId, playing, visible]);
 
     const toggle = (e: React.MouseEvent) => {
         e.stopPropagation();
@@ -620,7 +622,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                     <LiveStreamPlayer key={'live-' + i} streamId={m.metadata.liveStreamId} title={post.content || 'Live Stream'} />
                 ))}
                 {regularVideoMedia.map((m: any, i: number) => (
-                    <InlineVideo key={'v-' + i} src={m.url} videoId={m.videoId || m.metadata?.videoId} onOpen={() => navigate('/videos?video=' + encodeURIComponent(m.videoId || m.metadata?.videoId || '') + '&tab=' + (m.type === 'reel' ? 'reels' : 'videos'))} />
+                    <InlineVideo key={'v-' + i} src={m.url} videoId={m.videoId || m.metadata?.videoId} postId={post._id} onOpen={() => navigate('/videos?video=' + encodeURIComponent(m.videoId || m.metadata?.videoId || '') + '&tab=' + (m.type === 'reel' ? 'reels' : 'videos'))} />
                 ))}
 
                 {/* Images — clickable for lightbox */}
