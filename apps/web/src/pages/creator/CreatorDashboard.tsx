@@ -141,10 +141,10 @@ export const CreatorDashboard = () => {
                             {entities.map(entity=><option key={entity._id} value={entity._id}>{entity.type==='page'?'📄 Page':entity.type==='group'?'👥 Group':'▶️ Channel'} — {entity.name}</option>)}
                         </select>
                     </label>
-                    <button type="button" onClick={() => navigate('/creator-certification')} className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950">
+                    <button type="button" onClick={() => navigate('/creator-certification?accountId=' + encodeURIComponent(selectedAccountId))} className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950">
                         <Award size={16}/> <span>Creator Certification</span>
                     </button>
-                    <button type="button" onClick={() => navigate('/vip-badge')} className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950">
+                    <button type="button" onClick={() => navigate('/vip-badge?accountId=' + encodeURIComponent(selectedAccountId))} className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950">
                         <Crown size={16}/> <span>VIP Badge</span>
                     </button>
                     <label className="relative"><Search className="absolute left-3 top-2.5 text-gray-400" size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search your content" className="w-44 rounded-full bg-slate-100 py-2 pl-9 pr-3 text-sm text-slate-900 dark:bg-slate-800 dark:text-white"/></label>
