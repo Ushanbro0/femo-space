@@ -8,7 +8,7 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { CreatorCreationModal } from '../../components/creator/CreatorCreationModal';
 import api from '../../lib/api';
 
-type ContentItem = { _id: string; title?: string; content?: string; type?: string; createdAt?: string; status?: string; visibility?: string; stats?: any; metrics?: any; url?: string; thumbnailUrl?: string; };
+type ContentItem = { _id: string; postId?: string; title?: string; content?: string; type?: string; createdAt?: string; status?: string; visibility?: string; stats?: any; metrics?: any; url?: string; thumbnailUrl?: string; };
 const unwrap = (value: any): any[] => Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : Array.isArray(value?.posts) ? value.posts : [];
 const number = (value: any) => Number.isFinite(Number(value)) ? Number(value) : 0;
 const compact = (value: number) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
@@ -54,7 +54,10 @@ export const CreatorDashboard = () => {
 
     useEffect(() => { void load(); }, [load]);
     const content = useMemo(() => [
-        ...posts.map(p => ({ ...p, _kind: p.type === 'reel' ? 'Reel' : p.type === 'video' ? 'Video post' : 'Post', _views: number(p.stats?.views), _comments: number(p.stats?.comments) })),
+        // Video records already create a linked feed post. Exclude that post here so
+        // the same publication is not counted twice in Creator Studio analytics.
+        ...posts.filter(p => !videos.some(v => v.postId && String(v.postId) === String(p._id)))
+            .map(p => ({ ...p, _kind: p.type === 'reel' ? 'Reel' : p.type === 'video' ? 'Video post' : 'Post', _views: number(p.stats?.views), _comments: number(p.stats?.comments) })),
         ...videos.map(v => ({ ...v, _kind: v.type === 'reel' ? 'Reel' : v.type === 'live' ? 'Live' : 'Video', _views: number(v.metrics?.views), _comments: number(v.metrics?.comments) })),
     ].filter(item => !search || (item.title || item.content || '').toLowerCase().includes(search.toLowerCase()))
       .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()), [posts, videos, search]);
