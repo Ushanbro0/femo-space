@@ -11,6 +11,7 @@ import { TermsPage, PrivacyPage, HelpCenter } from './pages/legal';
 import { Home } from './pages/Home';
 import { ProfileSetup } from './pages/onboarding/ProfileSetup';
 import { CreatorDashboard } from './pages/creator/CreatorDashboard';
+import { CreatorEntityPage } from './pages/creator/CreatorEntityPage';
 import { BusinessDashboard } from './pages/business/BusinessDashboard';
 import { MainLayout } from './components/layout/MainLayout';
 import { Videos } from './pages/Videos';
@@ -98,6 +99,7 @@ function App() {
 
                 {/* Creator Studio */}
                 <Route path="/creator" element={<CreatorDashboard />} />
+                <Route path="/creator/entity/:id" element={<CreatorEntityPage />} />
 
                 {/* Business Suite */}
                 <Route path="/business" element={<BusinessDashboard />} />
