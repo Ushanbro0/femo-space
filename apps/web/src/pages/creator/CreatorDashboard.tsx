@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, Video, BarChart2, DollarSign, Users, Settings, Bell, Plus, Search, Eye, MessageCircle, RefreshCw, AlertCircle, Trash2 } from 'lucide-react';
+import { LayoutDashboard, Video, BarChart2, DollarSign, Users, Settings, Bell, Plus, Search, Eye, MessageCircle, RefreshCw, AlertCircle, Trash2, ArrowLeft, Award, Crown } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { PageWrapper } from '../../components/common/PageWrapper';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -85,9 +85,14 @@ export const CreatorDashboard = () => {
 
     return <PageWrapper className="flex min-h-[100dvh] w-full flex-col md:flex-row overflow-hidden">
         <aside className={`w-full shrink-0 border-b md:w-64 md:border-b-0 md:border-r ${card}`}>
-            <div className="flex cursor-pointer items-center gap-2 px-4 py-4" onClick={() => navigate('/home')}>
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-xl font-bold text-white">F</div>
-                <span className="text-xl font-bold">Creator Studio</span>
+            <div className="flex items-center gap-2 px-3 py-4">
+                <button type="button" onClick={() => navigate('/menu')} aria-label="Back to menu" title="Back to menu" className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition hover:bg-slate-100 dark:hover:bg-slate-800 ${isDark ? 'border-slate-700 text-slate-200' : 'border-slate-200 text-slate-700'}`}>
+                    <ArrowLeft size={20}/>
+                </button>
+                <button type="button" onClick={() => navigate('/home')} className="flex min-w-0 items-center gap-2 text-left">
+                    <img src="/icons/PWA_icon.png" alt="FemoSpace" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                    <span className="truncate text-lg font-bold">Creator Studio</span>
+                </button>
             </div>
             <nav className="grid grid-cols-3 gap-2 p-3 md:flex md:flex-col">
                 {tabs.map(([id, Icon, label]) => <button key={id} onClick={() => setActiveTab(id)} className={`flex min-w-0 items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold md:justify-start md:px-4 md:text-sm ${activeTab === id ? 'bg-blue-600 text-white' : muted}`}><Icon size={18}/><span>{label}</span></button>)}
@@ -97,6 +102,12 @@ export const CreatorDashboard = () => {
             <header className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 md:px-8 ${card}`}>
                 <h1 className="text-xl font-bold capitalize">{activeTab}</h1>
                 <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => navigate('/creator-certification')} className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950">
+                        <Award size={16}/> <span>Creator Certification</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('/vip-badge')} className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800 transition hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950">
+                        <Crown size={16}/> <span>VIP Badge</span>
+                    </button>
                     <label className="relative"><Search className="absolute left-3 top-2.5 text-gray-400" size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search your content" className="w-44 rounded-full bg-slate-100 py-2 pl-9 pr-3 text-sm text-slate-900 dark:bg-slate-800 dark:text-white"/></label>
                     <button onClick={() => setActiveTab('notifications')} className={`relative rounded-full p-2 ${muted}`} aria-label="Notifications"><Bell size={20}/>{unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white">{unread > 99 ? '99+' : unread}</span>}</button>
                     <button onClick={() => setShowCreationModal(true)} className="flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white"><Plus size={18}/>Create</button>
