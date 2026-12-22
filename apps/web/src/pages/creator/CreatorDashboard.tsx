@@ -1,24 +1,17 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
-import {
-    LayoutDashboard,
-    Video,
-    BarChart2,
-    DollarSign,
-    Users,
-    Settings,
-    Bell,
-    Plus,
-    Search,
-    TrendingUp,
-    AlertCircle
-} from 'lucide-react';
+import { LayoutDashboard, Video, BarChart2, DollarSign, Users, Settings, Bell, Plus, Search, Eye, MessageCircle, RefreshCw, AlertCircle, Trash2 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { PageWrapper } from '../../components/common/PageWrapper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { CreatorCreationModal } from '../../components/creator/CreatorCreationModal';
+import api from '../../lib/api';
+
+type ContentItem = { _id: string; title?: string; content?: string; type?: string; createdAt?: string; status?: string; visibility?: string; stats?: any; metrics?: any; url?: string; thumbnailUrl?: string; };
+const unwrap = (value: any): any[] => Array.isArray(value) ? value : Array.isArray(value?.data) ? value.data : Array.isArray(value?.posts) ? value.posts : [];
+const number = (value: any) => Number.isFinite(Number(value)) ? Number(value) : 0;
+const compact = (value: number) => new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
 
 export const CreatorDashboard = () => {
     const { t } = useTranslation();
@@ -26,235 +19,100 @@ export const CreatorDashboard = () => {
     const { theme } = useTheme();
     const isDark = theme === 'dark';
     const navigate = useNavigate();
+    const userId = String((user as any)?.id || (user as any)?._id || '');
     const [activeTab, setActiveTab] = useState('overview');
     const [showCreationModal, setShowCreationModal] = useState(false);
+    const [posts, setPosts] = useState<ContentItem[]>([]);
+    const [videos, setVideos] = useState<ContentItem[]>([]);
+    const [followers, setFollowers] = useState(0);
+    const [unread, setUnread] = useState(0);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [search, setSearch] = useState('');
 
-    // --- ANALYTICS DATA (Internationalized labels) ---
-    const ANALYTICS_SUMMARY = [
-        { label: t('creator.stats.totalViews', 'Total Views'), value: '1.2M', change: '+12.5%', isUp: true },
-        { label: t('creator.stats.watchTime', 'Watch Time (hrs)'), value: '45.2K', change: '+8.3%', isUp: true },
-        { label: t('creator.stats.followers', 'Followers'), value: '45.6K', change: '+1.2K', isUp: true },
-        { label: t('creator.stats.estRevenue', 'Est. Revenue'), value: '$2,450.00', change: '-2.1%', isUp: false },
-    ];
+    const load = useCallback(async () => {
+        if (!userId) return;
+        setLoading(true); setError('');
+        const results = await Promise.allSettled([
+            api.get('/posts/by/user/' + encodeURIComponent(userId)),
+            api.get('/videos', { params: { creatorId: userId, limit: 30 } }),
+            api.get('/follows/' + encodeURIComponent(userId) + '/follow-stats'),
+            api.get('/notifications/unread-count'),
+        ]);
+        const failed: string[] = [];
+        if (results[0].status === 'fulfilled') setPosts(unwrap(results[0].value.data)); else failed.push('posts');
+        if (results[1].status === 'fulfilled') setVideos(unwrap(results[1].value.data)); else failed.push('videos');
+        if (results[2].status === 'fulfilled') {
+            const d = results[2].value.data?.data || results[2].value.data || {};
+            setFollowers(number(d.followersCount ?? d.followers ?? d.totalFollowers));
+        } else failed.push('audience');
+        if (results[3].status === 'fulfilled') setUnread(number(results[3].value.data?.count)); else failed.push('notifications');
+        if (failed.length === 4) setError('Creator data could not be loaded. Please retry.');
+        else if (failed.length) setError('Some live metrics are temporarily unavailable: ' + failed.join(', ') + '.');
+        setLoading(false);
+    }, [userId]);
 
-    const RECENT_CONTENT = [
-        { id: 1, title: 'My Journey to Space 🚀', type: t('common.video', 'Video'), date: t('common.times.2h_ago', '2 hours ago'), views: '12.5K', revenue: '$45.20', status: t('common.published', 'Published') },
-        { id: 2, title: 'Top 10 Coding Tips', type: t('common.reel', 'Reel'), date: t('common.times.yesterday', 'Yesterday'), views: '145K', revenue: '$12.00', status: t('common.published', 'Published') },
-        { id: 3, title: 'React vs Vue 2026', type: t('common.post', 'Post'), date: t('common.times.2d_ago', '2 days ago'), views: '8.2K', revenue: '-', status: t('common.published', 'Published') },
-        { id: 4, title: 'Live Stream Setup', type: t('common.video', 'Video'), date: t('common.times.draft', 'Draft'), views: '-', revenue: '-', status: t('common.status.draft', 'Draft') },
-    ];
+    useEffect(() => { void load(); }, [load]);
+    const content = useMemo(() => [
+        ...posts.map(p => ({ ...p, _kind: p.type === 'reel' ? 'Reel' : p.type === 'video' ? 'Video post' : 'Post', _views: number(p.stats?.views), _comments: number(p.stats?.comments) })),
+        ...videos.map(v => ({ ...v, _kind: v.type === 'reel' ? 'Reel' : v.type === 'live' ? 'Live' : 'Video', _views: number(v.metrics?.views), _comments: number(v.metrics?.comments) })),
+    ].filter(item => !search || (item.title || item.content || '').toLowerCase().includes(search.toLowerCase()))
+      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()), [posts, videos, search]);
+    const totalViews = content.reduce((sum, item) => sum + item._views, 0);
+    const totalComments = content.reduce((sum, item) => sum + item._comments, 0);
+    const totalLikes = content.reduce((sum, item) => sum + number(item.stats?.likes ?? item.metrics?.likes), 0);
+    const card = isDark ? 'bg-[#1e293b] border-gray-800 text-white' : 'bg-white border-slate-100 text-slate-900';
+    const muted = isDark ? 'text-gray-400' : 'text-slate-500';
+    const tabs = [
+        ['overview', LayoutDashboard, 'Overview'], ['content', Video, 'Content'], ['analytics', BarChart2, 'Analytics'],
+        ['monetization', DollarSign, 'Monetization'], ['audience', Users, 'Audience'], ['settings', Settings, 'Settings'],
+    ] as const;
 
-    const renderSidebarItem = (id: string, icon: any, label: string) => (
-        <button
-            onClick={() => setActiveTab(id)}
-            className={`w-full md:w-full min-w-0 justify-center md:justify-start flex items-center gap-1.5 md:gap-3 px-1.5 sm:px-3 md:px-4 py-2 md:py-3 rounded-lg transition-colors ${activeTab === id
-                ? 'bg-blue-600 text-white shadow-lg'
-                : `${isDark ? 'text-gray-400 hover:bg-gray-800 hover:text-white' : 'text-slate-500 hover:bg-blue-50 hover:text-blue-600'}`
-                }`}
-        >
-            {icon}
-            <span className="font-medium text-[11px] sm:text-xs md:text-base truncate">{label}</span>
-        </button>
-    );
-
-    return (
-        <PageWrapper className="flex flex-col md:flex-row w-full h-[100dvh] min-h-0 overflow-hidden">
-
-            {/* SIDEBAR */}
-            <div className={`w-full md:w-64 max-h-[42dvh] md:max-h-none md:h-full ${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-200'} border-b md:border-b-0 md:border-r flex flex-col shrink-0`}>
-                <div className="px-3 py-2 md:p-6 flex items-center gap-2 cursor-pointer" onClick={() => navigate('/home')}>
-                    <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center font-bold text-xl text-white">F</div>
-                    <span className={`text-xl font-bold tracking-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.studio', 'Creator Studio')}</span>
-                </div>
-
-                <nav className="grid grid-cols-3 md:flex md:flex-col gap-1.5 md:gap-2 px-2 md:px-4 py-2 md:py-4 min-w-0">
-                    {renderSidebarItem('overview', <LayoutDashboard size={20} />, t('creator.tabs.overview', 'Overview'))}
-                    {renderSidebarItem('content', <Video size={20} />, t('creator.tabs.content', 'Content'))}
-                    {renderSidebarItem('analytics', <BarChart2 size={20} />, t('creator.tabs.analytics', 'Analytics'))}
-                    {renderSidebarItem('monetization', <DollarSign size={20} />, t('creator.tabs.monetization', 'Monetization'))}
-                    {renderSidebarItem('audience', <Users size={20} />, t('creator.tabs.audience', 'Audience'))}
-                    {renderSidebarItem('settings', <Settings size={20} />, t('common.settings', 'Settings'))}
-                </nav>
-
-                <div className={`hidden md:block p-4 border-t ${isDark ? 'border-gray-800' : 'border-slate-200'}`}>
-                    <div className={`flex items-center gap-3 p-2 rounded-lg ${isDark ? 'bg-gray-800/50' : 'bg-slate-50'}`}>
-                        <img src={user?.avatarUrl || 'https://i.pravatar.cc/150'} className="w-10 h-10 rounded-full bg-gray-700" alt="Avatar" />
-                        <div className="overflow-hidden">
-                            <div className={`font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>{user?.username || t('common.creator', 'Creator')}</div>
-                            <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>{t('creator.level2', 'Level 2 Verified')}</div>
-                        </div>
-                    </div>
-                </div>
+    return <PageWrapper className="flex min-h-[100dvh] w-full flex-col md:flex-row overflow-hidden">
+        <aside className={`w-full shrink-0 border-b md:w-64 md:border-b-0 md:border-r ${card}`}>
+            <div className="flex cursor-pointer items-center gap-2 px-4 py-4" onClick={() => navigate('/home')}>
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-xl font-bold text-white">F</div>
+                <span className="text-xl font-bold">Creator Studio</span>
             </div>
-
-            {/* MAIN CONTENT */}
-            <div className="flex-1 min-w-0 min-h-0 w-full flex flex-col overflow-hidden">
-
-                {/* TOP HEADER */}
-                <header className={`min-h-16 shrink-0 border-b ${isDark ? 'border-gray-800 bg-[#1e293b]/50' : 'border-slate-200 bg-white/50'} backdrop-blur-md flex flex-wrap items-center justify-between gap-3 px-3 py-3 md:px-8`}>
-                    <h1 className={`text-xl font-bold capitalize ${isDark ? 'text-white' : 'text-slate-900'}`}>{t(`creator.tabs.${activeTab}`, activeTab)}</h1>
-                    <div className="flex items-center gap-2 md:gap-4 min-w-0 flex-wrap">
-                        <div className="relative">
-                            <input
-                                className={`${isDark ? 'bg-gray-800 text-white' : 'bg-slate-100 text-slate-900'} border-none rounded-full py-2 pl-10 pr-4 text-sm focus:ring-2 focus:ring-blue-500 w-40 sm:w-56 md:w-64 max-w-full transitioning-colors`}
-                                placeholder={t('common.searchContent', 'Search content...')}
-                            />
-                            <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
-                        </div>
-                        <button className={`relative ${isDark ? 'bg-gray-800 text-white hover:bg-gray-700' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'} p-2 rounded-full`}>
-                            <Bell size={20} />
-                            <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white dark:border-[#1e293b]"></span>
-                        </button>
-                        <button
-                            onClick={() => setShowCreationModal(true)}
-                            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-full font-bold flex items-center gap-2 text-sm shadow-lg shadow-blue-900/20"
-                        >
-                            <Plus size={18} /> {t('common.create', 'Create')}
-                        </button>
-                    </div>
-                </header>
-
-                {/* SCROLLABLE AREA */}
-                <main className="flex-1 min-h-0 min-w-0 w-full overflow-auto overflow-x-hidden p-3 sm:p-4 md:p-8 remove-scrollbar">
-
-                    {/* OVERVIEW TAB CONTENT */}
-                    {activeTab === 'overview' && (
-                        <div className="space-y-5 md:space-y-8 w-full max-w-7xl mx-auto min-w-0">
-
-                            {/* Stats Grid */}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-6 min-w-0">
-                                {ANALYTICS_SUMMARY.map((stat, i) => (
-                                    <div key={i} className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} p-6 rounded-2xl border hover:shadow-lg transition-all`}>
-                                        <div className={`${isDark ? 'text-gray-400' : 'text-slate-500'} text-sm font-medium mb-1`}>{stat.label}</div>
-                                        <div className={`text-3xl font-bold mb-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>{stat.value}</div>
-                                        <div className={`text-xs font-bold inline-flex items-center gap-1 ${stat.isUp ? 'text-green-500' : 'text-red-500'}`}>
-                                            {stat.isUp ? <TrendingUp size={14} /> : <TrendingUp size={14} className="rotate-180" />}
-                                            {stat.change} {t('creator.stats.vsLast28', 'vs last 28 days')}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-
-                            {/* Main Chart Section (Simulated) */}
-                            <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 md:gap-6 min-w-0">
-                                <div className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} lg:col-span-2 p-6 rounded-2xl border h-[300px] flex flex-col shadow-sm`}>
-                                    <div className="flex items-center justify-between mb-6">
-                                        <h3 className={`font-bold text-lg ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.perfOverTime', 'Performance Over Time')}</h3>
-                                        <select className={`${isDark ? 'bg-gray-800 text-white' : 'bg-slate-50 text-slate-700'} text-xs border-none rounded p-1`}><option>{t('common.last28Days', 'Last 28 Days')}</option></select>
-                                    </div>
-                                    <div className="flex-1 flex items-end justify-between gap-2 px-2">
-                                        {[40, 65, 45, 80, 55, 90, 70, 85, 60, 75, 50, 95].map((h, i) => (
-                                            <motion.div
-                                                key={i}
-                                                className={`w-full ${isDark ? 'bg-blue-600/20 hover:bg-blue-500' : 'bg-blue-100 hover:bg-blue-400'} rounded-t transition-colors relative group`}
-                                                initial={{ height: 0 }}
-                                                animate={{ height: `${h}%` }}
-                                            >
-                                                <div className={`absolute -top-8 left-1/2 -translate-x-1/2 ${isDark ? 'bg-gray-900 text-white' : 'bg-slate-800 text-white'} text-xs px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap`}>
-                                                    {h * 1000} {t('video.views', 'Views')}
-                                                </div>
-                                            </motion.div>
-                                        ))}
-                                    </div>
-                                    <div className={`flex justify-between mt-2 text-xs ${isDark ? 'text-gray-500' : 'text-slate-400'}`}>
-                                        <span>Jan 1</span>
-                                        <span>Jan 14</span>
-                                        <span>Jan 28</span>
-                                    </div>
-                                </div>
-
-                                <div className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} p-6 rounded-2xl border shadow-sm`}>
-                                    <h3 className={`font-bold text-lg mb-4 ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.latestComments', 'Latest Comments')}</h3>
-                                    <div className="space-y-4">
-                                        {[1, 2, 3].map(i => (
-                                            <div key={i} className="flex gap-3 text-sm">
-                                                <div className={`w-8 h-8 rounded-full ${isDark ? 'bg-gray-700' : 'bg-slate-200'} shrink-0`} />
-                                                <div>
-                                                    <div className={`font-bold flex items-center gap-2 ${isDark ? 'text-white' : 'text-slate-900'}`}>User {i} <span className={`${isDark ? 'text-gray-500' : 'text-slate-400'} font-normal text-xs`}>2h ago</span></div>
-                                                    <p className={`${isDark ? 'text-gray-400' : 'text-slate-600'} line-clamp-2`}>{t('creator.mockComment', 'Great video! Really helped me understand the topic better. Keep it up!')}</p>
-                                                </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                    <button className="w-full mt-4 text-blue-500 text-sm font-bold hover:underline">{t('common.viewAll', 'View All')}</button>
-                                </div>
-                            </div>
-
-                            {/* Recent Content Table */}
-                            <div className={`${isDark ? 'bg-[#1e293b] border-gray-800' : 'bg-white border-slate-100'} rounded-2xl border overflow-x-auto shadow-sm`}>
-                                <div className={`p-6 border-b ${isDark ? 'border-gray-800' : 'border-slate-100'} flex justify-between items-center`}>
-                                    <h3 className={`font-bold text-lg ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('creator.recentContent', 'Recent Content')}</h3>
-                                    <button className="text-blue-500 text-sm hover:underline font-bold">{t('creator.gotoContentMgr', 'Go to Content Manager')}</button>
-                                </div>
-                                <table className="w-full min-w-[680px] text-left text-sm">
-                                    <thead className={`${isDark ? 'bg-gray-800/50 text-gray-400' : 'bg-slate-50 text-slate-500'} uppercase text-xs font-black`}>
-                                        <tr>
-                                            <th className="px-6 py-4">{t('common.content', 'Content')}</th>
-                                            <th className="px-6 py-4">{t('common.type', 'Type')}</th>
-                                            <th className="px-6 py-4">{t('common.date', 'Date')}</th>
-                                            <th className="px-6 py-4">{t('video.views', 'Views')}</th>
-                                            <th className="px-6 py-4">{t('common.revenue', 'Revenue')}</th>
-                                            <th className="px-6 py-4 text-right">{t('common.status', 'Status')}</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody className={`divide-y ${isDark ? 'divide-gray-800' : 'divide-slate-100'}`}>
-                                        {RECENT_CONTENT.map(item => (
-                                            <tr key={item.id} className={`${isDark ? 'hover:bg-gray-800/30' : 'hover:bg-slate-50/50'} transition-colors`}>
-                                                <td className="px-6 py-4 font-bold flex items-center gap-3">
-                                                    <div className={`w-16 h-9 ${isDark ? 'bg-gray-700' : 'bg-slate-200'} rounded overflow-hidden relative shadow-inner`}>
-                                                        <div className="absolute inset-0 flex items-center justify-center text-gray-500 text-[10px] font-black uppercase">Thumb</div>
-                                                    </div>
-                                                    <span className={isDark ? 'text-white' : 'text-slate-900'}>{item.title}</span>
-                                                </td>
-                                                <td className={`px-6 py-4 ${isDark ? 'text-gray-400' : 'text-slate-500'} font-medium`}>{item.type}</td>
-                                                <td className={`px-6 py-4 ${isDark ? 'text-gray-400' : 'text-slate-500'}`}>{item.date}</td>
-                                                <td className={`px-6 py-4 font-black ${isDark ? 'text-white' : 'text-slate-700'}`}>{item.views}</td>
-                                                <td className={`px-6 py-4 font-black ${isDark ? 'text-green-500' : 'text-green-600'}`}>{item.revenue}</td>
-                                                <td className="px-6 py-4 text-right">
-                                                    <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${item.status === t('common.published', 'Published')
-                                                        ? 'bg-green-500/10 text-green-500 border border-green-500/20'
-                                                        : `${isDark ? 'bg-gray-700 text-gray-400' : 'bg-slate-100 text-slate-500 border border-slate-200'}`
-                                                        }`}>
-                                                        {item.status}
-                                                    </span>
-                                                </td>
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    )}
-
-                    {activeTab === 'monetization' && (
-                        <div className="flex flex-col items-center justify-center h-full text-center space-y-4">
-                            <DollarSign size={64} className="text-green-500" />
-                            <h2 className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>{t('monetization.hubTitle', 'Monetization Hub')}</h2>
-                            <p className={`${isDark ? 'text-gray-400' : 'text-slate-500'} max-w-md`}>{t('monetization.hubDesc', 'Manage your ad revenue, sponsorships, and payouts. You are estimated to earn {{earnings}} today.', { earnings: '$124.50' })}</p>
-                            <div className="grid grid-cols-2 gap-4 w-full max-w-lg mt-8">
-                                <div className={`${isDark ? 'bg-[#1e293b] border-gray-800 text-white hover:border-blue-500' : 'bg-white border-slate-200 text-slate-800 hover:border-blue-500'} p-6 rounded-xl border cursor-pointer transition-all font-bold`}>{t('monetization.adsSettings', 'Ads Settings')}</div>
-                                <div className={`${isDark ? 'bg-[#1e293b] border-gray-800 text-white hover:border-blue-500' : 'bg-white border-slate-200 text-slate-800 hover:border-blue-500'} p-6 rounded-xl border cursor-pointer transition-all font-bold`}>{t('monetization.payoutMethods', 'Payout Methods')}</div>
-                                <div className={`${isDark ? 'bg-[#1e293b] border-gray-800 text-white hover:border-blue-500' : 'bg-white border-slate-200 text-slate-800 hover:border-blue-500'} p-6 rounded-xl border cursor-pointer transition-all font-bold`}>{t('monetization.sponsorships', 'Sponsorships')}</div>
-                                <div className={`${isDark ? 'bg-[#1e293b] border-gray-800 text-white hover:border-blue-500' : 'bg-white border-slate-200 text-slate-800 hover:border-blue-500'} p-6 rounded-xl border cursor-pointer transition-all font-bold`}>{t('monetization.taxInfo', 'Tax Info')}</div>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Placeholder for other tabs */}
-                    {(activeTab !== 'overview' && activeTab !== 'monetization') && (
-                        <div className="flex flex-col items-center justify-center h-full text-gray-500">
-                            <AlertCircle size={48} className="mb-4" />
-                            <p>{t('common.underConstruction', { module: activeTab, defaultValue: `Module ${activeTab} is under construction.` })}</p>
-                        </div>
-                    )}
-
-                </main>
-            </div>
-
-            <CreatorCreationModal
-                isOpen={showCreationModal}
-                onClose={() => setShowCreationModal(false)}
-            />
-        </PageWrapper>
-    );
+            <nav className="grid grid-cols-3 gap-2 p-3 md:flex md:flex-col">
+                {tabs.map(([id, Icon, label]) => <button key={id} onClick={() => setActiveTab(id)} className={`flex min-w-0 items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold md:justify-start md:px-4 md:text-sm ${activeTab === id ? 'bg-blue-600 text-white' : muted}`}><Icon size={18}/><span>{label}</span></button>)}
+            </nav>
+        </aside>
+        <section className="flex min-w-0 flex-1 flex-col">
+            <header className={`flex flex-wrap items-center justify-between gap-3 border-b px-4 py-4 md:px-8 ${card}`}>
+                <h1 className="text-xl font-bold capitalize">{activeTab}</h1>
+                <div className="flex flex-wrap items-center gap-2">
+                    <label className="relative"><Search className="absolute left-3 top-2.5 text-gray-400" size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search your content" className="w-44 rounded-full bg-slate-100 py-2 pl-9 pr-3 text-sm text-slate-900 dark:bg-slate-800 dark:text-white"/></label>
+                    <button onClick={() => navigate('/notifications')} className={`relative rounded-full p-2 ${muted}`} aria-label="Notifications"><Bell size={20}/>{unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1.5 text-[10px] text-white">{unread > 99 ? '99+' : unread}</span>}</button>
+                    <button onClick={() => setShowCreationModal(true)} className="flex items-center gap-2 rounded-full bg-blue-600 px-4 py-2 text-sm font-bold text-white"><Plus size={18}/>Create</button>
+                    <button onClick={() => void load()} className={`rounded-full p-2 ${muted}`} aria-label="Refresh"><RefreshCw size={18}/></button>
+                </div>
+            </header>
+            <main className="w-full flex-1 space-y-5 overflow-auto p-3 sm:p-5 md:p-8">
+                {error && <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><AlertCircle size={18}/>{error}</div>}
+                {loading ? <div className={`rounded-2xl border p-8 text-center ${card}`}>Loading live Creator Studio data…</div> : <>
+                    {(activeTab === 'overview' || activeTab === 'analytics') && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                        {[
+                            ['Published content', compact(content.length), 'Posts, reels and videos'],
+                            ['Total views', compact(totalViews), 'Recorded views on your content'],
+                            ['Followers', compact(followers), 'Current audience count'],
+                            ['Engagement', compact(totalLikes + totalComments), 'Likes and comments recorded'],
+                        ].map(([label, value, note]) => <div key={label} className={`rounded-2xl border p-5 ${card}`}><p className={`text-sm ${muted}`}>{label}</p><p className="mt-2 text-3xl font-bold">{value}</p><p className={`mt-2 text-xs ${muted}`}>{note}</p></div>)}
+                    </div>}
+                    {activeTab === 'overview' && <div className={`rounded-2xl border p-5 ${card}`}><div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold">Recent content</h2><button onClick={() => setActiveTab('content')} className="text-sm font-semibold text-blue-500">View all</button></div><ContentTable items={content.slice(0, 8)} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>}
+                    {activeTab === 'content' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-4 text-lg font-bold">Your published content</h2><ContentTable items={content} muted={muted} onDelete={async id => { await api.delete('/posts/' + id).catch(() => api.delete('/videos/' + id)); await load(); }}/></div>}
+                    {activeTab === 'analytics' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="mb-2 text-lg font-bold">Analytics</h2><p className={muted}>These totals are calculated from the view, like and comment counters currently stored against your published posts and videos. Historical daily trend and watch-duration tracking are not exposed by the current API, so no estimated chart or invented watch-time value is shown.</p></div>}
+                    {activeTab === 'audience' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Audience</h2><p className="mt-3 text-3xl font-bold">{compact(followers)}</p><p className={muted}>Current followers from FemoSpace follow records.</p></div>}
+                    {activeTab === 'monetization' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Monetization</h2><p className={`mt-2 ${muted}`}>Open the live monetization dashboard to review eligibility, balances and payout records.</p><button onClick={() => navigate('/monetization')} className="mt-4 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white">Open Monetization</button></div>}
+                    {activeTab === 'settings' && <div className={`rounded-2xl border p-5 ${card}`}><h2 className="text-lg font-bold">Creator settings</h2><p className={`mt-2 ${muted}`}>Manage your account settings and profile preferences.</p><button onClick={() => navigate('/settings')} className="mt-4 rounded-xl bg-blue-600 px-4 py-2 font-semibold text-white">Open Settings</button></div>}
+                </>}
+            </main>
+        </section>
+        <CreatorCreationModal isOpen={showCreationModal} onClose={() => setShowCreationModal(false)} onSuccess={() => { void load(); setShowCreationModal(false); }}/>
+    </PageWrapper>;
 };
+
+function ContentTable({ items, muted, onDelete }: { items: any[]; muted: string; onDelete: (id: string) => Promise<void> }) {
+    if (!items.length) return <p className={`py-8 text-center text-sm ${muted}`}>No published content found for this account.</p>;
+    return <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className={muted}><tr><th className="py-3">Content</th><th>Type</th><th>Published</th><th>Views</th><th>Comments</th><th></th></tr></thead><tbody>{items.map(item => <tr key={item._id} className="border-t border-slate-100/70 dark:border-slate-700"><td className="max-w-[260px] py-3 font-semibold"><span className="block truncate">{item.title || item.content || 'Untitled content'}</span></td><td>{item._kind}</td><td>{item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—'}</td><td>{compact(item._views)}</td><td>{compact(item._comments)}</td><td><button title="Delete content" onClick={() => { if (window.confirm('Delete this content? This cannot be undone.')) void onDelete(item._id); }} className="rounded-lg p-2 text-red-500"><Trash2 size={16}/></button></td></tr>)}</tbody></table></div>;
+}
