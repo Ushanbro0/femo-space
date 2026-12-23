@@ -2,6 +2,7 @@ import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
 import { UsersModule } from './users/users.module';
+import { CreatorStudioModule } from './creator-studio/creator-studio.module';
 import { AuthModule } from './auth/auth.module';
 import { LegalModule } from './legal/legal.module';
 import { FeedModule } from './feed/feed.module';
@@ -45,6 +46,7 @@ import { I18nService } from './common/services/i18n.service';
       inject: [ConfigService],
     }),
     UsersModule,
+    CreatorStudioModule,
     AuthModule,
     LegalModule,
     FeedModule,
