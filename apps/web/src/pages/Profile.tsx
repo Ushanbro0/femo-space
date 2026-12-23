@@ -185,7 +185,7 @@ export const Profile: React.FC = () => {
                 // Load the owner's complete video library once, then split it into Reels and Videos
                 // in this profile only. The main Videos tab is intentionally not changed.
                 try {
-                    const videosResponse = await api.get(`/videos?creatorId=${encodeURIComponent(String(ownerId))}`);
+                    const videosResponse = await api.get('/videos', { params: { creatorId: String(ownerId), page: 1, limit: 30 } });
                     const unwrapRows = (value: any, depth = 0): any[] => {
                         if (depth > 5 || value == null) return [];
                         if (Array.isArray(value)) return value;
@@ -200,12 +200,12 @@ export const Profile: React.FC = () => {
                     const rows = unwrapRows(videosResponse?.data);
                     const ownerKey = String(ownerId || '');
                     const ownerVideos = rows.map((item: any) => {
-                        const creator = item.creatorId?._id || item.creatorId || item.creator?._id || item.creator?.id;
-                        const mediaUrl = item.videoUrl || item.url || item.mediaUrl || item.fileUrl || '';
+                        const creator = item.creatorId?._id || item.creatorId || item.creator?._id || item.creator?.id || item.creatorId?.id;
+                        const mediaUrl = item.videoUrl || item.url || item.mediaUrl || item.fileUrl || item.media?.url || item.media?.src || '';
                         const thumbnail = item.thumbnailUrl || item.thumbnail || '';
                         return {
                             ...item,
-                            type: String(item.type || item.mediaType || '').toLowerCase(),
+                            type: String(item.type || item.mediaType || (/\.(mp4|webm|mov|m4v)(\?|$)/i.test(mediaUrl) ? 'video' : '')).toLowerCase(),
                             videoUrl: typeof mediaUrl === 'string' ? resolveProfileVideoUrl(mediaUrl) : '',
                             thumbnailUrl: typeof thumbnail === 'string' ? resolveProfileVideoUrl(thumbnail) : '',
                             _creatorKey: String(creator || item.ownerId?._id || item.ownerId || ''),
