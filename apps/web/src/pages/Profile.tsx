@@ -198,13 +198,24 @@ export const Profile: React.FC = () => {
                         return [];
                     };
                     const rows = unwrapRows(videosResponse?.data);
-                    const ownerVideos = rows.filter((item: any) => {
+                    const ownerKey = String(ownerId || '');
+                    const ownerVideos = rows.map((item: any) => {
                         const creator = item.creatorId?._id || item.creatorId || item.creator?._id || item.creator?.id;
-                        return String(creator || '') === String(ownerId)
-                            && !item.isLive
-                            && typeof (item.videoUrl || item.url) === 'string'
-                            && Boolean(item.videoUrl || item.url);
-                    });
+                        const mediaUrl = item.videoUrl || item.url || item.mediaUrl || item.fileUrl || '';
+                        const thumbnail = item.thumbnailUrl || item.thumbnail || '';
+                        return {
+                            ...item,
+                            type: String(item.type || item.mediaType || '').toLowerCase(),
+                            videoUrl: typeof mediaUrl === 'string' ? resolveProfileVideoUrl(mediaUrl) : '',
+                            thumbnailUrl: typeof thumbnail === 'string' ? resolveProfileVideoUrl(thumbnail) : '',
+                            _creatorKey: String(creator || item.ownerId?._id || item.ownerId || ''),
+                        };
+                    }).filter((item: any) =>
+                        (item._creatorKey === ownerKey || String(item.ownerId?._id || item.ownerId || '') === ownerKey)
+                        && !item.isLive
+                        && ['video', 'reel'].includes(item.type)
+                        && Boolean(item.videoUrl)
+                    ).map(({ _creatorKey, ...item }: any) => item);
                     setProfileVideos(ownerVideos);
                 } catch (videoError) {
                     console.error('Failed to load profile Reels/Videos:', videoError);
@@ -642,7 +653,7 @@ export const Profile: React.FC = () => {
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                                 {profileVideos.filter((item: any) => item.type === 'reel' && !item.isLive && (item.videoUrl || item.url)).length ? profileVideos.filter((item: any) => item.type === 'reel' && !item.isLive && (item.videoUrl || item.url)).map((item: any) => (
                                     <button key={item._id} onClick={() => navigate(`/videos?video=${encodeURIComponent(item._id)}&tab=reels`)} className="relative aspect-[9/16] rounded-xl overflow-hidden bg-black text-left">
-                                        <video src={item.videoUrl || item.url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                                        <video src={resolveProfileVideoUrl(item.videoUrl || item.url)} poster={item.thumbnailUrl || undefined} muted playsInline preload="metadata" className="w-full h-full object-cover" />
                                         <span className="absolute bottom-2 left-2 right-2 text-white text-xs font-bold drop-shadow truncate">{item.title || 'Reel'}</span>
                                     </button>
                                 )) : <div className={styles.gridPlaceholder + ' col-span-full'}><p>No reels yet</p></div>}
