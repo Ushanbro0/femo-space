@@ -53,7 +53,7 @@ export class PostsService {
             if (mentionedIds.length) await this.notificationsService.createMany([...new Set(mentionedIds)].map((id: string) => ({
                 userId: id, type: 'mention', category: 'social', title: 'You were mentioned',
                 message: `${senderName} mentioned you in a post.`, senderId: userId, senderName, senderUsername: user.username,
-                senderAvatarUrl: user.profile?.avatarUrl || user.avatarUrl, entityType: contentType, entityId: savedPost._id.toString(),
+                senderAvatarUrl: user.profile?.avatarUrl || '', entityType: contentType, entityId: savedPost._id.toString(),
             })));
         }
         return savedPost;
