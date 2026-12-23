@@ -589,7 +589,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                                 {name}
                             </Link>
                             {(owner?.isVip || creator?.isVip || creator?.vip || creatorOwner?.isVip || creatorOwner?.vip) && <UserBadge type="vip" size={16} />}
-                            {(owner?.isCreatorCertified || creator?.isCreatorCertified || creator?.creatorCertified || creatorOwner?.isCreatorCertified || creatorOwner?.creatorCertified) && <UserBadge type="creator" size={16} />}
+                            {(owner?.isCreatorCertified || creator?.isCreatorCertified || creator?.creatorCertified || creatorOwner?.isCreatorCertified || creatorOwner?.creatorCertified || creator?.ownerIsCreatorCertified) && <UserBadge type="creator" size={16} />}
                             {(owner?.verified || creatorOwner?.verified) && <CheckCircle size={14} className="text-blue-500 fill-blue-500 text-white" />}
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium">
@@ -631,17 +631,19 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     const renderMedia = () => {
         // Support current, legacy and nested upload shapes returned by the API.
         const source = Array.isArray(post?.media) ? post.media
-            : post?.media ? [post.media] : [];
+            : post?.media ? [post.media]
+                : Array.isArray(post?.attachments) ? post.attachments
+                    : Array.isArray(post?.files) ? post.files : [];
         const candidates = [...source];
-        const postLevelUrl = post?.videoUrl || post?.mediaUrl || post?.imageUrl || post?.url;
+        const postLevelUrl = post?.videoUrl || post?.mediaUrl || post?.imageUrl || post?.url || post?.attachmentUrl;
         if (postLevelUrl) candidates.push({ url: postLevelUrl, type: post?.type || post?.mediaType || '' });
         if (post?.thumbnailUrl && !candidates.length) candidates.push({ url: post.thumbnailUrl, type: 'image' });
 
         const normalizedMedia = candidates.map((item: any) => {
             const nested = item?.media || item?.file || item?.asset || item;
             const mediaItem = typeof nested === 'string' ? { url: nested } : (nested || {});
-            const rawUrl = mediaItem.url || mediaItem.src || mediaItem.fileUrl || mediaItem.mediaUrl || mediaItem.location || mediaItem.path || item?.url || item?.src || '';
-            const rawType = String(mediaItem.type || mediaItem.mediaType || mediaItem.mimetype || mediaItem.mimeType || item?.type || item?.mediaType || post?.mediaType || '').toLowerCase();
+            const rawUrl = mediaItem.url || mediaItem.src || mediaItem.fileUrl || mediaItem.mediaUrl || mediaItem.location || mediaItem.path || item?.url || item?.src || item?.fileUrl || item?.mediaUrl || item?.attachmentUrl || '';
+            const rawType = String(mediaItem.type || mediaItem.mediaType || mediaItem.mimetype || mediaItem.mimeType || item?.type || item?.mediaType || item?.mimeType || post?.mediaType || '').toLowerCase();
             const apiBase = API_BASE_URL.replace(/\/$/, '');
             const url = typeof rawUrl === 'string' && rawUrl
                 ? rawUrl.startsWith('/') ? apiBase + rawUrl
