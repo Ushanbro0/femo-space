@@ -36,7 +36,7 @@ export const CreatorEntityPage = () => {
     try{
       const [space,content]=await Promise.all([
         api.get('/creator-studio/entity/'+encodeURIComponent(id)),
-        api.get('/posts/by/page/'+encodeURIComponent(id)).catch(()=>null)
+        api.get('/posts/by/'+encodeURIComponent(space.data?.type||'page')+'/'+encodeURIComponent(id)).catch(()=>null)
       ]);
       if(!active)return;
       setEntity(space.data);
