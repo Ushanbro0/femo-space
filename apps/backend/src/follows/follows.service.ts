@@ -35,7 +35,7 @@ export class FollowsService {
         await this.notificationsService.createNotification({
           userId: followingId, type: 'follow', category: 'social', title: 'New follower',
           message: `${senderName} started following you.`, senderId: followerId, senderName,
-          senderUsername: follower?.username, senderAvatarUrl: follower?.profile?.avatarUrl || follower?.avatarUrl, priority: 'medium',
+          senderUsername: follower?.username, senderAvatarUrl: follower?.profile?.avatarUrl || '', priority: 'medium',
         });
       }
     }
