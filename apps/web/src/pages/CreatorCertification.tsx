@@ -57,17 +57,29 @@ export const CreatorCertification: React.FC = () => {
     const handleApply = async (e: React.FormEvent) => {
         e.preventDefault();
 
+        const reason = formData.reason.trim();
+        const portfolioLinks = formData.portfolioLinks.map(link => link.trim()).filter(Boolean);
+        if (reason.length < 10) {
+            alert('Please explain why you should be certified in at least 10 characters.');
+            return;
+        }
+        if (portfolioLinks.length < 1) {
+            alert('Please add at least one portfolio or social media link.');
+            return;
+        }
         setSubmitting(true);
         try {
             const finalMobileNumber = formData.phoneCountryCode + formData.mobileNumber.replace(/\s+/g, '');
             const selected = accounts.find((a: any) => String(a._id) === selectedAccountId);
+            const { phoneCountryCode, ...applicationFields } = formData;
             await creatorService.apply({
-                ...formData,
+                ...applicationFields,
+                reason,
                 accountId: selectedAccountId,
                 creatorAccountName: selectedAccountId === 'profile' ? (formData.creatorAccountName || user?.username || 'Personal Profile') : selected?.name,
                 accountType: selectedAccountId === 'profile' ? 'account' : selected?.type,
                 mobileNumber: finalMobileNumber,
-                portfolioLinks: formData.portfolioLinks.filter(l => l)
+                portfolioLinks
             });
             alert('Application submitted successfully! Our team will review it soon.');
             fetchApplication();
@@ -265,7 +277,7 @@ export const CreatorCertification: React.FC = () => {
                                 <textarea
                                     required
                                     rows={4}
-                                    placeholder="Tell us about your work and presence on social media"
+                                    placeholder="Tell us about your work and presence on social media (at least 10 characters)"
                                     value={formData.reason}
                                     onChange={e => setFormData(prev => ({ ...prev, reason: e.target.value }))}
                                     className="w-full p-4 bg-white dark:bg-[#1e293b] border border-gray-100 dark:border-gray-800 rounded-2xl shadow-sm focus:ring-2 focus:ring-blue-500 outline-none transition-all dark:text-white resize-none"
