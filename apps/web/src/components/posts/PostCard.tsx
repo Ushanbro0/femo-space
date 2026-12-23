@@ -629,67 +629,63 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
     };
 
     const renderMedia = () => {
-        if (!post.media || post.media.length === 0) return null;
+        // Support current, legacy and nested upload shapes returned by the API.
+        const source = Array.isArray(post?.media) ? post.media
+            : post?.media ? [post.media] : [];
+        const candidates = [...source];
+        const postLevelUrl = post?.videoUrl || post?.mediaUrl || post?.imageUrl || post?.url;
+        if (postLevelUrl) candidates.push({ url: postLevelUrl, type: post?.type || post?.mediaType || '' });
+        if (post?.thumbnailUrl && !candidates.length) candidates.push({ url: post.thumbnailUrl, type: 'image' });
 
-        // Normalize legacy and current media records so older uploads render too.
-        const normalizedMedia = post.media.map((item: any) => {
-            const mediaItem = typeof item === 'string' ? { url: item } : (item?.media || item?.file || item || {});
-            const rawUrl = typeof mediaItem === 'string' ? mediaItem : (mediaItem?.url || mediaItem?.src || mediaItem?.fileUrl || mediaItem?.mediaUrl || mediaItem?.location || '');
-            const rawType = typeof item === 'string' ? '' : String(mediaItem?.type || mediaItem?.mediaType || mediaItem?.mimetype || mediaItem?.mimeType || item?.type || '').toLowerCase();
+        const normalizedMedia = candidates.map((item: any) => {
+            const nested = item?.media || item?.file || item?.asset || item;
+            const mediaItem = typeof nested === 'string' ? { url: nested } : (nested || {});
+            const rawUrl = mediaItem.url || mediaItem.src || mediaItem.fileUrl || mediaItem.mediaUrl || mediaItem.location || mediaItem.path || item?.url || item?.src || '';
+            const rawType = String(mediaItem.type || mediaItem.mediaType || mediaItem.mimetype || mediaItem.mimeType || item?.type || item?.mediaType || post?.mediaType || '').toLowerCase();
             const apiBase = API_BASE_URL.replace(/\/$/, '');
-            const url = rawUrl
+            const url = typeof rawUrl === 'string' && rawUrl
                 ? rawUrl.startsWith('/') ? apiBase + rawUrl
                     : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(rawUrl) ? apiBase + rawUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
                         : rawUrl
                 : '';
-            const type = rawType.startsWith('image/') || ['image', 'photo', 'picture'].includes(rawType) ? 'image'
+            const inferred = rawType.startsWith('image/') || ['image', 'photo', 'picture'].includes(rawType) ? 'image'
                 : rawType.startsWith('video/') || ['video', 'reel'].includes(rawType) ? 'video'
-                    : (!rawType && /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(url) ? 'image' : (!rawType && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url) ? 'video' : rawType));
-            return { ...((typeof item === 'object' && item) || {}), url, type };
+                    : /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(url) ? 'image'
+                        : /\.(mp4|webm|mov|m4v|mkv|ogv|3gp)(\?|$)/i.test(url) ? 'video'
+                            : ['video', 'reel'].includes(String(post?.type || '').toLowerCase()) ? 'video' : rawType;
+            return { ...((typeof item === 'object' && item) || {}), ...mediaItem, url, type: inferred };
         }).filter((item: any) => Boolean(item.url));
-        const imageMedia = normalizedMedia.filter((m: any) => m.type === 'image' || (!m.type && /\.(jpe?g|png|gif|webp|avif)(\?|$)/i.test(m.url)));
-        const videoMedia = normalizedMedia.filter((m: any) => m.type === 'video' || (!m.type && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(m.url)));
-        const liveMedia = videoMedia.filter((m: any) => m.metadata?.liveStreamId);
-        const regularVideoMedia = videoMedia.filter((m: any) => !m.metadata?.liveStreamId);
+
+        const imageMedia = normalizedMedia.filter((m: any) => m.type === 'image');
+        const videoMedia = normalizedMedia.filter((m: any) => m.type === 'video');
+        const liveMedia = videoMedia.filter((m: any) => m.metadata?.liveStreamId || m.liveStreamId);
+        const regularVideoMedia = videoMedia.filter((m: any) => !m.metadata?.liveStreamId && !m.liveStreamId);
         const imageUrls = imageMedia.map((m: any) => m.url);
 
+        if (!normalizedMedia.length) return null;
         return (
             <div className="mt-3 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-black/20">
-                {/* Videos */}
                 {liveMedia.map((m: any, i: number) => (
-                    <LiveStreamPlayer key={'live-' + i} streamId={m.metadata.liveStreamId} title={post.content || 'Live Stream'} />
+                    <LiveStreamPlayer key={'live-' + i} streamId={m.metadata?.liveStreamId || m.liveStreamId} title={post.content || 'Live Stream'} />
                 ))}
                 {regularVideoMedia.map((m: any, i: number) => (
-                    <InlineVideo key={'v-' + i} src={m.url} videoId={m.videoId || m.metadata?.videoId} postId={post._id} onOpen={() => navigate('/videos?video=' + encodeURIComponent(m.videoId || m.metadata?.videoId || '') + '&tab=' + (m.type === 'reel' ? 'reels' : 'videos'))} />
+                    <InlineVideo key={'v-' + i} src={m.url} videoId={m.videoId || m.metadata?.videoId} postId={post._id}
+                        onOpen={() => navigate('/videos?video=' + encodeURIComponent(m.videoId || m.metadata?.videoId || '') + '&tab=' + (String(post?.type).toLowerCase() === 'reel' ? 'reels' : 'videos'))} />
                 ))}
-
-                {/* Images — clickable for lightbox */}
                 {imageUrls.length > 0 && (
-                    <div className={`grid gap-0.5 ${imageUrls.length === 1 ? 'grid-cols-1' : imageUrls.length === 2 ? 'grid-cols-2' : 'grid-cols-2'}`}>
+                    <div className={`grid gap-0.5 ${imageUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2'}`}>
                         {imageUrls.slice(0, 4).map((url: string, i: number) => {
                             const isLast = i === 3 && imageUrls.length > 4;
                             return (
-                                <div
-                                    key={i}
-                                    className="relative group cursor-zoom-in overflow-hidden"
+                                <div key={i} className="relative group cursor-zoom-in overflow-hidden"
                                     style={{ aspectRatio: imageUrls.length === 1 ? 'auto' : '1 / 1' }}
-                                    onClick={() => openLightbox(imageUrls, i)}
-                                >
-                                    <img
-                                        src={url}
-                                        alt="Post content"
-                                        className={`w-full h-full ${imageUrls.length === 1 ? 'max-h-[600px] object-contain' : 'object-cover'} transition-transform duration-300 group-hover:scale-105`}
-                                    />
-                                    {/* Hover overlay */}
+                                    onClick={() => openLightbox(imageUrls, i)}>
+                                    <img src={url} alt="Post content"
+                                        className={`w-full h-full ${imageUrls.length === 1 ? 'max-h-[600px] object-contain' : 'object-cover'} transition-transform duration-300 group-hover:scale-105`} />
                                     <div className="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-all flex items-center justify-center">
                                         <ZoomIn size={24} className="text-white opacity-0 group-hover:opacity-100 transition-opacity drop-shadow-lg" />
                                     </div>
-                                    {/* +N overlay for 4th image */}
-                                    {isLast && (
-                                        <div className="absolute inset-0 bg-black/60 flex items-center justify-center">
-                                            <span className="text-white text-2xl font-black">+{imageUrls.length - 4}</span>
-                                        </div>
-                                    )}
+                                    {isLast && <div className="absolute inset-0 bg-black/60 flex items-center justify-center"><span className="text-white text-2xl font-black">+{imageUrls.length - 4}</span></div>}
                                 </div>
                             );
                         })}
