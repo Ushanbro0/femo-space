@@ -139,46 +139,66 @@ export const Videos = () => {
             const response = await fetch(`${API_BASE_URL}${endpoint}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            if (response.ok) {
-                const payload = await response.json();
-                const rows = Array.isArray(payload) ? payload : (Array.isArray(payload?.data) ? payload.data : []);
-                setVideos(rows.map((row: any) => {
-                    const creatorRow = row.creator || (row.creatorId && typeof row.creatorId === 'object' ? row.creatorId : {});
-                    const profile = creatorRow.profile || {};
-                    const mediaUrl = row.videoUrl || row.url || row.mediaUrl || '';
-                    const metrics = row.metrics || {};
-                    return {
-                        ...row,
-                        videoUrl: mediaUrl
-                            ? mediaUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + mediaUrl
-                                : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(mediaUrl) ? API_BASE_URL.replace(/\/$/, '') + mediaUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
-                                    : mediaUrl
-                            : '',
-                        thumbnailUrl: row.thumbnailUrl
-                            ? row.thumbnailUrl.startsWith('/') ? API_BASE_URL.replace(/\/$/, '') + row.thumbnailUrl
-                                : /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(row.thumbnailUrl) ? API_BASE_URL.replace(/\/$/, '') + row.thumbnailUrl.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '')
-                                    : row.thumbnailUrl
-                            : '',
-                        creator: {
-                            _id: creatorRow._id || row.creatorId || '',
-                            username: creatorRow.username || 'femo-user',
-                            firstName: creatorRow.firstName || profile.firstName || '',
-                            lastName: creatorRow.lastName || profile.lastName || '',
-                            avatarUrl: creatorRow.avatarUrl || profile.avatarUrl || '',
-                            isVerified: creatorRow.isVerified || creatorRow.verified || false,
-                            isVip: Boolean(creatorRow.isVip),
-                            isCreatorCertified: Boolean(creatorRow.isCreatorCertified),
-                        },
-                        likes: Array.isArray(row.likes) ? row.likes : [],
-                        commentsCount: Number(row.commentsCount ?? metrics.comments ?? 0),
-                        sharesCount: Number(row.sharesCount ?? metrics.shares ?? 0),
-                        views: Number(row.views ?? metrics.views ?? 0),
-                        isLive: Boolean(row.isLive),
-                    };
-                }).filter((row: Video) => row.type === (type === 'reels' ? 'reel' : type === 'videos' ? 'video' : 'live') && (Boolean(row.videoUrl) || row.isLive)));
-            }
+            if (!response.ok) throw new Error(`Video request failed (${response.status})`);
+            const payload = await response.json();
+            const unwrapRows = (value: any, depth = 0): any[] => {
+                if (depth > 8 || value == null) return [];
+                if (Array.isArray(value)) return value;
+                for (const key of ['data', 'videos', 'items', 'results', 'records', 'docs']) {
+                    if (Array.isArray(value[key])) return value[key];
+                }
+                for (const key of ['data', 'result', 'payload']) {
+                    if (value[key] && typeof value[key] === 'object') {
+                        const nested = unwrapRows(value[key], depth + 1);
+                        if (nested.length) return nested;
+                    }
+                }
+                return [];
+            };
+            const rows = unwrapRows(payload);
+            const resolveMediaUrl = (value: any) => {
+                if (typeof value !== 'string' || !value) return '';
+                const base = API_BASE_URL.replace(/\/$/, '');
+                if (value.startsWith('/')) return base + value;
+                if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(value)) {
+                    return base + value.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '');
+                }
+                return value;
+            };
+            const expectedType = type === 'reels' ? 'reel' : type === 'videos' ? 'video' : 'live';
+            const normalized = rows.map((row: any) => {
+                const creatorRow = row.creator || (row.creatorId && typeof row.creatorId === 'object' ? row.creatorId : {});
+                const profile = creatorRow.profile || {};
+                const mediaUrl = row.videoUrl || row.url || row.mediaUrl || row.fileUrl || '';
+                const metrics = row.metrics || {};
+                return {
+                    ...row,
+                    type: String(row.type || row.mediaType || '').toLowerCase(),
+                    videoUrl: resolveMediaUrl(mediaUrl),
+                    thumbnailUrl: resolveMediaUrl(row.thumbnailUrl || row.thumbnail || ''),
+                    creator: {
+                        _id: creatorRow._id || row.creatorId || '',
+                        username: creatorRow.username || 'femo-user',
+                        firstName: creatorRow.firstName || profile.firstName || '',
+                        lastName: creatorRow.lastName || profile.lastName || '',
+                        avatarUrl: creatorRow.avatarUrl || profile.avatarUrl || '',
+                        isVerified: Boolean(creatorRow.isVerified || creatorRow.verified),
+                        isVip: Boolean(creatorRow.isVip),
+                        isCreatorCertified: Boolean(creatorRow.isCreatorCertified),
+                    },
+                    likes: Array.isArray(row.likes) ? row.likes.map((id: any) => String(id?._id || id)) : [],
+                    commentsCount: Number(row.commentsCount ?? metrics.comments ?? 0),
+                    sharesCount: Number(row.sharesCount ?? metrics.shares ?? 0),
+                    views: Number(row.views ?? metrics.views ?? 0),
+                    isLive: Boolean(row.isLive),
+                };
+            });
+            setVideos(normalized.filter((row: Video) =>
+                row.type === expectedType && (Boolean(row.videoUrl) || row.isLive)
+            ));
         } catch (err) {
             console.error('Fetch videos error:', err);
+            setVideos([]);
         } finally {
             setLoading(false);
         }
