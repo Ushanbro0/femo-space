@@ -34,10 +34,8 @@ export const CreatorEntityPage = () => {
   };
   useEffect(()=>{let active=true;(async()=>{
     try{
-      const [space,content]=await Promise.all([
-        api.get('/creator-studio/entity/'+encodeURIComponent(id)),
-        api.get('/posts/by/'+encodeURIComponent(space.data?.type||'page')+'/'+encodeURIComponent(id)).catch(()=>null)
-      ]);
+      const space = await api.get('/creator-studio/entity/'+encodeURIComponent(id));
+      const content = await api.get('/posts/by/'+encodeURIComponent(space.data?.type||'page')+'/'+encodeURIComponent(id)).catch(()=>null);
       if(!active)return;
       setEntity(space.data);
       const postData=content?.data;
