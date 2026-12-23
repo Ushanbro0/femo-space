@@ -22,9 +22,10 @@ export class CreatorService {
         if (accountId === 'profile' && user.isCreatorCertified) {
             throw new BadRequestException('You are already a certified creator');
         }
+        const accountFilter = accountId === 'profile' ? { $or: [{ accountId: 'profile' }, { accountId: { $exists: false } }] } : { accountId };
         const existingApplication = await this.creatorApplicationModel.findOne({
             userId: new Types.ObjectId(userId),
-            accountId,
+            ...accountFilter,
             status: 'pending',
         });
         if (existingApplication) throw new BadRequestException('You already have a pending application for this account');
@@ -58,7 +59,8 @@ export class CreatorService {
     }
 
     async getMyApplication(userId: string, accountId = 'profile'): Promise<CreatorApplicationDocument | null> {
-        return this.creatorApplicationModel.findOne({ userId: new Types.ObjectId(userId), accountId })
+        const accountFilter = accountId === 'profile' ? { $or: [{ accountId: 'profile' }, { accountId: { $exists: false } }] } : { accountId };
+        return this.creatorApplicationModel.findOne({ userId: new Types.ObjectId(userId), ...accountFilter })
             .sort({ createdAt: -1 }).exec();
     }
 
