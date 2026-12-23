@@ -186,7 +186,7 @@ export const Videos = () => {
                         avatarUrl: creatorRow.avatarUrl || profile.avatarUrl || '',
                         isVerified: Boolean(creatorRow.isVerified || creatorRow.verified),
                         isVip: Boolean(creatorRow.isVip),
-                        isCreatorCertified: Boolean(creatorRow.isCreatorCertified),
+                        isCreatorCertified: Boolean(creatorRow.isCreatorCertified || row.ownerIsCreatorCertified || row.creatorEntity?.isCreatorCertified),
                     },
                     likes: Array.isArray(row.likes) ? row.likes.map((id: any) => String(id?._id || id)) : [],
                     commentsCount: Number(row.commentsCount ?? metrics.comments ?? 0),
