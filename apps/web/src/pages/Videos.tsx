@@ -72,7 +72,7 @@ export const Videos = () => {
     const { t } = useTranslation();
     const location = useLocation();
     const navigate = useNavigate();
-    const { user, token } = useAuth();
+    const { user, token, authReady } = useAuth();
     const [activeTab, setActiveTab] = useState<'reels' | 'videos' | 'live'>('reels');
     const [videos, setVideos] = useState<Video[]>([]);
     const [loading, setLoading] = useState(true);
@@ -119,7 +119,7 @@ export const Videos = () => {
         if (requestedTab === 'videos' || requestedTab === 'reels' || requestedTab === 'live') setActiveTab(requestedTab);
     }, [location.search]);
 
-    useEffect(() => { fetchVideos(activeTab); }, [activeTab]);
+    useEffect(() => { if (authReady) void fetchVideos(activeTab); }, [activeTab, authReady, token]);
 
     // Open the exact feed video after navigation to /videos?video=<id>.
     useEffect(() => {
@@ -133,14 +133,16 @@ export const Videos = () => {
     }, [videos, location.search]);
 
     const fetchVideos = async (type: string) => {
+        // Wait until AuthProvider has restored the stored session. A request sent
+        // before token hydration can receive 401 and leave the tab permanently empty.
+        if (!authReady) return;
         setLoading(true);
         try {
-            const endpoint = type === 'reels' ? '/videos/reels' : type === 'videos' ? '/videos?type=video' : '/videos/live';
-            const response = await fetch(`${API_BASE_URL}${endpoint}`, {
-                headers: { 'Authorization': `Bearer ${token}` }
+            const endpoint = type === 'reels' ? '/videos/reels' : type === 'videos' ? '/videos' : '/videos/live';
+            const response = await api.get(endpoint, {
+                params: type === 'videos' ? { type: 'video' } : undefined,
             });
-            if (!response.ok) throw new Error(`Video request failed (${response.status})`);
-            const payload = await response.json();
+            const payload = response.data;
             const unwrapRows = (value: any, depth = 0): any[] => {
                 if (depth > 8 || value == null) return [];
                 if (Array.isArray(value)) return value;
@@ -193,9 +195,10 @@ export const Videos = () => {
                     isLive: Boolean(row.isLive),
                 };
             });
-            setVideos(normalized.filter((row: Video) =>
+            const visibleRows = normalized.filter((row: Video) =>
                 row.type === expectedType && (Boolean(row.videoUrl) || row.isLive)
-            ));
+            );
+            setVideos(visibleRows);
         } catch (err) {
             console.error('Fetch videos error:', err);
             setVideos([]);
