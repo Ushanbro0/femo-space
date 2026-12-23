@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 
 type Status = 'pending' | 'approved' | 'rejected';
+type CreatorSpace = { _id: string; name: string; type: string; slug?: string; description?: string; bio?: string; avatarUrl?: string; visibility?: string; status?: string; createdAt?: string; ownerId?: any; members?: any[]; stats?: any; socialLinks?: Record<string,string>; verified?: boolean; };
 type Application = {
   _id: string; userId?: any; accountId?: string; fullName?: string; reason?: string;
   portfolioLinks?: string[]; femoEmailOrId?: string; mobileNumber?: string;
@@ -18,7 +19,7 @@ const avatar = (user: any) => user?.profile?.avatarUrl || user?.avatarUrl || '';
 const kindOf = (app: Application) => String(app.accountType || 'account').toLowerCase();
 
 export const CreatorEconomy: React.FC = () => {
-  const [items, setItems] = useState<Application[]>([]);
+  const [items, setItems] = useState<Application[]>([]);\n  const [spaces, setSpaces] = useState<CreatorSpace[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -35,13 +36,19 @@ export const CreatorEconomy: React.FC = () => {
     try {
       const token = adminAuthService.getToken();
       if (!token) throw new Error('Your Admin session has expired. Please sign in again.');
-      const response = await fetch(API_BASE_URL + '/creator/admin/applications', {
-        headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload?.message || 'Could not load creator certification applications.');
-      const rows = unwrap(payload);
-      setItems(Array.isArray(rows) ? rows : []);
+      const headers = { Authorization: 'Bearer ' + token, Accept: 'application/json' };
+      const [applicationsResponse, spacesResponse] = await Promise.all([
+        fetch(API_BASE_URL + '/creator/admin/applications', { headers }),
+        fetch(API_BASE_URL + '/creator-studio/admin/entities', { headers }),
+      ]);
+      const applicationsPayload = await applicationsResponse.json().catch(() => ({}));
+      const spacesPayload = await spacesResponse.json().catch(() => ({}));
+      if (!applicationsResponse.ok) throw new Error(applicationsPayload?.message || 'Could not load creator certification applications.');
+      if (!spacesResponse.ok) throw new Error(spacesPayload?.message || 'Could not load creator pages, groups and channels.');
+      const applicationRows = unwrap(applicationsPayload);
+      const spaceRows = unwrap(spacesPayload);
+      setItems(Array.isArray(applicationRows) ? applicationRows : []);
+      setSpaces(Array.isArray(spaceRows) ? spaceRows : []);
     } catch (e: any) {
       setError(e?.message || 'Unable to load Creator Economy data.');
     } finally {
@@ -59,14 +66,18 @@ export const CreatorEconomy: React.FC = () => {
   }), [items]);
 
   const filtered = useMemo(() => items.filter(item => {
-    const kind = kindOf(item);
-    const tabMatch = tab === 'applications' || (tab === 'pages' && kind === 'page') || (tab === 'groups' && kind === 'group') || (tab === 'channels' && kind === 'channel');
     const statusMatch = status === 'all' || item.status === status;
     const user = item.userId || {};
     const needle = query.trim().toLowerCase();
     const searchMatch = !needle || [item.fullName, item.creatorAccountName, item.femoEmailOrId, item.mobileNumber, user.username, user.femoMail, user.femoId, user.email, displayName(user)].some(v => String(v ?? '').toLowerCase().includes(needle));
-    return tabMatch && statusMatch && searchMatch;
-  }), [items, tab, status, query]);
+    return statusMatch && searchMatch;
+  }), [items, status, query]);
+  const filteredSpaces = useMemo(() => spaces.filter(space => {
+    if (space.type !== tab) return false;
+    const owner = space.ownerId || {};
+    const needle = query.trim().toLowerCase();
+    return !needle || [space.name, space.slug, space.description, owner.username, owner.femoMail, owner.femoId, owner.email, displayName(owner)].some(v => String(v ?? '').toLowerCase().includes(needle));
+  }), [spaces, tab, query]);
 
   const review = async (item: Application, action: 'approve' | 'reject') => {
     if (action === 'reject' && !rejectReason.trim()) return;
@@ -100,7 +111,7 @@ export const CreatorEconomy: React.FC = () => {
     </div>
 
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-      {[['Total applications',counts.all,'text-blue-300'],['Pending review',counts.pending,'text-amber-300'],['Approved',counts.approved,'text-emerald-300'],['Rejected',counts.rejected,'text-rose-300']].map(([label,value,color])=><div key={String(label)} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p><p className={'mt-2 text-2xl font-black '+color}>{value}</p></div>)}
+      {[['Certification applications',counts.all,'text-blue-300'],['Creator spaces',spaces.length,'text-violet-300'],['Approved',counts.approved,'text-emerald-300'],['Pending review',counts.pending,'text-amber-300']].map(([label,value,color])=><div key={String(label)} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{label}</p><p className={'mt-2 text-2xl font-black '+color}>{value}</p></div>)}
     </div>
 
     <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-3 sm:p-4">
@@ -112,16 +123,7 @@ export const CreatorEconomy: React.FC = () => {
     </div>
 
     {error&&<div role="alert" className="flex items-start gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200"><AlertCircle size={17} className="mt-0.5 shrink-0"/>{error}</div>}
-    {loading?<div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-sm text-slate-400">Loading creator applications…</div>:filtered.length===0?<div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center"><p className="font-bold text-slate-300">No matching creator records</p><p className="mt-1 text-xs text-slate-500">Records appear here after users submit Creator Certification applications.</p></div>:<div className="grid gap-3">
-      {filtered.map(item=>{const user=item.userId||{};return <article key={item._id} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 items-center gap-3">{avatar(user)?<img src={avatar(user)} alt="" className="h-12 w-12 rounded-2xl object-cover"/>:<div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-800 text-slate-400"><UserRound/></div>}<div className="min-w-0"><p className="truncate font-bold text-white">{item.creatorAccountName||'Creator account'}</p><p className="mt-0.5 truncate text-xs text-slate-400">{displayName(user)} · @{user.username||'unknown'}</p><p className="mt-1 truncate text-[10px] text-slate-500">Femo ID: {user.femoId??'—'} · {item.accountType||'account'}</p></div></div>
-          <div className="flex flex-wrap items-center gap-2"><span className={'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-black uppercase '+(item.status==='pending'?'bg-amber-500/10 text-amber-300':item.status==='approved'?'bg-emerald-500/10 text-emerald-300':'bg-rose-500/10 text-rose-300')}>{item.status==='pending'?<Clock3 size={12}/>:item.status==='approved'?<CheckCircle2 size={12}/>:<XCircle size={12}/>} {item.status}</span><button onClick={()=>{setSelected(item);setRejectReason(item.rejectionReason||'');}} className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-300 hover:bg-blue-500/20">View details</button></div>
-        </div>
-      </article>;})}
-    </div>}
-
-    {selected&&<div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={()=>setSelected(null)}><section role="dialog" aria-modal="true" aria-label="Creator application details" onClick={e=>e.stopPropagation()} className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-700 bg-[#0b1425] p-5 shadow-2xl sm:p-7">
+    {loading?<div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center text-sm text-slate-400">Loading creator records…</div>:tab==='applications'?(filtered.length===0?<div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center"><p className="font-bold text-slate-300">No matching certification applications</p><p className="mt-1 text-xs text-slate-500">User submissions will appear here for review.</p></div>:<div className="grid gap-3">{filtered.map(item=>{const user=item.userId||{};return <article key={item._id} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5"><div className="flex flex-col gap-4 sm:flex-row sm:items-center"><div className="flex min-w-0 flex-1 items-center gap-3">{avatar(user)?<img src={avatar(user)} alt="" className="h-12 w-12 rounded-2xl object-cover"/>:<div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-800 text-slate-400"><UserRound/></div>}<div className="min-w-0"><p className="truncate font-bold text-white">{item.creatorAccountName||'Creator account'}</p><p className="mt-0.5 truncate text-xs text-slate-400">{displayName(user)} · @{user.username||'unknown'}</p><p className="mt-1 truncate text-[10px] text-slate-500">Femo ID: {user.femoId??'—'} · {item.accountType||'account'}</p></div></div><div className="flex flex-wrap items-center gap-2"><span className={'inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[10px] font-black uppercase '+(item.status==='pending'?'bg-amber-500/10 text-amber-300':item.status==='approved'?'bg-emerald-500/10 text-emerald-300':'bg-rose-500/10 text-rose-300')}>{item.status==='pending'?<Clock3 size={12}/>:item.status==='approved'?<CheckCircle2 size={12}/>:<XCircle size={12}/>} {item.status}</span><button onClick={()=>{setSelected(item);setRejectReason(item.rejectionReason||'');}} className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-300 hover:bg-blue-500/20">View details</button></div></div></article>;})}</div>):(filteredSpaces.length===0?<div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-12 text-center"><p className="font-bold text-slate-300">No {tab} found</p><p className="mt-1 text-xs text-slate-500">Created {tab} will appear here with owner profile and account details.</p></div>:<div className="grid gap-3">{filteredSpaces.map(space=>{const owner=space.ownerId||{};const count=space.type==='channel'?(space.stats?.subscribersCount??space.members?.filter((m:any)=>m.status==='active'&&m.role==='subscriber').length??0):space.type==='group'?(space.stats?.membersCount??space.members?.filter((m:any)=>m.status==='active').length??0):(space.stats?.followersCount??space.members?.filter((m:any)=>m.status==='active'&&m.role!=='owner'&&m.role!=='admin').length??0);return <article key={space._id} className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4 sm:p-5"><div className="flex flex-col gap-4 sm:flex-row"><div className="flex min-w-0 flex-1 gap-3">{space.avatarUrl?<img src={space.avatarUrl} alt="" className="h-14 w-14 rounded-2xl object-cover"/>:<div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800"><Layout/></div>}<div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-white">{space.name}</h3>{space.verified&&<ShieldCheck size={15} className="text-blue-400"/>}<span className="rounded-full bg-slate-800 px-2 py-1 text-[9px] font-black uppercase text-slate-400">{space.visibility||'public'}</span></div><p className="mt-1 text-xs text-slate-400">{space.description||space.bio||'No description provided.'}</p><div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[10px] text-slate-500"><span>/{space.slug||space._id}</span><span>{count} {space.type==='channel'?'subscribers':space.type==='group'?'members':'followers'}</span><span>Created {space.createdAt?new Date(space.createdAt).toLocaleDateString():'—'}</span><span>{space.status||'active'}</span></div></div></div><div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-slate-950/60 p-3 sm:min-w-56">{avatar(owner)?<img src={avatar(owner)} alt="" className="h-10 w-10 rounded-full object-cover"/>:<div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-800"><UserRound size={16}/></div>}<div className="min-w-0"><p className="truncate text-xs font-bold text-white">{displayName(owner)}</p><p className="truncate text-[10px] text-slate-500">@{owner.username||'unknown'} · Femo ID {owner.femoId??'—'}</p><p className="truncate text-[10px] text-slate-500">{owner.femoMail||owner.email||''}</p></div></div></div><div className="mt-3 flex flex-wrap gap-2">{Object.entries(space.socialLinks||{}).filter(([,v])=>!!v).map(([k,v])=><a key={k} href={String(v)} target="_blank" rel="noreferrer" className="rounded-lg border border-slate-700 px-2.5 py-1 text-[10px] text-blue-300">{k}</a>)}</div></article>;})}</div>)}{selected&&<div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-3 backdrop-blur-sm" onClick={()=>setSelected(null)}><section role="dialog" aria-modal="true" aria-label="Creator application details" onClick={e=>e.stopPropagation()} className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-slate-700 bg-[#0b1425] p-5 shadow-2xl sm:p-7">
       <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-widest text-blue-400">Certification review</p><h2 className="mt-1 text-xl font-black text-white">{selected.creatorAccountName||'Creator account'}</h2></div><button onClick={()=>setSelected(null)} className="rounded-xl bg-slate-800 px-3 py-2 text-xs font-bold text-slate-300">Close</button></div>
       <div className="mt-5 flex items-center gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-3">{avatar(selected.userId)?<img src={avatar(selected.userId)} alt="" className="h-14 w-14 rounded-2xl object-cover"/>:<div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-800"><UserRound/></div>}<div className="min-w-0"><p className="font-bold text-white">{displayName(selected.userId)}</p><p className="text-xs text-slate-400">@{selected.userId?.username||'unknown'} · Femo ID {selected.userId?.femoId??'—'}</p><p className="text-xs text-slate-500">{selected.userId?.femoMail||selected.userId?.email||''}</p></div><ShieldCheck className="ml-auto shrink-0 text-blue-400"/></div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2">{[['Applicant name',selected.fullName],['Account type',selected.accountType],['Femo email / ID',selected.femoEmailOrId],['Mobile number',selected.mobileNumber],['Created on',selected.creationDate?new Date(selected.creationDate).toLocaleDateString():'—'],['Current status',selected.currentStatus],['Application submitted',selected.createdAt?new Date(selected.createdAt).toLocaleString():'—'],['Review status',selected.status]].map(([k,v])=><div key={String(k)} className="rounded-xl border border-slate-800 bg-slate-900/60 p-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">{k}</p><p className="mt-1 break-words text-sm font-semibold text-slate-200">{v||'—'}</p></div>)}</div>
