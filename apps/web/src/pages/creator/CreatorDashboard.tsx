@@ -6,6 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { PageWrapper } from '../../components/common/PageWrapper';
 import { useTheme } from '../../contexts/ThemeContext';
 import { CreatorCreationModal } from '../../components/creator/CreatorCreationModal';
+import { UserBadge } from '../../components/common/UserBadge';
 import api from '../../lib/api';
 
 type ContentItem = { _id: string; postId?: string; title?: string; content?: string; type?: string; createdAt?: string; status?: string; visibility?: string; stats?: any; metrics?: any; url?: string; thumbnailUrl?: string; };
@@ -126,6 +127,17 @@ export const CreatorDashboard = () => {
     const totalComments = content.reduce((sum, item) => sum + item._comments, 0);
     const activeFollowers = selectedAccountId === 'profile' ? followers : number(selectedEntity?.stats?.followersCount ?? (selectedEntity?.members || []).filter((m:any) => m.status === 'active' && (selectedEntity?.type === 'channel' ? m.role === 'subscriber' : selectedEntity?.type === 'group' ? true : m.role !== 'owner' && m.role !== 'admin')).length);
     const totalLikes = content.reduce((sum, item) => sum + number(item.stats?.likes ?? item.metrics?.likes), 0);
+    // Badge status belongs to the currently selected account: the personal profile
+    // uses the authenticated user record, while a Page/Group/Channel uses its own
+    // certification and VIP fields returned by Creator Studio.
+    const selectedAccount = selectedAccountId === 'profile' ? user : selectedEntity;
+    const hasVipBadge = Boolean(selectedAccount?.isVip && (!selectedAccount?.vipExpiresAt || new Date(selectedAccount.vipExpiresAt).getTime() > Date.now()));
+    const hasCreatorBadge = Boolean(selectedAccount?.isCreatorCertified);
+    const activeBadgeLabels = [
+        ...(hasCreatorBadge ? ['Creator Certified'] : []),
+        ...(hasVipBadge ? ['VIP'] : []),
+    ];
+
     const card = isDark ? 'bg-[#1e293b] border-gray-800 text-white' : 'bg-white border-slate-100 text-slate-900';
     const muted = isDark ? 'text-gray-400' : 'text-slate-500';
     const tabs = [
@@ -174,6 +186,15 @@ export const CreatorDashboard = () => {
             <main className="w-full flex-1 space-y-5 overflow-auto p-3 sm:p-5 md:p-8">
                 {error && <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800"><AlertCircle size={18}/>{error}</div>}
                 {loading ? <div className={`rounded-2xl border p-8 text-center ${card}`}>Loading live Creator Studio data…</div> : <>
+                    {activeTab === 'overview' && <div className={`flex flex-wrap items-center gap-3 rounded-2xl border p-4 ${card}`}>
+                        <div className="min-w-0 flex-1">
+                            <p className={`text-sm font-bold ${muted}`}>{selectedAccountId === 'profile' ? 'Personal account badges' : 'Selected account badges'}</p>
+                            <p className={`mt-1 text-xs ${muted}`}>{activeBadgeLabels.length ? 'Active badges on this account' : 'No active badges on this account yet'}</p>
+                        </div>
+                        {hasCreatorBadge && <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300"><UserBadge type="creator" size={22}/> Creator Certified</span>}
+                        {hasVipBadge && <span className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"><UserBadge type="vip" size={22}/> VIP</span>}
+                        {!hasCreatorBadge && !hasVipBadge && <span className={`text-xs ${muted}`}>Badges appear here after Admin approval or successful VIP activation.</span>}
+                    </div>}
                     {selectedAccountId !== 'profile' && selectedEntity && <div className={`flex items-center gap-3 rounded-2xl border p-4 ${card}`}><img src={selectedEntity.avatarUrl || '/icons/PWA_icon.png'} alt="" className="h-12 w-12 rounded-xl object-cover"/><div className="min-w-0"><strong className="block truncate">{selectedEntity.name}</strong><span className={`text-xs ${muted}`}>{selectedEntity.type?.toUpperCase()} · {selectedEntity.visibility} · {activeFollowers.toLocaleString()} {selectedEntity.type==='group'?'members':selectedEntity.type==='channel'?'subscribers':'followers'}</span></div><button onClick={()=>navigate('/creator/entity/'+encodeURIComponent(selectedAccountId))} className="ml-auto rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white">Open Space</button></div>}
                     {entityLoading ? <div className={`rounded-2xl border p-8 text-center ${card}`}>Loading selected account…</div> : <>
                     {(activeTab === 'overview' || activeTab === 'analytics') && <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
