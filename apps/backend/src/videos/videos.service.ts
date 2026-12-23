@@ -263,7 +263,7 @@ export class VideosService implements OnModuleInit {
         return video;
     }
 
-    async like(id: string) {
+    async like(id: string, _userId?: string) {
         return this.videoModel.findByIdAndUpdate(
             id,
             { $inc: { 'metrics.likes': 1 } },
