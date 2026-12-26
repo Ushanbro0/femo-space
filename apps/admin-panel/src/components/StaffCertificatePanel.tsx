@@ -11,7 +11,7 @@ const esc=(v:any)=>String(v??'Not recorded').replace(/[&<>"']/g,c=>({'&':'&amp;'
 const duration=(start:any,end:any)=>{if(!start)return 'Not recorded';const a=new Date(start),b=end?new Date(end):new Date();let months=(b.getFullYear()-a.getFullYear())*12+b.getMonth()-a.getMonth();if(b.getDate()<a.getDate())months--;return Math.max(0,Math.floor(months/12))+' years '+Math.max(0,months%12)+' months';};
 
 export const StaffCertificatePanel:React.FC<{staffId:string}>=({staffId})=>{
- const [open,setOpen]=useState(false),[employee,setEmployee]=useState<Employee|null>(null),[history,setHistory]=useState<Cert[]>([]),[issued,setIssued]=useState<Cert[]>([]);
+ const [open,setOpen]=useState(false),[employee,setEmployee]=useState<Employee|null>(null),[issued,setIssued]=useState<Cert[]>([]);
  const [signedBy,setSignedBy]=useState(''),[body,setBody]=useState(''),[signature,setSignature]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const canvas=useRef<HTMLCanvasElement|null>(null),drawing=useRef(false);
  const api=async(path:string,init:RequestInit={})=>{const r=await fetch(API_BASE_URL+path,{...init,headers:{...authHeaders(),...(init.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.message||'Certificate request failed');return d;};
