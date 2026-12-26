@@ -22,4 +22,3 @@ export const ContactSupportPage: React.FC = () => (
     </div>
   </main>
 );
-};
