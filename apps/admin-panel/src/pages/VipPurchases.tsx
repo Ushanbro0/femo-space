@@ -76,9 +76,9 @@ export const VipPurchases: React.FC = () => {
 
   return <div className="min-w-0 space-y-5">
     <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-      <div className="min-w-0"><div className="flex items-center gap-2"><span className="rounded-xl bg-blue-500/15 p-2 text-blue-300"><CreditCard size={22}/></span><h1 className="text-2xl font-black text-white sm:text-3xl">VIP Payment Reviews</h1></div><p className="mt-2 text-sm text-slate-400">Review, approve and reject VIP payments securely inside FemoSpace Admin.</p></div>
+      <div className="min-w-0"><div className="flex items-center gap-2"><span className="rounded-xl bg-blue-500/15 p-2 text-blue-300"><CreditCard size={22}/></span><h1 className="text-2xl font-black text-white sm:text-3xl">VIP Payment Reviews</h1></div><p className="mt-2 text-sm text-slate-400">Review, approve and reject VIP payments. Manage VIP and Creator badges for Pages, Groups and Channels in Creator Economy.</p></div>
       <div className="flex flex-wrap gap-2">
-        <button onClick={()=>navigate('/payments')} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-bold text-slate-200 hover:border-blue-500"><ArrowLeft size={16}/>Main Payments</button>
+        <button onClick={()=>navigate('/payments')} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm font-bold text-slate-200 hover:border-blue-500"><ArrowLeft size={16}/>Main Payments</button><button onClick={()=>navigate('/creators')} className="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-bold text-amber-200 hover:border-amber-400"><ShieldCheck size={16}/>Creator Economy Badges</button>
         <button onClick={()=>void load(query,status)} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold text-white disabled:opacity-50"><RefreshCw size={16} className={loading?'animate-spin':''}/>Refresh</button>
       </div>
     </div>
