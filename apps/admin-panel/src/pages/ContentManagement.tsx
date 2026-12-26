@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
-import { Search, RefreshCw, Eye, Trash2, EyeOff, CheckCircle2, Heart, MessageSquare, Share2, Bookmark, Flag, X, Save, Play, Image as ImageIcon, Pencil, Calendar, User, AlertTriangle } from 'lucide-react';
+import { Search, RefreshCw, Eye, Trash2, EyeOff, CheckCircle2, Heart, MessageSquare, Share2, Bookmark, Flag, X, Save, Play, Image as ImageIcon, Pencil, Calendar, AlertTriangle } from 'lucide-react';
 
 type Item = any;
 const cls = 'w-full rounded-xl border border-slate-700 bg-slate-900/80 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500';
