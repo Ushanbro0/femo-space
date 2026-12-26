@@ -20,9 +20,9 @@ const categories = [
 ['other','Other',['General inquiry','Feedback','Other support request']]
 ] as const;
 
-export const ContactSupportForm: React.FC = () => {
+export const ContactSupportForm: React.FC<{ standalone?: boolean }> = ({ standalone = false }) => {
  const { user, isAuthenticated } = useAuth();
- const [expanded,setExpanded]=useState(false),[category,setCategory]=useState(''),[subcategory,setSubcategory]=useState(''),[message,setMessage]=useState('');
+ const [expanded,setExpanded]=useState(standalone),[category,setCategory]=useState(''),[subcategory,setSubcategory]=useState(''),[message,setMessage]=useState('');
  const [name,setName]=useState(''),[email,setEmail]=useState(''),[femoId,setFemoId]=useState(''),[femoMail,setFemoMail]=useState('');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[reference,setReference]=useState('');
  const selected=categories.find(x=>x[0]===category), words=message.trim()?message.trim().split(/\s+/u).length:0;
