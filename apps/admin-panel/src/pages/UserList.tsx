@@ -62,6 +62,7 @@ export const UserList: React.FC = () => {
   const [creatorSpaceModeration,setCreatorSpaceModeration] = useState<{entity:CreatorSpace;action:'block'|'suspend'|'restore'|'delete'}|null>(null);
   const [creatorSpaceDuration,setCreatorSpaceDuration] = useState('7');
   const [creatorSpaceReason,setCreatorSpaceReason] = useState('');
+  const [creatorSpaceDeleteConfirm,setCreatorSpaceDeleteConfirm] = useState('');
   const requestVerification = async (userId:string, verificationType:'EMAIL'|'PHONE'|'KYC') => {
     const key = userId + ':' + verificationType;
     setActionState(prev=>({...prev,[key]:'Sending request…'}));
@@ -232,17 +233,17 @@ export const UserList: React.FC = () => {
     finally { setCreatorSpaceSaving(false); }
   };
   const moderateCreatorSpace = async (entity:CreatorSpace,action:'block'|'suspend'|'restore'|'delete') => {
-    if(action==='restore') {
-      if(!window.confirm('Restore this '+entity.type+'?')) return;
-      await submitCreatorSpaceModeration(entity,action,0,'');
-      return;
-    }
     setCreatorSpaceDuration(action==='block'?'7':'1');
     setCreatorSpaceReason('');
+    setCreatorSpaceDeleteConfirm('');
+    setCreatorSpaceActionError('');
     setCreatorSpaceModeration({entity,action});
   };
   const submitCreatorSpaceModeration = async (entity:CreatorSpace,action:'block'|'suspend'|'restore'|'delete',duration:number,reason:string) => {
-    if(action==='delete' && window.prompt('Permanently delete this '+entity.type+'? Type DELETE to confirm.')!=='DELETE') return;
+    if(action==='delete' && creatorSpaceDeleteConfirm!=='DELETE') {
+      setCreatorSpaceActionError('ස්ථිරව මකා දැමීමට DELETE යන වචනය ඇතුළත් කරන්න.');
+      return;
+    }
     setCreatorSpaceActionBusy(true); setCreatorSpaceActionError('');
     try {
       const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+entity._id+'/status',{method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},body:JSON.stringify({action,reason,durationDays:action==='block'?duration:undefined,durationMonths:action==='suspend'?duration:undefined})});
@@ -420,9 +421,13 @@ export const UserList: React.FC = () => {
 
     {creatorSpaceModeration && <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/85 p-3"><div className="w-full max-w-md rounded-2xl border border-violet-500/30 bg-slate-950 p-5">
       <h3 className="text-lg font-black capitalize text-white">{creatorSpaceModeration.action} {creatorSpaceModeration.entity.type}</h3>
-      {creatorSpaceModeration.action!=='delete'&&<label className="mt-4 block text-xs text-slate-300">Duration<select value={creatorSpaceDuration} onChange={e=>setCreatorSpaceDuration(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white">{creatorSpaceModeration.action==='block'?Array.from({length:60},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} day{n===1?'':'s'} (maximum 60 days)</option>):Array.from({length:60},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} month{n===1?'':'s'} (maximum 5 years)</option>)}</select></label>}
-      <label className="mt-3 block text-xs text-slate-300">Reason<textarea value={creatorSpaceReason} onChange={e=>setCreatorSpaceReason(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
-      <div className="mt-4 flex justify-end gap-2"><button onClick={()=>setCreatorSpaceModeration(null)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button><button disabled={creatorSpaceActionBusy} onClick={()=>void submitCreatorSpaceModeration(creatorSpaceModeration.entity,creatorSpaceModeration.action,Number(creatorSpaceDuration),creatorSpaceReason)} className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-bold text-white">{creatorSpaceActionBusy?'Saving…':'Confirm'}</button></div>
+      {creatorSpaceModeration.action==='block'&&<label className="mt-4 block text-xs text-slate-300">Block duration<select value={creatorSpaceDuration} onChange={e=>setCreatorSpaceDuration(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white">{Array.from({length:60},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} day{n===1?'':'s'} (maximum 60 days)</option>)}</select></label>}
+      {creatorSpaceModeration.action==='suspend'&&<label className="mt-4 block text-xs text-slate-300">Suspension duration<select value={creatorSpaceDuration} onChange={e=>setCreatorSpaceDuration(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white">{Array.from({length:60},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} month{n===1?'':'s'} (maximum 5 years)</option>)}</select></label>}
+      {(creatorSpaceModeration.action==='block'||creatorSpaceModeration.action==='suspend')&&<label className="mt-3 block text-xs text-slate-300">Reason<textarea value={creatorSpaceReason} onChange={e=>setCreatorSpaceReason(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>}
+      {creatorSpaceModeration.action==='restore'&&<p className="mt-3 text-sm text-slate-300">මෙම {creatorSpaceModeration.entity.type} නැවත Active තත්ත්වයට පත් කරන්නද? මෙය FemoSpace තුළින්ම සිදු වේ.</p>}
+      {creatorSpaceModeration.action==='delete'&&<><p className="mt-3 text-sm text-red-300">මෙම {creatorSpaceModeration.entity.type} ස්ථිරවම මකා දැමීමට DELETE යන වචනය ඇතුළත් කරන්න.</p><input value={creatorSpaceDeleteConfirm} onChange={e=>setCreatorSpaceDeleteConfirm(e.target.value)} placeholder="Type DELETE" className="mt-2 w-full rounded-lg border border-red-800 bg-slate-900 p-2 text-sm text-white"/></>}
+      {creatorSpaceActionError&&<p className="mt-3 rounded-lg bg-red-950 p-3 text-sm text-red-200">{creatorSpaceActionError}</p>}
+      <div className="mt-4 flex justify-end gap-2"><button onClick={()=>{setCreatorSpaceModeration(null);setCreatorSpaceDeleteConfirm('');setCreatorSpaceActionError('');}} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button><button disabled={creatorSpaceActionBusy||(creatorSpaceModeration.action==='delete'&&creatorSpaceDeleteConfirm!=='DELETE')} onClick={()=>void submitCreatorSpaceModeration(creatorSpaceModeration.entity,creatorSpaceModeration.action,Number(creatorSpaceDuration),creatorSpaceReason)} className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{creatorSpaceActionBusy?'Saving…':creatorSpaceModeration.action==='restore'?'Restore now':creatorSpaceModeration.action==='delete'?'Permanently delete':'Confirm'}</button></div>
     </div></div>}
     {restrictionUser && <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/80 p-3">
       <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-5 shadow-2xl">
