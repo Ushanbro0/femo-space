@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Search, RefreshCw, ShieldCheck, ShieldAlert, Mail, Phone, UserRound, CalendarDays, Pencil, Save, X } from 'lucide-react';
+import { Search, RefreshCw, ShieldCheck, ShieldAlert, Mail, Phone, UserRound, CalendarDays, Pencil, Save, X, Globe, Users, Radio, Ban, Trash2, RotateCcw, Eye } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 import { COUNTRIES } from '../data/countries';
@@ -17,6 +17,8 @@ type AdminUserRow = {
   accountRestriction?: { type?: string; startedAt?: string; expiresAt?: string; reason?: string } | null;
 };
 type Result = { source: string; items: AdminUserRow[]; total: number; page: number; pages: number };
+type CreatorSpacePerson = { _id?: string; username?: string; femoId?: number; femoMail?: string; email?: string; profile?: { firstName?: string; lastName?: string; avatarUrl?: string } };
+type CreatorSpace = { _id: string; type: 'page'|'group'|'channel'; name: string; slug?: string; description?: string; bio?: string; avatarUrl?: string; coverUrl?: string; location?: string; visibility?: string; status?: string; restrictionType?: string; restrictionReason?: string; restrictionStartedAt?: string; restrictionExpiresAt?: string; targetCountries?: string[]; categories?: string[]; socialLinks?: Record<string,string>; createdAt?: string; updatedAt?: string; ownerId?: CreatorSpacePerson|string|null; primaryAdmin?: CreatorSpacePerson|null; admins?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; authors?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; members?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; authorInvites?: Array<{userId:CreatorSpacePerson;status:string;createdAt?:string}>; stats?: Record<string,number>; userRelationship?: string; adminModerationHistory?: Array<{action:string;reason?:string;adminName?:string;createdAt?:string}> };
 const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
 const COUNTRY_NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
 const countryLabel = (code: string) => COUNTRY_NAMES.of(code) || code;
@@ -48,6 +50,13 @@ export const UserList: React.FC = () => {
   const [actionError,setActionError] = useState('');
   const [femoIdUser,setFemoIdUser] = useState<AdminUserRow|null>(null);
   const [femoIdValue,setFemoIdValue] = useState('');
+  const [creatorSpaces,setCreatorSpaces] = useState<CreatorSpace[]>([]);
+  const [creatorSpacesLoading,setCreatorSpacesLoading] = useState(false);
+  const [creatorSpacesError,setCreatorSpacesError] = useState('');
+  const [selectedCreatorSpace,setSelectedCreatorSpace] = useState<CreatorSpace|null>(null);
+  const [creatorSpaceDetailLoading,setCreatorSpaceDetailLoading] = useState(false);
+  const [creatorSpaceActionBusy,setCreatorSpaceActionBusy] = useState(false);
+  const [creatorSpaceActionError,setCreatorSpaceActionError] = useState('');
   const requestVerification = async (userId:string, verificationType:'EMAIL'|'PHONE'|'KYC') => {
     const key = userId + ':' + verificationType;
     setActionState(prev=>({...prev,[key]:'Sending request…'}));
@@ -169,6 +178,44 @@ export const UserList: React.FC = () => {
     finally { setActionBusy(false); }
   };
 
+
+  const loadCreatorSpaces = async (userId:string) => {
+    setCreatorSpacesLoading(true); setCreatorSpacesError('');
+    try {
+      const response=await fetch(API_BASE_URL+'/creator-studio/admin/users/'+userId+'/entities',{headers:{Authorization:'Bearer '+(adminAuthService.getToken()||'')}});
+      const result=await response.json().catch(()=>[]);
+      if(!response.ok) throw new Error(result.message||'Unable to load Pages, Channels and Groups');
+      setCreatorSpaces(Array.isArray(result)?result:[]);
+    } catch(e) { setCreatorSpaces([]); setCreatorSpacesError(e instanceof Error?e.message:'Unable to load creator spaces'); }
+    finally { setCreatorSpacesLoading(false); }
+  };
+  const openCreatorSpace = async (id:string) => {
+    setCreatorSpaceDetailLoading(true); setCreatorSpaceActionError('');
+    try {
+      const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+id,{headers:{Authorization:'Bearer '+(adminAuthService.getToken()||'')}});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message||'Unable to load creator-space details');
+      setSelectedCreatorSpace(result);
+    } catch(e) { setCreatorSpaceActionError(e instanceof Error?e.message:'Unable to load details'); }
+    finally { setCreatorSpaceDetailLoading(false); }
+  };
+  const moderateCreatorSpace = async (entity:CreatorSpace,action:'block'|'suspend'|'restore'|'delete') => {
+    const label=action==='delete'?'permanently delete':action==='restore'?'restore':action;
+    if(action==='delete' && window.prompt('Delete this '+entity.type+' permanently? Type DELETE to confirm.')!=='DELETE') return;
+    if(action!=='delete' && !window.confirm('Confirm '+label+' for '+entity.type+' "'+entity.name+'"?')) return;
+    const reason=action==='block'||action==='suspend'?(window.prompt('Reason for '+action+' (optional):')||''):'';
+    setCreatorSpaceActionBusy(true); setCreatorSpaceActionError('');
+    try {
+      const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+entity._id+'/status',{method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},body:JSON.stringify({action,reason})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message||'Creator-space action failed');
+      if(selectedUser) await loadCreatorSpaces(selectedUser);
+      if(action==='delete') setSelectedCreatorSpace(null);
+      else if(result.entity) setSelectedCreatorSpace(result.entity);
+    } catch(e) { setCreatorSpaceActionError(e instanceof Error?e.message:'Creator-space action failed'); }
+    finally { setCreatorSpaceActionBusy(false); }
+  };
+
   const load = async (q=query) => {
     setLoading(true); setError('');
     try {
@@ -182,6 +229,7 @@ export const UserList: React.FC = () => {
     finally { setLoading(false); }
   };
   useEffect(()=>{const initial=searchParams.get('q')||'';if(initial)setQuery(initial);void load(initial);},[]);
+  useEffect(()=>{if(selectedUser) void loadCreatorSpaces(selectedUser); else {setCreatorSpaces([]);setCreatorSpacesError('');}},[selectedUser]);
   useEffect(()=>{const timer=setTimeout(()=>{void load(query);},300);return()=>clearTimeout(timer);},[query]);
   return <div className="space-y-5 animate-fade-in min-w-0">
     <div><h2 className="text-2xl font-black text-white">Real user records</h2><p className="mt-1 text-sm text-slate-400">Live records from the production MongoDB users and KYC collections. No demo or generated values.</p></div>
@@ -227,6 +275,36 @@ export const UserList: React.FC = () => {
           </div>
           {user.profile?.skills?.length ? <div className="mt-3 flex flex-wrap gap-2">{user.profile.skills.map(skill=><span key={skill} className="rounded-full bg-blue-500/10 px-3 py-1 text-xs text-blue-200">{skill}</span>)}</div>:null}
         </div>}
+
+          <section className="mt-4 rounded-xl border border-violet-500/30 bg-violet-950/15 p-3 sm:p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-bold text-violet-200">Pages · Channels · Groups</h4><p className="mt-1 text-xs text-slate-400">Real creator spaces owned, administered or authored by this user.</p></div><button type="button" onClick={()=>void loadCreatorSpaces(user._id)} className="rounded-lg border border-violet-500/30 bg-slate-900 px-3 py-2 text-xs font-bold text-violet-200">Refresh spaces</button></div>
+            {creatorSpacesLoading&&<p className="text-sm text-slate-400">Loading real creator spaces…</p>}
+            {creatorSpacesError&&<p className="rounded-lg bg-red-950/50 p-3 text-xs text-red-200">{creatorSpacesError}</p>}
+            {!creatorSpacesLoading&&!creatorSpacesError&&creatorSpaces.length===0&&<p className="rounded-lg bg-slate-900 p-3 text-sm text-slate-400">No Pages, Channels or Groups are linked to this user.</p>}
+            <div className="space-y-3">{creatorSpaces.map(space=>{
+              const Icon=space.type==='page'?Globe:space.type==='channel'?Radio:Users;
+              const owner=(space.primaryAdmin||space.ownerId) as CreatorSpacePerson|null;
+              const people=[...(space.admins||[]),...(space.authors||[])];
+              const uniquePeople=people.filter((p,i)=>p.userId&&people.findIndex(x=>String(x.userId?._id)===String(p.userId?._id))===i);
+              return <article key={space._id} className="rounded-xl border border-slate-700 bg-slate-950/80 p-3">
+                <div className="flex items-start gap-3">
+                  <button type="button" onClick={()=>void openCreatorSpace(space._id)} className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-slate-700 bg-slate-800" aria-label={'Open '+space.type+' details'}>{space.avatarUrl?<img src={space.avatarUrl} alt="" className="h-full w-full object-cover"/>:<span className="flex h-full w-full items-center justify-center text-violet-300"><Icon size={22}/></span>}</button>
+                  <div className="min-w-0 flex-1"><button type="button" onClick={()=>void openCreatorSpace(space._id)} className="break-words text-left font-bold text-white hover:text-violet-300 hover:underline">{space.name}</button><p className="mt-0.5 text-xs capitalize text-violet-300">{space.type} · {space.userRelationship||'member'} · {space.status||'active'}</p><p className="mt-1 break-all text-xs text-slate-500">{space.slug||space._id}</p><p className="mt-1 text-[11px] text-slate-500">Created: {date(space.createdAt)}</p></div>
+                  <button type="button" onClick={()=>void openCreatorSpace(space._id)} className="rounded-lg bg-slate-800 p-2 text-slate-300 hover:text-white" title="Open full details"><Eye size={16}/></button>
+                </div>
+                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <div className="rounded-lg bg-slate-900 p-2"><p className="mb-1 text-[10px] font-bold uppercase text-slate-500">Primary admin / owner</p>{owner&&typeof owner==='object'?<button type="button" onClick={()=>owner._id&&window.open('/users?q='+encodeURIComponent(owner.username||String(owner._id)),'_blank','noopener')} className="flex items-center gap-2 text-left text-xs text-slate-200 hover:text-blue-300">{owner.profile?.avatarUrl?<img src={owner.profile.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover"/>:<span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-800"><UserRound size={14}/></span>}<span>{[owner.profile?.firstName,owner.profile?.lastName].filter(Boolean).join(' ')||owner.username||'Unknown'}<span className="block text-[10px] text-slate-500">Femo ID: {owner.femoId??'—'}</span></span></button>:<span className="text-xs text-slate-500">Not available</span>}</div>
+                  <div className="rounded-lg bg-slate-900 p-2"><p className="mb-1 text-[10px] font-bold uppercase text-slate-500">Admins and authors</p>{uniquePeople.length?uniquePeople.map((person,i)=><div key={i} className="mb-1 flex items-center gap-2 text-xs text-slate-300">{person.userId?.profile?.avatarUrl?<img src={person.userId.profile.avatarUrl} alt="" className="h-6 w-6 rounded-full object-cover"/>:<span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-800"><UserRound size={12}/></span>}<span className="min-w-0 truncate">{[person.userId?.profile?.firstName,person.userId?.profile?.lastName].filter(Boolean).join(' ')||person.userId?.username||'Unknown'} <span className="text-slate-500">({person.role})</span></span></div>):<span className="text-xs text-slate-500">No additional admins/authors</span>}</div>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" onClick={()=>void openCreatorSpace(space._id)} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Open full details</button>
+                  {space.status==='restricted'?<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'restore')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white"><RotateCcw size={13}/> Restore</button>:<><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'block')} className="inline-flex items-center gap-1 rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white"><Ban size={13}/> Block</button><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'suspend')} className="rounded-lg bg-orange-800 px-3 py-2 text-xs font-bold text-white">Suspend</button></>}
+                  {space.status!=='deleted'&&<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'delete')} className="inline-flex items-center gap-1 rounded-lg bg-black px-3 py-2 text-xs font-bold text-red-300 ring-1 ring-red-800"><Trash2 size={13}/> Delete {space.type}</button>}
+                </div>
+              </article>;
+            })}</div>
+          </section>
+
         {selectedUser===user._id && <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-950/20 p-3">
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-200">Request verification</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -254,6 +332,28 @@ export const UserList: React.FC = () => {
       {data.items.length===0&&<p className="rounded-xl bg-slate-900 p-8 text-center text-slate-400">No matching users in the database.</p>}
     </div>}
 
+
+
+    {selectedCreatorSpace && <div className="fixed inset-0 z-[180] flex items-start justify-center overflow-y-auto bg-black/85 p-3 sm:p-6">
+      <div className="my-auto w-full max-w-4xl rounded-2xl border border-violet-500/30 bg-slate-950 p-4 shadow-2xl sm:p-6">
+        <div className="mb-4 flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3">{selectedCreatorSpace.avatarUrl?<img src={selectedCreatorSpace.avatarUrl} alt="" className="h-14 w-14 rounded-xl object-cover"/>:<div className="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-800 text-violet-300">{selectedCreatorSpace.type==='page'?<Globe/>:selectedCreatorSpace.type==='channel'?<Radio/>:<Users/>}</div>}<div className="min-w-0"><h3 className="break-words text-xl font-black capitalize text-white">{selectedCreatorSpace.name}</h3><p className="text-xs capitalize text-violet-300">{selectedCreatorSpace.type} · {selectedCreatorSpace.status||'active'} · {selectedCreatorSpace.visibility||'visibility unknown'}</p></div></div><button type="button" onClick={()=>setSelectedCreatorSpace(null)} className="rounded-lg bg-slate-800 p-2 text-white"><X size={18}/></button></div>
+        {creatorSpaceDetailLoading&&<p className="text-sm text-slate-400">Loading full record…</p>}
+        {creatorSpaceActionError&&<p className="mb-3 rounded-lg bg-red-950 p-3 text-sm text-red-200">{creatorSpaceActionError}</p>}
+        {selectedCreatorSpace.coverUrl&&<img src={selectedCreatorSpace.coverUrl} alt="" className="mb-4 h-36 w-full rounded-xl object-cover"/>}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-slate-900 p-3"><p className="text-xs font-bold uppercase text-slate-500">Record and timestamps</p><p className="mt-2 break-all text-sm text-slate-200">ID: {selectedCreatorSpace._id}</p><p className="mt-1 text-sm text-slate-300">Slug: {selectedCreatorSpace.slug||'—'}</p><p className="mt-1 text-sm text-slate-300">Created: {date(selectedCreatorSpace.createdAt)}</p><p className="mt-1 text-sm text-slate-300">Last updated: {date(selectedCreatorSpace.updatedAt)}</p><p className="mt-1 text-sm text-slate-300">Name last changed: {date((selectedCreatorSpace as any).nameChangedAt)}</p></div>
+          <div className="rounded-xl bg-slate-900 p-3"><p className="text-xs font-bold uppercase text-slate-500">Visibility and metrics</p><p className="mt-2 text-sm text-slate-300">Visibility: {selectedCreatorSpace.visibility||'—'}</p><p className="mt-1 text-sm text-slate-300">Status: {selectedCreatorSpace.status||'—'} {selectedCreatorSpace.restrictionType?'('+selectedCreatorSpace.restrictionType+')':''}</p><p className="mt-1 text-sm text-slate-300">Members: {selectedCreatorSpace.stats?.membersCount??selectedCreatorSpace.members?.length??0} · Followers: {selectedCreatorSpace.stats?.followersCount??0} · Subscribers: {selectedCreatorSpace.stats?.subscribersCount??0}</p><p className="mt-1 text-sm text-slate-300">Posts: {(selectedCreatorSpace as any).postCount??0}</p><p className="mt-1 text-sm text-slate-300">Location: {selectedCreatorSpace.location||'—'}</p></div>
+        </div>
+        <div className="mt-3 rounded-xl bg-slate-900 p-3"><p className="text-xs font-bold uppercase text-slate-500">Description and profile</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-200">{selectedCreatorSpace.description||'No description'}</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-400">{selectedCreatorSpace.bio||'No bio'}</p><p className="mt-2 text-xs text-slate-400">Categories: {(selectedCreatorSpace.categories||[]).join(', ')||'—'}</p><p className="mt-1 text-xs text-slate-400">Target countries: {(selectedCreatorSpace.targetCountries||[]).join(', ')||'—'}</p><div className="mt-2 flex flex-wrap gap-3">{Object.entries(selectedCreatorSpace.socialLinks||{}).map(([k,v])=><a key={k} href={v} target="_blank" rel="noreferrer" className="break-all text-xs text-blue-300 underline">{k}</a>)}</div></div>
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="rounded-xl bg-slate-900 p-3"><p className="mb-2 text-xs font-bold uppercase text-slate-500">Primary admin / owner</p>{selectedCreatorSpace.primaryAdmin&&typeof selectedCreatorSpace.primaryAdmin==='object'?<div className="flex items-center gap-2">{selectedCreatorSpace.primaryAdmin.profile?.avatarUrl?<img src={selectedCreatorSpace.primaryAdmin.profile.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover"/>:<UserRound/>}<div className="text-sm text-slate-200">{[selectedCreatorSpace.primaryAdmin.profile?.firstName,selectedCreatorSpace.primaryAdmin.profile?.lastName].filter(Boolean).join(' ')||selectedCreatorSpace.primaryAdmin.username}<p className="text-xs text-slate-500">@{selectedCreatorSpace.primaryAdmin.username} · Femo ID {selectedCreatorSpace.primaryAdmin.femoId??'—'}</p><p className="text-xs text-slate-500">{selectedCreatorSpace.primaryAdmin.email||selectedCreatorSpace.primaryAdmin.femoMail||''}</p></div></div>:<p className="text-sm text-slate-500">Not available</p>}</div>
+          <div className="rounded-xl bg-slate-900 p-3"><p className="mb-2 text-xs font-bold uppercase text-slate-500">Admins and authors</p>{[...(selectedCreatorSpace.admins||[]),...(selectedCreatorSpace.authors||[])].map((p,i)=><div key={i} className="mb-2 flex items-center gap-2 text-sm text-slate-200">{p.userId?.profile?.avatarUrl?<img src={p.userId.profile.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover"/>:<UserRound size={18}/>}<span>{[p.userId?.profile?.firstName,p.userId?.profile?.lastName].filter(Boolean).join(' ')||p.userId?.username||'Unknown'}<span className="block text-xs text-slate-500">{p.role} · {p.status} · joined {date(p.joinedAt)}</span></span></div>)}</div>
+        </div>
+        <div className="mt-3 rounded-xl bg-slate-900 p-3"><p className="mb-2 text-xs font-bold uppercase text-slate-500">All members and author invitations</p>{(selectedCreatorSpace.members||[]).map((m,i)=><div key={i} className="flex items-center gap-2 border-b border-slate-800 py-2 text-xs text-slate-300">{m.userId?.profile?.avatarUrl?<img src={m.userId.profile.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover"/>:<UserRound size={15}/>}<span>{[m.userId?.profile?.firstName,m.userId?.profile?.lastName].filter(Boolean).join(' ')||m.userId?.username||'Unknown'} · {m.role} · {m.status} · {date(m.joinedAt)}</span></div>)}{(selectedCreatorSpace.authorInvites||[]).map((m,i)=><div key={'invite'+i} className="py-1 text-xs text-slate-400">Author invite: {m.userId?.username||'Unknown'} · {m.status} · {date(m.createdAt)}</div>)}</div>
+        {(selectedCreatorSpace.restrictionReason||selectedCreatorSpace.adminModerationHistory?.length)&&<div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-950/20 p-3"><p className="text-xs font-bold uppercase text-amber-200">Moderation history</p><p className="mt-1 text-xs text-slate-300">{selectedCreatorSpace.restrictionType||''} · {selectedCreatorSpace.restrictionReason||''} · {date(selectedCreatorSpace.restrictionStartedAt)}</p>{(selectedCreatorSpace.adminModerationHistory||[]).map((h,i)=><p key={i} className="mt-2 text-xs text-slate-400">{h.action} by {h.adminName||'Admin'} · {date(h.createdAt)} · {h.reason||'No reason'}</p>)}</div>}
+        <div className="mt-4 flex flex-wrap justify-end gap-2">{selectedCreatorSpace.status==='restricted'?<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'restore')} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Restore</button>:<><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'block')} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white">Block</button><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'suspend')} className="rounded-lg bg-orange-700 px-4 py-2 text-sm font-bold text-white">Suspend</button></>}{selectedCreatorSpace.status!=='deleted'&&<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'delete')} className="rounded-lg bg-black px-4 py-2 text-sm font-bold text-red-300 ring-1 ring-red-800">Delete {selectedCreatorSpace.type}</button>}</div>
+      </div>
+    </div>}
 
     {restrictionUser && <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/80 p-3">
       <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-5 shadow-2xl">
