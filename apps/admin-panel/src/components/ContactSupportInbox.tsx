@@ -4,7 +4,7 @@ type Row={_id:string;referenceId:string;name:string;email:string;femoId?:string;
 const API_BASE=String(import.meta.env.VITE_API_BASE_URL||import.meta.env.VITE_API_URL||'https://femospace.onrender.com').replace(/\/$/,'');
 export const ContactSupportInbox:React.FC=()=>{
  const [rows,setRows]=useState<Row[]>([]),[selected,setSelected]=useState<Row|null>(null),[reply,setReply]=useState(''),[filter,setFilter]=useState('all'),[loading,setLoading]=useState(false),[error,setError]=useState('');
- const token=localStorage.getItem('femo_access_token')||localStorage.getItem('token')||localStorage.getItem('admin_token')||'';
+ const token=localStorage.getItem('femo_access_token')||localStorage.getItem('token')||localStorage.getItem('femospace_admin_access_token')||localStorage.getItem('admin_token')||'';
  const call=useCallback(async(path:string,init:RequestInit={})=>{const res=await fetch(API_BASE+path,{...init,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}),...(init.headers||{})}});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||'Support inbox request failed');return data;},[token]);
  const refresh=useCallback(async()=>{setLoading(true);setError('');try{setRows(await call('/contact-support/admin/requests'+(filter==='all'?'':'?status='+encodeURIComponent(filter))));}catch(e:any){setError(e.message);}finally{setLoading(false);}},[call,filter]);
  useEffect(()=>{void refresh();},[refresh]);
