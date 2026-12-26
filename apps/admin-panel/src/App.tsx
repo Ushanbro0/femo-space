@@ -25,6 +25,7 @@ import { LiveSupportInbox } from './pages/LiveSupportInbox';
 import { AccountCenter } from './pages/AccountCenter';
 import { EmployeePerformance } from './pages/Performance';
 import { ComplaintsEscalation } from './pages/Complaints';
+import { ContentManagement } from './pages/ContentManagement';
 import { StaffTasks } from './pages/StaffTasks';
 import { VipPurchases } from './pages/VipPurchases';
 import { ShieldAlert } from 'lucide-react';
@@ -67,6 +68,7 @@ function App() {
               <Route path="complaints" element={<ComplaintsEscalation />} />
               <Route path="performance" element={<EmployeePerformance />} />
               <Route path="moderation" element={<Reports />} />
+              <Route path="content" element={<ContentManagement />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="security" element={<Security />} />
               <Route path="settings" element={<SettingsPage />} />
