@@ -1,4 +1,3 @@
-import { ContactSupportForm } from './ContactSupportForm';
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, Mail, Phone, Copy, Check } from 'lucide-react';
@@ -64,7 +63,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ onClose, mode = 'aut
                         {t('contact.description', 'Reach out to us via any of the following channels:')}
                     </p>
 
-                    <ContactSupportForm />
+                    <button type="button" onClick={() => { navigate('/contact-support'); onClose(); }} className="w-full flex items-center gap-3 rounded-xl border border-blue-500/30 bg-blue-600/15 p-3 text-left text-white hover:bg-blue-600/25 transition-colors"><span className="text-xl">✉️</span><span className="flex-1"><b className="block text-sm">Message Support</b><small className="text-slate-300">Open the dedicated support request page</small></span><span className="text-blue-300 text-sm">Open →</span></button>
                     <div className="space-y-3">
                         {contacts.map((contact, index) => (
                             <motion.div
