@@ -1,0 +1,38 @@
+import React, { useState } from 'react';
+import { MessageSquare, Send } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import api from '../lib/api';
+
+const categories = [
+['account-profile','Account & Profile',['Account registration','Account settings','Profile management','Username & Femo ID','Femo Mail','Account recovery','Account deactivation or deletion']],
+['security-privacy','Security & Privacy',['Account security','Suspicious activity','Hacked account','Privacy settings','Data protection','Block & restrict','Two-factor authentication']],
+['verification-certification','Verification & Certification',['Email verification','Phone verification','Identity verification (KYC)','Creator certification','Business verification','Verification badge issues']],
+['vip-payments','VIP & Payments',['VIP membership','VIP subscription','VIP payment issues','Refund requests','Payment history','Billing issues']],
+['business-advertising','Business & Advertising',['Business account','Business profile','Business promotion','Advertising campaigns','Ad account issues','Ad payments & billing','Ad approval or rejection','Ad performance','Brand partnerships','Sponsorships','Business analytics']],
+['ai-tools','AI & Tools',['AI assistant','AI content generation','AI image tools','AI video tools','AI writing tools','AI recommendations','AI features & access','AI errors & bugs','Other Femo tools']],
+['marketplace-buyer','Marketplace – Buyer',['Product search','Order issues','Payment issues','Delivery & shipping','Returns & refunds','Buyer protection','Seller communication','Buyer disputes']],
+['marketplace-seller','Marketplace – Seller',['Seller registration','Seller verification','Store management','Product listing','Inventory management','Order management','Seller payments & payouts','Shipping & delivery','Seller performance','Seller disputes']],
+['creator-content','Creator & Content',['Creator account','Creator monetization','Posts & articles','Photos & albums','Videos','Reels','Live streaming','Content upload issues','Content copyright','Content reach & engagement']],
+['social-features','Social Features',['Friends & followers','Messages & chat','Voice & video calls','Notifications','Comments & reactions','Pages','Groups','Channels','Community issues']],
+['reports-complaints','Reports & Complaints',['Report a user','Report a post','Report a page, group or channel','Harassment & abuse','Fake accounts','Scam & fraud','Copyright complaints','Other safety concerns']],
+['technical-support','Technical Support',['Website issues','Mobile compatibility','Login errors','Loading & performance','Upload errors','App bugs','Feature not working','Other technical issues']],
+['staff-platform-services','Staff & Platform Services',['Staff support','Partnership requests','Developer / API support','Integration support','Platform policies','Suggestions & feature requests']],
+['other','Other',['General inquiry','Feedback','Other support request']]
+] as const;
+
+export const ContactSupportForm: React.FC = () => {
+ const { user, isAuthenticated } = useAuth();
+ const [expanded,setExpanded]=useState(false),[category,setCategory]=useState(''),[subcategory,setSubcategory]=useState(''),[message,setMessage]=useState('');
+ const [name,setName]=useState(''),[email,setEmail]=useState(''),[femoId,setFemoId]=useState(''),[femoMail,setFemoMail]=useState('');
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[reference,setReference]=useState('');
+ const selected=categories.find(x=>x[0]===category), words=message.trim()?message.trim().split(/\s+/u).length:0;
+ const submit=async(e:React.FormEvent)=>{e.preventDefault();setError('');setReference('');if(!category||!subcategory||!message.trim()||words>1500){setError('Select a request type and enter a message of up to 1,500 words.');return;}if(!isAuthenticated&&(!name.trim()||!email.trim())){setError('Name and email are required.');return;}setBusy(true);try{const {data}=await api.post(isAuthenticated?'/contact-support/authenticated':'/contact-support',{name,email,femoId,femoMail,category,subcategory,message});setReference(data.referenceId);setMessage('');}catch(err:any){setError(err?.response?.data?.message||'Could not submit your request. Please try again.');}finally{setBusy(false);}};
+ return <div className="mt-4"><button type="button" onClick={()=>setExpanded(!expanded)} className="w-full flex items-center gap-3 rounded-xl border border-blue-500/30 bg-blue-600/15 p-3 text-left text-white hover:bg-blue-600/25"><MessageSquare size={20} className="text-blue-300"/><span className="flex-1"><b className="block text-sm">Message Support</b><small className="text-slate-400">Send a request to the FemoSpace Team</small></span><span className="text-xs text-blue-300">{expanded?'Close':'Open'}</span></button>
+ {expanded&&<form onSubmit={submit} className="mt-3 space-y-3 rounded-xl border border-white/10 bg-slate-900/70 p-4">
+ {isAuthenticated?<div className="rounded-lg bg-white/5 p-3 text-xs text-slate-300"><p><b>Name:</b> {[user?.profile?.firstName||user?.firstName,user?.profile?.lastName||user?.lastName].filter(Boolean).join(' ')||user?.username}</p><p><b>Email:</b> {user?.email}</p><p><b>Femo ID:</b> {user?.femoId||'—'} · <b>Femo Mail:</b> {user?.femoMail||'—'}</p></div>:<><input required value={name} onChange={e=>setName(e.target.value)} placeholder="Full name *" className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-white"/><input required type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address *" className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-white"/><input value={femoId} onChange={e=>setFemoId(e.target.value)} placeholder="Femo ID (optional)" className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-white"/><input value={femoMail} onChange={e=>setFemoMail(e.target.value)} placeholder="Femo Mail (optional)" className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-white"/></>}
+ <select required value={category} onChange={e=>{setCategory(e.target.value);setSubcategory('');}} className="w-full rounded-lg border border-white/10 bg-slate-800 p-3 text-sm text-white"><option value="">Select request type *</option>{categories.map(x=><option key={x[0]} value={x[0]}>{x[1]}</option>)}</select>
+ <select required disabled={!selected} value={subcategory} onChange={e=>setSubcategory(e.target.value)} className="w-full rounded-lg border border-white/10 bg-slate-800 p-3 text-sm text-white"><option value="">Select subcategory *</option>{selected?.[2].map(x=><option key={x} value={x}>{x}</option>)}</select>
+ <textarea required rows={6} value={message} onChange={e=>setMessage(e.target.value)} placeholder="Type your message (maximum 1,500 words)" className="w-full rounded-lg border border-white/10 bg-white/5 p-3 text-sm text-white"/><div className="flex justify-between text-xs text-slate-400"><span>Maximum 1,500 words</span><span className={words>1500?'text-rose-400':''}>{words}/1500</span></div>
+ {error&&<p role="alert" className="text-sm text-rose-400">{error}</p>}{reference&&<p className="rounded-lg bg-emerald-500/10 p-3 text-sm text-emerald-300">Request submitted. Reference ID: <b>{reference}</b>. We aim to review it within 5 working days. A confirmation email will be sent.</p>}
+ <button disabled={busy||words>1500} className="flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 p-3 text-sm font-bold text-white disabled:opacity-50"><Send size={16}/>{busy?'Submitting...':'Submit Request'}</button></form>}</div>;
+};
