@@ -16,6 +16,9 @@ import { FollowButton } from '../FollowButton';
 import { UserBadge } from '../common/UserBadge';
 import { LiveStreamPlayer } from '../videos/LiveStreamPlayer';
 
+const hasActiveVipBadge = (account: any) => Boolean(account && (account.isVip || account.roles?.includes('vip') || account.vip) && (!account.vipExpiresAt || new Date(account.vipExpiresAt).getTime() > Date.now()));
+const hasCreatorBadge = (account: any) => Boolean(account && (account.isCreatorCertified || account.creatorCertified || account.roles?.includes('creator')));
+
 interface PostCardProps {
     post: any;
     onUpdate?: () => void;
@@ -588,8 +591,8 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onUpdate }) => {
                             <Link to={ownerLink} className="font-bold text-gray-900 dark:text-white hover:underline decoration-blue-500/50 underline-offset-2">
                                 {name}
                             </Link>
-                            {(owner?.isVip || creator?.isVip || creator?.vip || creatorOwner?.isVip || creatorOwner?.vip) && <UserBadge type="vip" size={16} />}
-                            {(owner?.isCreatorCertified || creator?.isCreatorCertified || creator?.creatorCertified || creatorOwner?.isCreatorCertified || creatorOwner?.creatorCertified || creator?.ownerIsCreatorCertified) && <UserBadge type="creator" size={16} />}
+                            {(hasActiveVipBadge(owner) || hasActiveVipBadge(creator) || hasActiveVipBadge(creatorOwner)) && <UserBadge type="vip" size={16} />}
+                            {(hasCreatorBadge(owner) || hasCreatorBadge(creator) || hasCreatorBadge(creatorOwner) || creator?.ownerIsCreatorCertified) && <UserBadge type="creator" size={16} />}
                             {(owner?.verified || creatorOwner?.verified) && <CheckCircle size={14} className="text-blue-500 fill-blue-500 text-white" />}
                         </div>
                         <div className="flex items-center gap-1.5 text-[11px] text-gray-500 font-medium">
