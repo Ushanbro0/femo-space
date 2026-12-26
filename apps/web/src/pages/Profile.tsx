@@ -427,7 +427,7 @@ export const Profile: React.FC = () => {
                                 <h1 className={styles.displayName}>
                                     {profile.profile?.firstName || profile.firstName} {profile.profile?.lastName || profile.lastName}
                                 </h1>
-                                {(profile.isVip || profile.roles?.includes('vip')) && <UserBadge type="vip" size={24} />}
+                                {(profile.isVip || profile.roles?.includes('vip')) && (!profile.vipExpiresAt || new Date(profile.vipExpiresAt).getTime() > Date.now()) && <UserBadge type="vip" size={24} />}
                                 {(profile.isCreatorCertified || profile.roles?.includes('creator')) && <UserBadge type="creator" size={24} />}
                                 <div className="ml-2">
                                     {profile.verified && <CheckCircle className="text-blue-500 shadow-sm" size={20} />}
