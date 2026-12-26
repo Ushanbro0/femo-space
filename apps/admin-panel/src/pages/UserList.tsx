@@ -255,6 +255,7 @@ export const UserList: React.FC = () => {
           <button type="button" onClick={()=>void requestVerification(user._id,'KYC')} className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white hover:bg-blue-500">KYC Verify</button>
           <a href="/verifications" className="rounded-lg border border-slate-600 bg-slate-800 px-3 py-2 text-xs font-bold text-slate-200 hover:border-blue-400">Verification Queue</a>
           <button type="button" onClick={()=>openEditor(user)} className="inline-flex items-center gap-1 rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white hover:bg-violet-600"><Pencil size={13}/> Edit user profile</button>
+          <button type="button" onClick={()=>setSelectedUser(selectedUser===user._id?null:user._id)} className="inline-flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-950/70 px-3 py-2 text-xs font-bold text-violet-200 hover:bg-violet-900">{selectedUser===user._id?'Hide creator spaces':'Pages / Channels / Groups'}</button>
           <button type="button" onClick={()=>openRestriction(user,'BANNED')} className="rounded-lg bg-orange-700 px-3 py-2 text-xs font-bold text-white hover:bg-orange-600">Banned</button>
           <button type="button" onClick={()=>openRestriction(user,'SUSPENDED')} className="rounded-lg bg-red-800 px-3 py-2 text-xs font-bold text-white hover:bg-red-700">Suspended</button>
           <button type="button" onClick={()=>openRestriction(user,'BLOCKED')} className="rounded-lg bg-rose-700 px-3 py-2 text-xs font-bold text-white hover:bg-rose-600">Block</button>
