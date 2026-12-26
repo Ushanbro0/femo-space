@@ -57,6 +57,11 @@ export const UserList: React.FC = () => {
   const [creatorSpaceDetailLoading,setCreatorSpaceDetailLoading] = useState(false);
   const [creatorSpaceActionBusy,setCreatorSpaceActionBusy] = useState(false);
   const [creatorSpaceActionError,setCreatorSpaceActionError] = useState('');
+  const [creatorSpaceSaving,setCreatorSpaceSaving] = useState(false);
+  const [creatorSpaceEditPeople,setCreatorSpaceEditPeople] = useState({ownerId:'',admins:'',authors:''});
+  const [creatorSpaceModeration,setCreatorSpaceModeration] = useState<{entity:CreatorSpace;action:'block'|'suspend'|'restore'|'delete'}|null>(null);
+  const [creatorSpaceDuration,setCreatorSpaceDuration] = useState('7');
+  const [creatorSpaceReason,setCreatorSpaceReason] = useState('');
   const requestVerification = async (userId:string, verificationType:'EMAIL'|'PHONE'|'KYC') => {
     const key = userId + ':' + verificationType;
     setActionState(prev=>({...prev,[key]:'Sending request…'}));
@@ -198,22 +203,56 @@ export const UserList: React.FC = () => {
       const result=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(result.message||'Unable to load creator-space details');
       setSelectedCreatorSpace(result);
+      setCreatorSpaceEditPeople({ownerId:String(result.ownerId?._id||result.ownerId||''),admins:(result.admins||[]).filter((p:any)=>p.role!=='owner').map((p:any)=>String(p.userId?._id||p.userId)).join(', '),authors:(result.authors||[]).map((p:any)=>String(p.userId?._id||p.userId)).join(', ')});
     } catch(e) { setCreatorSpaceActionError(e instanceof Error?e.message:'Unable to load details'); }
     finally { setCreatorSpaceDetailLoading(false); }
   };
+  const saveCreatorSpace = async () => {
+    if(!selectedCreatorSpace) return;
+    setCreatorSpaceSaving(true); setCreatorSpaceActionError('');
+    const parseIds=(value:string)=>value.split(',').map(v=>v.trim()).filter(Boolean);
+    try {
+      const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+selectedCreatorSpace._id,{
+        method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},
+        body:JSON.stringify({
+          name:selectedCreatorSpace.name,bio:selectedCreatorSpace.bio||'',location:selectedCreatorSpace.location||'',
+          avatarUrl:selectedCreatorSpace.avatarUrl||'',coverUrl:selectedCreatorSpace.coverUrl||'',
+          visibility:selectedCreatorSpace.visibility||'public',description:selectedCreatorSpace.description||'',
+          categories:selectedCreatorSpace.categories||[],targetCountries:selectedCreatorSpace.targetCountries||[],
+          primaryAdminId:creatorSpaceEditPeople.ownerId,admins:parseIds(creatorSpaceEditPeople.admins),authors:parseIds(creatorSpaceEditPeople.authors),
+        }),
+      });
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok) throw new Error(result.message||'Creator space update failed');
+      setSelectedCreatorSpace(result.entity||selectedCreatorSpace);
+      if(selectedUser) await loadCreatorSpaces(selectedUser);
+      setCreatorSpaceActionError('');
+      setEditSuccess('Creator space updated. Notifications sent to the primary owner, admins and authors.');
+    } catch(e) { setCreatorSpaceActionError(e instanceof Error?e.message:'Creator space update failed'); }
+    finally { setCreatorSpaceSaving(false); }
+  };
   const moderateCreatorSpace = async (entity:CreatorSpace,action:'block'|'suspend'|'restore'|'delete') => {
-    const label=action==='delete'?'permanently delete':action==='restore'?'restore':action;
-    if(action==='delete' && window.prompt('Delete this '+entity.type+' permanently? Type DELETE to confirm.')!=='DELETE') return;
-    if(action!=='delete' && !window.confirm('Confirm '+label+' for '+entity.type+' "'+entity.name+'"?')) return;
-    const reason=action==='block'||action==='suspend'?(window.prompt('Reason for '+action+' (optional):')||''):'';
+    if(action==='restore') {
+      if(!window.confirm('Restore this '+entity.type+'?')) return;
+      await submitCreatorSpaceModeration(entity,action,0,'');
+      return;
+    }
+    setCreatorSpaceDuration(action==='block'?'7':'1');
+    setCreatorSpaceReason('');
+    setCreatorSpaceModeration({entity,action});
+  };
+  const submitCreatorSpaceModeration = async (entity:CreatorSpace,action:'block'|'suspend'|'restore'|'delete',duration:number,reason:string) => {
+    if(action==='delete' && window.prompt('Permanently delete this '+entity.type+'? Type DELETE to confirm.')!=='DELETE') return;
     setCreatorSpaceActionBusy(true); setCreatorSpaceActionError('');
     try {
-      const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+entity._id+'/status',{method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},body:JSON.stringify({action,reason})});
+      const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+entity._id+'/status',{method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},body:JSON.stringify({action,reason,durationDays:action==='block'?duration:undefined,durationMonths:action==='suspend'?duration:undefined})});
       const result=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(result.message||'Creator-space action failed');
+      setCreatorSpaceModeration(null);
       if(selectedUser) await loadCreatorSpaces(selectedUser);
       if(action==='delete') setSelectedCreatorSpace(null);
       else if(result.entity) setSelectedCreatorSpace(result.entity);
+      setEditSuccess(action==='delete'?'Creator space permanently deleted.':'Creator space '+action+' applied and notifications sent.');
     } catch(e) { setCreatorSpaceActionError(e instanceof Error?e.message:'Creator-space action failed'); }
     finally { setCreatorSpaceActionBusy(false); }
   };
@@ -347,7 +386,28 @@ export const UserList: React.FC = () => {
           <div className="rounded-xl bg-slate-900 p-3"><p className="text-xs font-bold uppercase text-slate-500">Record and timestamps</p><p className="mt-2 break-all text-sm text-slate-200">ID: {selectedCreatorSpace._id}</p><p className="mt-1 text-sm text-slate-300">Slug: {selectedCreatorSpace.slug||'—'}</p><p className="mt-1 text-sm text-slate-300">Created: {date(selectedCreatorSpace.createdAt)}</p><p className="mt-1 text-sm text-slate-300">Last updated: {date(selectedCreatorSpace.updatedAt)}</p><p className="mt-1 text-sm text-slate-300">Name last changed: {date((selectedCreatorSpace as any).nameChangedAt)}</p></div>
           <div className="rounded-xl bg-slate-900 p-3"><p className="text-xs font-bold uppercase text-slate-500">Visibility and metrics</p><p className="mt-2 text-sm text-slate-300">Visibility: {selectedCreatorSpace.visibility||'—'}</p><p className="mt-1 text-sm text-slate-300">Status: {selectedCreatorSpace.status||'—'} {selectedCreatorSpace.restrictionType?'('+selectedCreatorSpace.restrictionType+')':''}</p><p className="mt-1 text-sm text-slate-300">Members: {selectedCreatorSpace.stats?.membersCount??selectedCreatorSpace.members?.length??0} · Followers: {selectedCreatorSpace.stats?.followersCount??0} · Subscribers: {selectedCreatorSpace.stats?.subscribersCount??0}</p><p className="mt-1 text-sm text-slate-300">Posts: {(selectedCreatorSpace as any).postCount??0}</p><p className="mt-1 text-sm text-slate-300">Location: {selectedCreatorSpace.location||'—'}</p></div>
         </div>
-        <div className="mt-3 rounded-xl bg-slate-900 p-3"><p className="text-xs font-bold uppercase text-slate-500">Description and profile</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-200">{selectedCreatorSpace.description||'No description'}</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-400">{selectedCreatorSpace.bio||'No bio'}</p><p className="mt-2 text-xs text-slate-400">Categories: {(selectedCreatorSpace.categories||[]).join(', ')||'—'}</p><p className="mt-1 text-xs text-slate-400">Target countries: {(selectedCreatorSpace.targetCountries||[]).join(', ')||'—'}</p><div className="mt-2 flex flex-wrap gap-3">{Object.entries(selectedCreatorSpace.socialLinks||{}).map(([k,v])=><a key={k} href={v} target="_blank" rel="noreferrer" className="break-all text-xs text-blue-300 underline">{k}</a>)}</div></div>
+        <div className="mt-3 rounded-xl bg-slate-900 p-3"><p className="text-xs font-bold uppercase text-slate-500">Description and profile</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-200">{selectedCreatorSpace.description||'No description'}</p><p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-400">{selectedCreatorSpace.bio||'No bio'}</p><p className="mt-2 text-xs text-slate-400">Categories: {(selectedCreatorSpace.categories||[]).join(', ')||'—'}</p><p className="mt-1 text-xs text-slate-400">Target countries: {(selectedCreatorSpace.targetCountries||[]).join(', ')||'—'}</p><div className="mt-2 flex flex-wrap gap-3">{Object.entries(selectedCreatorSpace.socialLinks||{}).map(([k,v])=><span key={k} className="break-all text-xs text-slate-400">{k}: {String(v)}</span>)}</div></div>
+        <section className="mt-4 rounded-xl border border-violet-500/30 bg-violet-950/20 p-3">
+          <h4 className="mb-3 text-sm font-bold text-violet-200">Admin editing — Pages / Groups / Channels</h4>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="text-xs text-slate-300">Name<input value={selectedCreatorSpace.name||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,name:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Location<input value={selectedCreatorSpace.location||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,location:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Profile image URL<input value={selectedCreatorSpace.avatarUrl||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,avatarUrl:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Cover image URL<input value={selectedCreatorSpace.coverUrl||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,coverUrl:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Visibility<select value={selectedCreatorSpace.visibility||'public'} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,visibility:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"><option value="public">Public</option><option value="private">Private</option><option value="hidden">Hidden</option></select></label>
+            <label className="text-xs text-slate-300">Status (use moderation actions below)<input readOnly value={selectedCreatorSpace.status||'active'} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-800 p-2 text-sm text-slate-400"/></label>
+          </div>
+          <label className="mt-3 block text-xs text-slate-300">Bio<textarea value={selectedCreatorSpace.bio||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,bio:e.target.value})} rows={2} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+          <label className="mt-3 block text-xs text-slate-300">Description<textarea value={selectedCreatorSpace.description||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,description:e.target.value})} rows={3} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+          <label className="mt-3 block text-xs text-slate-300">Categories (comma separated)<input value={(selectedCreatorSpace.categories||[]).join(', ')} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,categories:e.target.value.split(',').map(v=>v.trim()).filter(Boolean)})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+          <label className="mt-3 block text-xs text-slate-300">Target countries (ISO codes, comma separated)<input value={(selectedCreatorSpace.targetCountries||[]).join(', ')} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,targetCountries:e.target.value.split(',').map(v=>v.trim().toUpperCase()).filter(Boolean)})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+          <div className="mt-3 grid grid-cols-1 gap-3">
+            <label className="text-xs text-slate-300">Primary admin / owner — User MongoDB ObjectId<input value={creatorSpaceEditPeople.ownerId} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,ownerId:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Admins — comma-separated user ObjectIds<input value={creatorSpaceEditPeople.admins} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,admins:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Authors — comma-separated user ObjectIds<input value={creatorSpaceEditPeople.authors} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,authors:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+          </div>
+          <button type="button" disabled={creatorSpaceSaving||creatorSpaceDetailLoading} onClick={()=>void saveCreatorSpace()} className="mt-4 rounded-lg bg-violet-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{creatorSpaceSaving?'Saving…':'Save all creator-space changes'}</button>
+        </section>
         <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-xl bg-slate-900 p-3"><p className="mb-2 text-xs font-bold uppercase text-slate-500">Primary admin / owner</p>{selectedCreatorSpace.primaryAdmin&&typeof selectedCreatorSpace.primaryAdmin==='object'?<div className="flex items-center gap-2">{selectedCreatorSpace.primaryAdmin.profile?.avatarUrl?<img src={selectedCreatorSpace.primaryAdmin.profile.avatarUrl} alt="" className="h-10 w-10 rounded-full object-cover"/>:<UserRound/>}<div className="text-sm text-slate-200">{[selectedCreatorSpace.primaryAdmin.profile?.firstName,selectedCreatorSpace.primaryAdmin.profile?.lastName].filter(Boolean).join(' ')||selectedCreatorSpace.primaryAdmin.username}<p className="text-xs text-slate-500">@{selectedCreatorSpace.primaryAdmin.username} · Femo ID {selectedCreatorSpace.primaryAdmin.femoId??'—'}</p><p className="text-xs text-slate-500">{selectedCreatorSpace.primaryAdmin.email||selectedCreatorSpace.primaryAdmin.femoMail||''}</p></div></div>:<p className="text-sm text-slate-500">Not available</p>}</div>
           <div className="rounded-xl bg-slate-900 p-3"><p className="mb-2 text-xs font-bold uppercase text-slate-500">Admins and authors</p>{[...(selectedCreatorSpace.admins||[]),...(selectedCreatorSpace.authors||[])].map((p,i)=><div key={i} className="mb-2 flex items-center gap-2 text-sm text-slate-200">{p.userId?.profile?.avatarUrl?<img src={p.userId.profile.avatarUrl} alt="" className="h-8 w-8 rounded-full object-cover"/>:<UserRound size={18}/>}<span>{[p.userId?.profile?.firstName,p.userId?.profile?.lastName].filter(Boolean).join(' ')||p.userId?.username||'Unknown'}<span className="block text-xs text-slate-500">{p.role} · {p.status} · joined {date(p.joinedAt)}</span></span></div>)}</div>
@@ -358,6 +418,12 @@ export const UserList: React.FC = () => {
       </div>
     </div>}
 
+    {creatorSpaceModeration && <div className="fixed inset-0 z-[190] flex items-center justify-center bg-black/85 p-3"><div className="w-full max-w-md rounded-2xl border border-violet-500/30 bg-slate-950 p-5">
+      <h3 className="text-lg font-black capitalize text-white">{creatorSpaceModeration.action} {creatorSpaceModeration.entity.type}</h3>
+      {creatorSpaceModeration.action!=='delete'&&<label className="mt-4 block text-xs text-slate-300">Duration<select value={creatorSpaceDuration} onChange={e=>setCreatorSpaceDuration(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white">{creatorSpaceModeration.action==='block'?Array.from({length:60},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} day{n===1?'':'s'} (maximum 60 days)</option>):Array.from({length:60},(_,i)=>i+1).map(n=><option key={n} value={n}>{n} month{n===1?'':'s'} (maximum 5 years)</option>)}</select></label>}
+      <label className="mt-3 block text-xs text-slate-300">Reason<textarea value={creatorSpaceReason} onChange={e=>setCreatorSpaceReason(e.target.value)} rows={3} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+      <div className="mt-4 flex justify-end gap-2"><button onClick={()=>setCreatorSpaceModeration(null)} className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300">Cancel</button><button disabled={creatorSpaceActionBusy} onClick={()=>void submitCreatorSpaceModeration(creatorSpaceModeration.entity,creatorSpaceModeration.action,Number(creatorSpaceDuration),creatorSpaceReason)} className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-bold text-white">{creatorSpaceActionBusy?'Saving…':'Confirm'}</button></div>
+    </div></div>}
     {restrictionUser && <div className="fixed inset-0 z-[120] flex items-center justify-center overflow-y-auto bg-black/80 p-3">
       <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-950 p-5 shadow-2xl">
         <div className="mb-4 flex items-center justify-between"><h3 className="text-lg font-black text-white">{restrictionType==='BANNED'?'Temporary ban':restrictionType==='SUSPENDED'?'Long-term suspension':restrictionType==='BLOCKED'?'Temporary block':'Reactivate account'}</h3><button onClick={()=>setRestrictionUser(null)} className="rounded-lg bg-slate-800 p-2 text-white"><X size={17}/></button></div>
