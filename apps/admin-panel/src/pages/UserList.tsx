@@ -18,7 +18,8 @@ type AdminUserRow = {
 };
 type Result = { source: string; items: AdminUserRow[]; total: number; page: number; pages: number };
 type CreatorSpacePerson = { _id?: string; username?: string; femoId?: number; femoMail?: string; email?: string; profile?: { firstName?: string; lastName?: string; avatarUrl?: string } };
-type CreatorSpace = { _id: string; type: 'page'|'group'|'channel'; name: string; slug?: string; description?: string; bio?: string; avatarUrl?: string; coverUrl?: string; location?: string; visibility?: string; status?: string; restrictionType?: string; restrictionReason?: string; restrictionStartedAt?: string; restrictionExpiresAt?: string; targetCountries?: string[]; categories?: string[]; socialLinks?: Record<string,string>; createdAt?: string; updatedAt?: string; ownerId?: CreatorSpacePerson|string|null; primaryAdmin?: CreatorSpacePerson|null; admins?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; authors?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; members?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; authorInvites?: Array<{userId:CreatorSpacePerson;status:string;createdAt?:string}>; stats?: Record<string,number>; userRelationship?: string; adminModerationHistory?: Array<{action:string;reason?:string;adminName?:string;createdAt?:string}> };
+type CreatorSpace = { _id: string; type: 'page'|'group'|'channel'; name: string; slug?: string; description?: string; bio?: string; avatarUrl?: string; coverUrl?: string; location?: string; visibility?: string; status?: string; restrictionType?: string; restrictionReason?: string; restrictionStartedAt?: string; restrictionExpiresAt?: string; targetCountries?: string[]; categories?: string[]; socialLinks?: Record<string,string>; createdAt?: string; updatedAt?: string; isCreatorCertified?: boolean; creatorBadgeRequested?: boolean; isVip?: boolean; ownerId?: CreatorSpacePerson|string|null; primaryAdmin?: CreatorSpacePerson|null; admins?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; authors?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; members?: Array<{userId:CreatorSpacePerson;role:string;status:string;joinedAt?:string}>; authorInvites?: Array<{userId:CreatorSpacePerson;status:string;createdAt?:string}>; stats?: Record<string,number>; userRelationship?: string; adminModerationHistory?: Array<{action:string;reason?:string;adminName?:string;createdAt?:string}> };
+const CREATOR_SPACE_CATEGORIES = ['Art & Design','Automotive','Beauty','Business','Community','Education','Entertainment','Fashion','Food & Drink','Gaming','Health & Fitness','Lifestyle','Music','News & Media','Nonprofit','Photography','Science & Technology','Shopping & Retail','Sports','Travel'];
 const COUNTRY_CODES = 'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW'.split(' ');
 const COUNTRY_NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
 const countryLabel = (code: string) => COUNTRY_NAMES.of(code) || code;
@@ -58,7 +59,8 @@ export const UserList: React.FC = () => {
   const [creatorSpaceActionBusy,setCreatorSpaceActionBusy] = useState(false);
   const [creatorSpaceActionError,setCreatorSpaceActionError] = useState('');
   const [creatorSpaceSaving,setCreatorSpaceSaving] = useState(false);
-  const [creatorSpaceEditPeople,setCreatorSpaceEditPeople] = useState({ownerId:'',admins:'',authors:''});
+  const [creatorSpaceEditPeople,setCreatorSpaceEditPeople] = useState({ownerFemoId:'',adminsFemoIds:'',authorsFemoIds:''});
+  const [creatorBadgeRequest,setCreatorBadgeRequest] = useState(false);
   const [creatorSpaceModeration,setCreatorSpaceModeration] = useState<{entity:CreatorSpace;action:'block'|'suspend'|'restore'|'delete'}|null>(null);
   const [creatorSpaceDuration,setCreatorSpaceDuration] = useState('7');
   const [creatorSpaceReason,setCreatorSpaceReason] = useState('');
@@ -204,15 +206,26 @@ export const UserList: React.FC = () => {
       const result=await response.json().catch(()=>({}));
       if(!response.ok) throw new Error(result.message||'Unable to load creator-space details');
       setSelectedCreatorSpace(result);
-      setCreatorSpaceEditPeople({ownerId:String(result.ownerId?._id||result.ownerId||''),admins:(result.admins||[]).filter((p:any)=>p.role!=='owner').map((p:any)=>String(p.userId?._id||p.userId)).join(', '),authors:(result.authors||[]).map((p:any)=>String(p.userId?._id||p.userId)).join(', ')});
+      setCreatorSpaceEditPeople({ownerFemoId:String(result.primaryAdmin?.femoId||result.ownerId?.femoId||''),adminsFemoIds:(result.admins||[]).filter((p:any)=>p.role!=='owner').map((p:any)=>String(p.userId?.femoId||'')).filter(Boolean).join(', '),authorsFemoIds:(result.authors||[]).map((p:any)=>String(p.userId?.femoId||'')).filter(Boolean).join(', ')}); setCreatorBadgeRequest(false);
     } catch(e) { setCreatorSpaceActionError(e instanceof Error?e.message:'Unable to load details'); }
     finally { setCreatorSpaceDetailLoading(false); }
   };
   const saveCreatorSpace = async () => {
     if(!selectedCreatorSpace) return;
     setCreatorSpaceSaving(true); setCreatorSpaceActionError('');
-    const parseIds=(value:string)=>value.split(',').map(v=>v.trim()).filter(Boolean);
+    const parseFemoIds=(value:string)=>value.split(',').map(v=>v.trim()).filter(Boolean);
     try {
+      const resolveFemoIds=async(values:string[])=>Promise.all(values.map(async value=>{
+        if(!/^\\d+$/.test(value)) throw new Error('Enter numeric Femo IDs only.');
+        const lookup=await fetch(API_BASE_URL+'/creator-studio/admin/users/lookup/'+encodeURIComponent(value),{headers:{Authorization:'Bearer '+(adminAuthService.getToken()||'')}});
+        const data=await lookup.json().catch(()=>({}));
+        if(!lookup.ok) throw new Error(data.message||('No user found for Femo ID '+value));
+        return data._id as string;
+      }));
+      const ownerIds=await resolveFemoIds([creatorSpaceEditPeople.ownerFemoId.trim()]);
+      if(!creatorSpaceEditPeople.ownerFemoId.trim()) throw new Error('Primary owner Femo ID is required.');
+      const adminIds=await resolveFemoIds(parseFemoIds(creatorSpaceEditPeople.adminsFemoIds));
+      const authorIds=await resolveFemoIds(parseFemoIds(creatorSpaceEditPeople.authorsFemoIds));
       const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+selectedCreatorSpace._id,{
         method:'PATCH',headers:{Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'},
         body:JSON.stringify({
@@ -220,7 +233,9 @@ export const UserList: React.FC = () => {
           avatarUrl:selectedCreatorSpace.avatarUrl||'',coverUrl:selectedCreatorSpace.coverUrl||'',
           visibility:selectedCreatorSpace.visibility||'public',description:selectedCreatorSpace.description||'',
           categories:selectedCreatorSpace.categories||[],targetCountries:selectedCreatorSpace.targetCountries||[],
-          primaryAdminId:creatorSpaceEditPeople.ownerId,admins:parseIds(creatorSpaceEditPeople.admins),authors:parseIds(creatorSpaceEditPeople.authors),
+          primaryAdminId:ownerIds[0],admins:adminIds,authors:authorIds,
+          isCreatorCertified:!!selectedCreatorSpace.isCreatorCertified,isVip:!!selectedCreatorSpace.isVip,
+          requestCreatorBadge:creatorBadgeRequest,
         }),
       });
       const result=await response.json().catch(()=>({}));
@@ -400,12 +415,17 @@ export const UserList: React.FC = () => {
           </div>
           <label className="mt-3 block text-xs text-slate-300">Bio<textarea value={selectedCreatorSpace.bio||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,bio:e.target.value})} rows={2} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
           <label className="mt-3 block text-xs text-slate-300">Description<textarea value={selectedCreatorSpace.description||''} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,description:e.target.value})} rows={3} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
-          <label className="mt-3 block text-xs text-slate-300">Categories (comma separated)<input value={(selectedCreatorSpace.categories||[]).join(', ')} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,categories:e.target.value.split(',').map(v=>v.trim()).filter(Boolean)})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
-          <label className="mt-3 block text-xs text-slate-300">Target countries (ISO codes, comma separated)<input value={(selectedCreatorSpace.targetCountries||[]).join(', ')} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,targetCountries:e.target.value.split(',').map(v=>v.trim().toUpperCase()).filter(Boolean)})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+          <div className="mt-3"><p className="mb-2 text-xs font-semibold text-slate-300">Categories — select all that apply</p><div className="grid max-h-48 grid-cols-1 gap-2 overflow-y-auto rounded-lg border border-slate-700 bg-slate-900 p-3 sm:grid-cols-2">{CREATOR_SPACE_CATEGORIES.map(category=><label key={category} className="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={(selectedCreatorSpace.categories||[]).includes(category)} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,categories:e.target.checked?[...(selectedCreatorSpace.categories||[]),category]:(selectedCreatorSpace.categories||[]).filter(v=>v!==category)})} className="h-4 w-4 accent-violet-500"/>{category}</label>)}</div><p className="mt-1 text-[11px] text-slate-500">Selected: {(selectedCreatorSpace.categories||[]).join(', ')||'None'}</p></div>
+          <div className="mt-3"><p className="mb-2 text-xs font-semibold text-slate-300">Target countries — select from registration country list</p><details className="rounded-lg border border-slate-700 bg-slate-900 p-3"><summary className="cursor-pointer text-sm text-white">{(selectedCreatorSpace.targetCountries||[]).length} countries selected — choose countries</summary><div className="mt-3 grid max-h-56 grid-cols-1 gap-2 overflow-y-auto sm:grid-cols-2">{COUNTRIES.map(country=><label key={country.code} className="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={(selectedCreatorSpace.targetCountries||[]).includes(country.code)} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,targetCountries:e.target.checked?[...(selectedCreatorSpace.targetCountries||[]),country.code]:(selectedCreatorSpace.targetCountries||[]).filter(v=>v!==country.code)})} className="h-4 w-4 accent-violet-500"/><span>{country.flag} {country.name} ({country.code})</span></label>)}</div></details></div>
           <div className="mt-3 grid grid-cols-1 gap-3">
-            <label className="text-xs text-slate-300">Primary admin / owner — User MongoDB ObjectId<input value={creatorSpaceEditPeople.ownerId} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,ownerId:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
-            <label className="text-xs text-slate-300">Admins — comma-separated user ObjectIds<input value={creatorSpaceEditPeople.admins} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,admins:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
-            <label className="text-xs text-slate-300">Authors — comma-separated user ObjectIds<input value={creatorSpaceEditPeople.authors} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,authors:e.target.value})} className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Primary admin / owner — Femo ID<input inputMode="numeric" pattern="[0-9]*" value={creatorSpaceEditPeople.ownerFemoId} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,ownerFemoId:e.target.value.replace(/[^0-9]/g,'')})} placeholder="Enter user's Femo ID" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Admins — comma-separated Femo IDs<input inputMode="numeric" value={creatorSpaceEditPeople.adminsFemoIds} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,adminsFemoIds:e.target.value.replace(/[^0-9, ]/g,'')})} placeholder="e.g. 1000001, 1000002" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+            <label className="text-xs text-slate-300">Authors — comma-separated Femo IDs<input inputMode="numeric" value={creatorSpaceEditPeople.authorsFemoIds} onChange={e=>setCreatorSpaceEditPeople({...creatorSpaceEditPeople,authorsFemoIds:e.target.value.replace(/[^0-9, ]/g,'')})} placeholder="e.g. 1000003, 1000004" className="mt-1 w-full rounded-lg border border-slate-700 bg-slate-900 p-2 text-sm text-white"/></label>
+          </div>
+          <div className="mt-4 space-y-3 rounded-lg border border-amber-500/30 bg-amber-950/20 p-3">
+            <label className="flex items-start gap-2 text-xs text-amber-100"><input type="checkbox" checked={creatorBadgeRequest} onChange={e=>setCreatorBadgeRequest(e.target.checked)} className="mt-0.5 h-4 w-4 accent-amber-500"/> <span><strong>Send Creator Badge request notification</strong><span className="mt-1 block text-amber-200/70">Notifies the eligible owner, admins and authors in Creator Studio and FemoSpace notifications, with this {selectedCreatorSpace.type} name and request details.</span></span></label>
+            <label className="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={!!selectedCreatorSpace.isCreatorCertified} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,isCreatorCertified:e.target.checked})} className="h-4 w-4 accent-violet-500"/> Grant Creator badge</label>
+            <label className="flex items-center gap-2 text-xs text-slate-200"><input type="checkbox" checked={!!selectedCreatorSpace.isVip} onChange={e=>setSelectedCreatorSpace({...selectedCreatorSpace,isVip:e.target.checked})} className="h-4 w-4 accent-amber-500"/> Grant VIP badge</label>
           </div>
           <button type="button" disabled={creatorSpaceSaving||creatorSpaceDetailLoading} onClick={()=>void saveCreatorSpace()} className="mt-4 rounded-lg bg-violet-700 px-4 py-2 text-sm font-bold text-white disabled:opacity-50">{creatorSpaceSaving?'Saving…':'Save all creator-space changes'}</button>
         </section>
