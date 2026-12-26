@@ -1,3 +1,4 @@
+import { ContactSupportForm } from './ContactSupportForm';
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { X, Mail, Phone, Copy, Check } from 'lucide-react';
@@ -63,6 +64,7 @@ export const ContactModal: React.FC<ContactModalProps> = ({ onClose, mode = 'aut
                         {t('contact.description', 'Reach out to us via any of the following channels:')}
                     </p>
 
+                    <ContactSupportForm />
                     <div className="space-y-3">
                         {contacts.map((contact, index) => (
                             <motion.div
