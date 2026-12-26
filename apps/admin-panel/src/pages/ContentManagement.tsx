@@ -106,7 +106,7 @@ export const ContentManagement: React.FC = () => {
   return <div className="space-y-6 animate-fade-in">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-3xl font-black text-white">Content Management</h1><p className="mt-1 text-sm text-slate-400">Manage live MongoDB content across profiles, Pages, Groups and Channels — without leaving FemoSpace Admin.</p></div>
-      <button onClick={load} className="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 px-4 py-3 text-sm font-bold text-white"><RefreshCw size={16}/> Refresh</button>
+      <button type="button" onClick={load} disabled={loading} aria-live="polite" className={"inline-flex items-center gap-2 rounded-xl border px-4 py-3 text-sm font-bold text-white transition-colors disabled:cursor-not-allowed " + (loading ? "border-blue-900 bg-blue-950 text-blue-200" : "border-blue-500 bg-blue-600 hover:bg-blue-700 active:bg-blue-800")}><RefreshCw size={16} className={loading ? "animate-spin" : ""}/>{loading ? "Refreshing…" : "Refresh"}</button>
     </div>
     <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4 md:grid-cols-4">
       <div className="relative"><Search className="absolute left-3 top-3 text-slate-500" size={16}/><input className={cls+' pl-9'} placeholder="Search text, title, tags…" value={query} onChange={e=>setQuery(e.target.value)}/></div>
