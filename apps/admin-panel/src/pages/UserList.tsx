@@ -190,6 +190,8 @@ export const UserList: React.FC = () => {
     finally { setCreatorSpacesLoading(false); }
   };
   const openCreatorSpace = async (id:string) => {
+    const existing=creatorSpaces.find(item=>item._id===id);
+    if(existing) setSelectedCreatorSpace(existing);
     setCreatorSpaceDetailLoading(true); setCreatorSpaceActionError('');
     try {
       const response=await fetch(API_BASE_URL+'/creator-studio/admin/entities/'+id,{headers:{Authorization:'Bearer '+(adminAuthService.getToken()||'')}});
@@ -276,7 +278,7 @@ export const UserList: React.FC = () => {
           {user.profile?.skills?.length ? <div className="mt-3 flex flex-wrap gap-2">{user.profile.skills.map(skill=><span key={skill} className="rounded-full bg-blue-500/10 px-3 py-1 text-xs text-blue-200">{skill}</span>)}</div>:null}
         </div>}
 
-          <section className="mt-4 rounded-xl border border-violet-500/30 bg-violet-950/15 p-3 sm:p-4">
+        {selectedUser===user._id && <section className="mt-4 rounded-xl border border-violet-500/30 bg-violet-950/15 p-3 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><div><h4 className="font-bold text-violet-200">Pages · Channels · Groups</h4><p className="mt-1 text-xs text-slate-400">Real creator spaces owned, administered or authored by this user.</p></div><button type="button" onClick={()=>void loadCreatorSpaces(user._id)} className="rounded-lg border border-violet-500/30 bg-slate-900 px-3 py-2 text-xs font-bold text-violet-200">Refresh spaces</button></div>
             {creatorSpacesLoading&&<p className="text-sm text-slate-400">Loading real creator spaces…</p>}
             {creatorSpacesError&&<p className="rounded-lg bg-red-950/50 p-3 text-xs text-red-200">{creatorSpacesError}</p>}
@@ -298,12 +300,12 @@ export const UserList: React.FC = () => {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button type="button" onClick={()=>void openCreatorSpace(space._id)} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-bold text-white">Open full details</button>
-                  {space.status==='restricted'?<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'restore')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white"><RotateCcw size={13}/> Restore</button>:<><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'block')} className="inline-flex items-center gap-1 rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white"><Ban size={13}/> Block</button><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'suspend')} className="rounded-lg bg-orange-800 px-3 py-2 text-xs font-bold text-white">Suspend</button></>}
+                  {space.status==='restricted'||space.status==='deleted'?<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'restore')} className="inline-flex items-center gap-1 rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white"><RotateCcw size={13}/> Restore</button>:<><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'block')} className="inline-flex items-center gap-1 rounded-lg bg-amber-800 px-3 py-2 text-xs font-bold text-white"><Ban size={13}/> Block</button><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'suspend')} className="rounded-lg bg-orange-800 px-3 py-2 text-xs font-bold text-white">Suspend</button></>}
                   {space.status!=='deleted'&&<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(space,'delete')} className="inline-flex items-center gap-1 rounded-lg bg-black px-3 py-2 text-xs font-bold text-red-300 ring-1 ring-red-800"><Trash2 size={13}/> Delete {space.type}</button>}
                 </div>
               </article>;
             })}</div>
-          </section>
+          </section>}
 
         {selectedUser===user._id && <div className="mt-4 rounded-xl border border-blue-500/20 bg-blue-950/20 p-3">
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-blue-200">Request verification</p>
@@ -351,7 +353,7 @@ export const UserList: React.FC = () => {
         </div>
         <div className="mt-3 rounded-xl bg-slate-900 p-3"><p className="mb-2 text-xs font-bold uppercase text-slate-500">All members and author invitations</p>{(selectedCreatorSpace.members||[]).map((m,i)=><div key={i} className="flex items-center gap-2 border-b border-slate-800 py-2 text-xs text-slate-300">{m.userId?.profile?.avatarUrl?<img src={m.userId.profile.avatarUrl} alt="" className="h-7 w-7 rounded-full object-cover"/>:<UserRound size={15}/>}<span>{[m.userId?.profile?.firstName,m.userId?.profile?.lastName].filter(Boolean).join(' ')||m.userId?.username||'Unknown'} · {m.role} · {m.status} · {date(m.joinedAt)}</span></div>)}{(selectedCreatorSpace.authorInvites||[]).map((m,i)=><div key={'invite'+i} className="py-1 text-xs text-slate-400">Author invite: {m.userId?.username||'Unknown'} · {m.status} · {date(m.createdAt)}</div>)}</div>
         {(selectedCreatorSpace.restrictionReason||selectedCreatorSpace.adminModerationHistory?.length)&&<div className="mt-3 rounded-xl border border-amber-500/20 bg-amber-950/20 p-3"><p className="text-xs font-bold uppercase text-amber-200">Moderation history</p><p className="mt-1 text-xs text-slate-300">{selectedCreatorSpace.restrictionType||''} · {selectedCreatorSpace.restrictionReason||''} · {date(selectedCreatorSpace.restrictionStartedAt)}</p>{(selectedCreatorSpace.adminModerationHistory||[]).map((h,i)=><p key={i} className="mt-2 text-xs text-slate-400">{h.action} by {h.adminName||'Admin'} · {date(h.createdAt)} · {h.reason||'No reason'}</p>)}</div>}
-        <div className="mt-4 flex flex-wrap justify-end gap-2">{selectedCreatorSpace.status==='restricted'?<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'restore')} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Restore</button>:<><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'block')} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white">Block</button><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'suspend')} className="rounded-lg bg-orange-700 px-4 py-2 text-sm font-bold text-white">Suspend</button></>}{selectedCreatorSpace.status!=='deleted'&&<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'delete')} className="rounded-lg bg-black px-4 py-2 text-sm font-bold text-red-300 ring-1 ring-red-800">Delete {selectedCreatorSpace.type}</button>}</div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">{selectedCreatorSpace.status==='restricted'||selectedCreatorSpace.status==='deleted'?<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'restore')} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-bold text-white">Restore</button>:<><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'block')} className="rounded-lg bg-amber-700 px-4 py-2 text-sm font-bold text-white">Block</button><button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'suspend')} className="rounded-lg bg-orange-700 px-4 py-2 text-sm font-bold text-white">Suspend</button></>}{selectedCreatorSpace.status!=='deleted'&&<button type="button" disabled={creatorSpaceActionBusy} onClick={()=>void moderateCreatorSpace(selectedCreatorSpace,'delete')} className="rounded-lg bg-black px-4 py-2 text-sm font-bold text-red-300 ring-1 ring-red-800">Delete {selectedCreatorSpace.type}</button>}</div>
       </div>
     </div>}
 
