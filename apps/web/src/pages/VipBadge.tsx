@@ -60,10 +60,15 @@ export const VipBadge: React.FC = () => {
                 form.append('purpose', 'vip');
                 setUploadingProof(true);
                 const uploaded = await api.post('/upload/payment-proof', form);
-                submittedProofUrl = uploaded.data?.url || submittedProofUrl;
+                const payload = uploaded.data?.data ?? uploaded.data?.result ?? uploaded.data;
+                const uploadedUrl = payload?.url ?? payload?.proofUrl ?? payload?.fileUrl;
+                if (typeof uploadedUrl !== 'string' || !/^https:\/\//i.test(uploadedUrl)) {
+                    throw new Error('Receipt upload completed but the server did not return a secure proof URL. Please retry the upload.');
+                }
+                submittedProofUrl = uploadedUrl;
                 setUploadingProof(false);
             }
-            if (!submittedProofUrl.startsWith('https://')) throw new Error('Enter a secure payment proof link or upload a receipt file.');
+            if (!/^https:\/\//i.test(submittedProofUrl)) throw new Error('Enter a secure payment proof link or upload a receipt file.');
             await vipService.buyVip(selectedPlan, selectedMethod, submittedProofUrl, transactionId, selectedAccountIds);
             setSuccess(true);
             if (refreshUser) refreshUser();
