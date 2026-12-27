@@ -104,6 +104,16 @@ export class AdminWalletController {
             { $inc: { availableBalance: transaction.amount, withdrawableBalance: transaction.amount } },
             { upsert: true, session },
           );
+        } else if (transaction.type === 'withdraw' && transaction.metadata?.fundsReserved === true) {
+          const change = body.decision === 'approve'
+            ? { $inc: { pendingBalance: -transaction.amount } }
+            : { $inc: { pendingBalance: -transaction.amount, availableBalance: transaction.amount, withdrawableBalance: transaction.amount } };
+          const walletUpdate = await this.wallets.updateOne(
+            { userId: transaction.userId, pendingBalance: { $gte: transaction.amount } },
+            change,
+            { session },
+          );
+          if (!walletUpdate.modifiedCount) throw new BadRequestException('Reserved withdrawal funds could not be reconciled.');
         } else if (body.decision === 'approve' && transaction.type === 'withdraw') {
           const debit = await this.wallets.updateOne(
             { userId: transaction.userId, availableBalance: { $gte: transaction.amount }, withdrawableBalance: { $gte: transaction.amount } },
