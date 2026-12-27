@@ -60,10 +60,30 @@ export const VipBadge: React.FC = () => {
                 form.append('purpose', 'vip');
                 setUploadingProof(true);
                 const uploaded = await api.post('/upload/payment-proof', form);
-                const payload = uploaded.data?.data ?? uploaded.data?.result ?? uploaded.data;
-                const uploadedUrl = payload?.url ?? payload?.proofUrl ?? payload?.fileUrl;
+                const findProofUrl = (value: any, depth = 0): string | undefined => {
+                    if (depth > 5 || value == null) return undefined;
+                    if (typeof value === 'string') return /^https:\/\//i.test(value) ? value : undefined;
+                    if (Array.isArray(value)) {
+                        for (const item of value) {
+                            const found = findProofUrl(item, depth + 1);
+                            if (found) return found;
+                        }
+                        return undefined;
+                    }
+                    if (typeof value !== 'object') return undefined;
+                    for (const key of ['proofUrl', 'url', 'fileUrl', 'secureUrl', 'location']) {
+                        const candidate = value[key];
+                        if (typeof candidate === 'string' && /^https:\/\//i.test(candidate)) return candidate;
+                    }
+                    for (const key of ['data', 'result', 'payload', 'file', 'upload']) {
+                        const found = findProofUrl(value[key], depth + 1);
+                        if (found) return found;
+                    }
+                    return undefined;
+                };
+                const uploadedUrl = findProofUrl(uploaded.data);
                 if (typeof uploadedUrl !== 'string' || !/^https:\/\//i.test(uploadedUrl)) {
-                    throw new Error('Receipt upload completed but the server did not return a secure proof URL. Please retry the upload.');
+                    throw new Error('Receipt upload was received, but its URL could not be read. Please try again or paste the secure receipt link.');
                 }
                 submittedProofUrl = uploadedUrl;
                 setUploadingProof(false);
