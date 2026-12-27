@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useState} from 'react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
-import { RefreshCw,Search,Wallet,CreditCard,DollarSign,ArrowDownToLine,ArrowUpFromLine,CheckCircle,XCircle,SlidersHorizontal,History } from 'lucide-react';
+import { RefreshCw,Search,Wallet,CreditCard,ArrowDownToLine,ArrowUpFromLine,CheckCircle,XCircle,History } from 'lucide-react';
 
 type Tx={_id:string;userId?:any;type:string;amount:number;currency?:string;status:string;method:string;referenceId?:string;description?:string;metadata?:any;createdAt?:string};
 type WalletRow={_id:string;userId?:any;availableBalance:number;pendingBalance:number;escrowBalance:number;withdrawableBalance:number;currency:string};
