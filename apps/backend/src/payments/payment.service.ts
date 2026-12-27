@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable, InternalServerErrorException, ServiceUnavailableException, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { WalletService } from '../wallet/wallet.service';
 import Stripe from 'stripe';
@@ -7,7 +7,7 @@ import Stripe from 'stripe';
 export class PaymentService {
     private readonly stripePublicKey: string;
     private readonly stripeSecretKey: string;
-    private readonly stripe: Stripe;
+    private readonly stripe: Stripe | null;
 
     constructor(
         private readonly walletService: WalletService,
@@ -15,27 +15,35 @@ export class PaymentService {
     ) {
         this.stripePublicKey = this.configService.get<string>('STRIPE_PUBLISHABLE_KEY') || '';
         this.stripeSecretKey = this.configService.get<string>('STRIPE_SECRET_KEY') || '';
-        this.stripe = new Stripe(this.stripeSecretKey, {
-            apiVersion: '2025-02-24-preview' as any,
-        });
+        this.stripe = this.stripeSecretKey ? new Stripe(this.stripeSecretKey, { apiVersion: '2025-02-24-preview' as any }) : null;
     }
 
-    // Real bank details for users
     getBankDetails() {
-        return {
-            bankName: 'Femo Global Bank',
-            accountName: 'FemoSpace Operations Ltd',
-            accountNumber: '880011223344',
-            branch: 'Main HQ',
-            swiftCode: 'FEMOGBLX',
-            instructions: 'Please include your User ID in the reference field for instant tracking.',
-        };
+        const bankName = this.configService.get<string>('FEMO_BANK_NAME') || '';
+        const accountName = this.configService.get<string>('FEMO_BANK_ACCOUNT_NAME') || '';
+        const accountNumber = this.configService.get<string>('FEMO_BANK_ACCOUNT_NUMBER') || '';
+        const configured = !!(bankName && accountName && accountNumber);
+        return { configured, bankName: configured ? bankName : null, accountName: configured ? accountName : null, accountNumber: configured ? accountNumber : null, branch: this.configService.get<string>('FEMO_BANK_BRANCH') || null, swiftCode: this.configService.get<string>('FEMO_BANK_SWIFT') || null, instructions: configured ? 'Include your Femo ID or transaction reference when making the transfer.' : 'Bank transfer details are awaiting secure configuration.' };
+    }
+
+    getSupportedMethods() {
+        const bank = this.getBankDetails();
+        return [
+            { id: 'stripe', name: 'Visa / Mastercard', icon: 'credit-card', enabled: !!this.stripeSecretKey, setupRequired: !this.stripeSecretKey },
+            { id: 'paypal', name: 'PayPal', icon: 'paypal', enabled: false, setupRequired: true },
+            { id: 'binance', name: 'Binance Pay', icon: 'bitcoin', enabled: false, setupRequired: true },
+            { id: 'skrill', name: 'Skrill', icon: 'wallet', enabled: false, setupRequired: true },
+            { id: 'bank-transfer', name: 'Direct Bank Transfer', icon: 'bank', enabled: bank.configured, setupRequired: !bank.configured },
+            { id: 'payoneer', name: 'Payoneer', icon: 'check-circle', enabled: false, setupRequired: true },
+        ];
     }
 
     /**
      * Stripe Checkout Session creation structure.
      */
     async createStripeSession(userId: string, amount: number) {
+        if (!this.stripe || !this.stripeSecretKey) throw new ServiceUnavailableException('Stripe is not configured yet. Add provider credentials to enable card payments.');
+        if (!Number.isFinite(amount) || amount < 1 || amount > 10000) throw new BadRequestException('Deposit amount must be between 1 and 10,000 USD');
         try {
             const session = await this.stripe.checkout.sessions.create({
                 payment_method_types: ['card'],
@@ -75,21 +83,14 @@ export class PaymentService {
      * PayPal Order creation.
      */
     async createPayPalOrder(userId: string, amount: number) {
-        return {
-            id: 'PP-MOCK-ORDER-ID',
-            status: 'CREATED',
-            links: [{ href: 'https://www.paypal.com/mock-checkout', rel: 'approve' }]
-        };
+        throw new ServiceUnavailableException('PayPal requires API credentials and verified webhook configuration before activation.');
     }
 
     /**
      * Binance Pay Order creation.
      */
     async createBinanceOrder(userId: string, amount: number) {
-        return {
-            prepayId: 'BINANCE-MOCK-ID',
-            checkoutUrl: 'https://pay.binance.com/mock-checkout',
-        };
+        throw new ServiceUnavailableException('Binance Pay requires API credentials and verified webhook configuration before activation.');
     }
 
     /**
@@ -97,9 +98,6 @@ export class PaymentService {
      * This is where funds are actually added to the wallet once payment is verified.
      */
     async handleWebhook(provider: string, payload: any) {
-        // 1. Verify Signature
-        // 2. Extract UserId and Amount
-        // 3. await this.walletService.deposit(userId, amount, provider as any, refId);
-        return { received: true };
+        throw new ServiceUnavailableException(provider + ' webhook processing is not enabled until signature verification and idempotent event handling are configured.');
     }
 }

@@ -67,17 +67,19 @@ export class WalletService {
      * For the manual Bank Transfer, it will start with 'pending' status.
      */
     async deposit(userId: string, amount: number, method: PaymentMethod, referenceId?: string): Promise<any> {
-        const wallet = await this.getOrCreateWallet(userId);
-
-        // Create pending transaction if it's bank transfer or needs manual verification
-        const status = method === 'bank-transfer' ? 'pending' : 'completed';
-        const transaction = await this.recordTransaction(userId, 'deposit', amount, method, referenceId, `Deposit via ${method}`, {}, status);
-
-        if (status === 'completed') {
-            wallet.availableBalance += amount;
-            await wallet.save();
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 10000) {
+            throw new BadRequestException('Deposit amount must be greater than zero and no more than 10,000');
         }
-
+        // Direct API calls must never credit balances without a verified provider event.
+        // Bank transfer remains pending until an administrator verifies the submitted proof.
+        if (method !== 'bank-transfer') {
+            throw new BadRequestException('External payment deposits can only be credited after verified provider webhook processing.');
+        }
+        const wallet = await this.getOrCreateWallet(userId);
+        const transaction = await this.recordTransaction(
+            userId, 'deposit', amount, method, referenceId,
+            'Manual bank transfer awaiting admin verification', {}, 'pending'
+        );
         return { wallet, transaction };
     }
 
@@ -85,6 +87,7 @@ export class WalletService {
      * Marketplace Escrow: Holds buyer funds when an order is placed.
      */
     async holdInEscrow(buyerId: string, sellerId: string, amount: number, orderId: string): Promise<Escrow> {
+        if (!Types.ObjectId.isValid(buyerId) || !Types.ObjectId.isValid(sellerId) || !Number.isFinite(amount) || amount <= 0 || !orderId?.trim()) throw new BadRequestException('Valid buyer, seller, amount and order are required');
         const buyerWallet = await this.getOrCreateWallet(buyerId);
 
         if (buyerWallet.availableBalance < amount) {
@@ -116,6 +119,7 @@ export class WalletService {
      * Release Escrow: Buyer confirms delivery or auto-release timer is hit.
      */
     async releaseEscrow(orderId: string): Promise<void> {
+        if (!orderId?.trim()) throw new BadRequestException('Order ID is required');
         const escrow = await this.escrowModel.findOne({ orderId, status: 'held' });
         if (!escrow) throw new NotFoundException('No active escrow found for this order');
 
@@ -143,6 +147,7 @@ export class WalletService {
      * AI Credits logic: Deduct small amounts based on tool use.
      */
     async deductAICredits(userId: string, amount: number, toolName: string): Promise<void> {
+        if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('AI credit amount must be greater than zero');
         const wallet = await this.getOrCreateWallet(userId);
         if (wallet.availableBalance < amount) {
             throw new BadRequestException(`Insufficient balance for AI Tool: ${toolName}`);

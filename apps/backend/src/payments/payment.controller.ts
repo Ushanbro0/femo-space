@@ -14,14 +14,7 @@ export class PaymentController {
 
     @Get('methods')
     async getSupportedMethods() {
-        return [
-            { id: 'paypal', name: 'PayPal', icon: 'paypal', enabled: true },
-            { id: 'binance', name: 'Binance Crypto', icon: 'bitcoin', enabled: true },
-            { id: 'stripe', name: 'Visa / Mastercard', icon: 'credit-card', enabled: true },
-            { id: 'skrill', name: 'Skrill', icon: 'wallet', enabled: true },
-            { id: 'bank-transfer', name: 'Direct Bank Transfer', icon: 'bank', enabled: true },
-            { id: 'payoneer', name: 'Payoneer', icon: 'check-circle', enabled: true },
-        ];
+        return this.paymentService.getSupportedMethods();
     }
 
     @Post('create-session/:provider')
