@@ -75,7 +75,8 @@ export const DepositFunds = () => {
         setIsLoading(true);
         setError('');
         try {
-            let submittedProofUrl = proofUrl.trim();
+            const submittedPaymentUrl = proofUrl.trim();
+            let uploadedProofFileUrl = '';
             if (proofFile) {
                 const form = new FormData();
                 form.append('file', proofFile);
@@ -115,10 +116,10 @@ export const DepositFunds = () => {
                     console.error('Payment proof upload response did not contain a readable HTTPS URL', { status: uploaded?.status, responseKeys: Object.keys(uploaded?.data || {}) });
                     throw new Error('The receipt was uploaded, but the secure link could not be read from the server response. Please retry.');
                 }
-                submittedProofUrl = uploadedUrl;
+                uploadedProofFileUrl = uploadedUrl;
             }
-            if (!/^https:\/\//i.test(submittedProofUrl)) throw new Error('Enter a secure proof link or upload a receipt file.');
-            await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: submittedProofUrl, reference });
+            if (!submittedPaymentUrl && !uploadedProofFileUrl) throw new Error('Enter a secure payment URL or upload a receipt file.');
+            await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), paymentUrl: submittedPaymentUrl, proofFileUrl: uploadedProofFileUrl, proofUrl: submittedPaymentUrl || uploadedProofFileUrl, reference });
             setSubmitted(true);
         } catch (err: any) {
             const responseData = err?.response?.data;
