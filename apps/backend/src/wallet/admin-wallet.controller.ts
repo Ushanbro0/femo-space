@@ -1,6 +1,7 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model, Types } from 'mongoose';
+import { Connection, Model, Types } from 'mongoose';
+import { InjectConnection } from '@nestjs/mongoose';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { Wallet } from './schemas/wallet.schema';
 import { Transaction } from './schemas/transaction.schema';
@@ -10,6 +11,7 @@ import { User } from '../users/schemas/user.schema';
 @UseGuards(JwtAuthGuard)
 export class AdminWalletController {
   constructor(
+    @InjectConnection() private readonly connection: Connection,
     @InjectModel(Wallet.name) private readonly wallets: Model<Wallet>,
     @InjectModel(Transaction.name) private readonly transactions: Model<Transaction>,
     @InjectModel(User.name) private readonly users: Model<User>,
@@ -50,7 +52,7 @@ export class AdminWalletController {
     const filter: any = {};
     if (status !== 'all') filter.status = status;
     if (type !== 'all') filter.type = type;
-    const users = q.trim() ? await this.users.find({ $or: [{ username: new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }, { email: new RegExp(q.trim(), 'i') }, { femoMail: new RegExp(q.trim(), 'i') }] }).select('_id').limit(100).lean() : [];
+    const users = q.trim() ? await this.users.find({ $or: [{ username: new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }, { email: new RegExp(q.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\new RegExp(q.trim(), 'i')'), 'i') }, { femoMail: new RegExp(q.trim(), 'i') }] }).select('_id').limit(100).lean() : [];
     if (q.trim()) {
       const clauses: any[] = [{ referenceId: new RegExp(q.trim(), 'i') }, { description: new RegExp(q.trim(), 'i') }];
       if (users.length) clauses.push({ userId: { $in: users.map(u => u._id) } });
@@ -85,36 +87,45 @@ export class AdminWalletController {
     const admin = await this.assertAdmin(req);
     if (!Types.ObjectId.isValid(id) || !['approve','reject'].includes(body.decision)) throw new BadRequestException('Invalid review request');
     const adminName = [admin?.profile?.firstName, admin?.profile?.lastName].filter(Boolean).join(' ') || admin?.username || 'Admin';
-    // Claim the pending record first so concurrent admin clicks cannot credit/debit twice.
-    const transaction = await this.transactions.findOneAndUpdate(
-      { _id: id, status: 'pending' },
-      { $set: { status: 'on-hold' } },
-      { new: true },
-    );
-    if (!transaction) throw new BadRequestException('Transaction is no longer pending or is already being reviewed');
+    const session = await this.connection.startSession();
+    let result: any;
     try {
-      if (body.decision === 'approve' && transaction.type === 'deposit') {
-        await this.wallets.updateOne({ userId: transaction.userId }, { $inc: { availableBalance: transaction.amount, withdrawableBalance: transaction.amount } }, { upsert: true });
-      } else if (body.decision === 'approve' && transaction.type === 'withdraw') {
-        const debit = await this.wallets.updateOne(
-          { userId: transaction.userId, availableBalance: { $gte: transaction.amount }, withdrawableBalance: { $gte: transaction.amount } },
-          { $inc: { availableBalance: -transaction.amount, withdrawableBalance: -transaction.amount } },
+      await session.withTransaction(async () => {
+        const transaction = await this.transactions.findOneAndUpdate(
+          { _id: id, status: 'pending' },
+          { $set: { status: 'on-hold' } },
+          { new: true, session },
         );
-        if (!debit.modifiedCount) throw new BadRequestException('Insufficient available/withdrawable balance for this withdrawal');
-      }
-      const updated = await this.transactions.findOneAndUpdate(
-        { _id: id, status: 'on-hold' },
-        { $set: {
-          status: body.decision === 'approve' ? 'completed' : 'failed',
-          metadata: { ...(transaction.metadata || {}), review: { decision: body.decision, reason: body.reason || '', reviewedById: String((admin as any)._id), reviewedByName: adminName, reviewedAt: new Date() } },
-        } },
-        { new: true },
-      );
-      if (!updated) throw new BadRequestException('Transaction review state changed unexpectedly');
-      return { success: true, data: updated };
-    } catch (error) {
-      await this.transactions.updateOne({ _id: id, status: 'on-hold' }, { $set: { status: 'pending' } });
-      throw error;
+        if (!transaction) throw new BadRequestException('Transaction is no longer pending or is already being reviewed');
+        if (body.decision === 'approve' && transaction.type === 'deposit') {
+          await this.wallets.updateOne(
+            { userId: transaction.userId },
+            { $inc: { availableBalance: transaction.amount, withdrawableBalance: transaction.amount } },
+            { upsert: true, session },
+          );
+        } else if (body.decision === 'approve' && transaction.type === 'withdraw') {
+          const debit = await this.wallets.updateOne(
+            { userId: transaction.userId, availableBalance: { $gte: transaction.amount }, withdrawableBalance: { $gte: transaction.amount } },
+            { $inc: { availableBalance: -transaction.amount, withdrawableBalance: -transaction.amount } },
+            { session },
+          );
+          if (!debit.modifiedCount) throw new BadRequestException('Insufficient available/withdrawable balance for this withdrawal');
+        } else if (body.decision === 'approve' && !['deposit', 'withdraw'].includes(transaction.type)) {
+          throw new BadRequestException('This transaction type cannot be approved through wallet review');
+        }
+        result = await this.transactions.findOneAndUpdate(
+          { _id: id, status: 'on-hold' },
+          { $set: {
+            status: body.decision === 'approve' ? 'completed' : 'failed',
+            metadata: { ...(transaction.metadata || {}), review: { decision: body.decision, reason: body.reason || '', reviewedById: String((admin as any)._id), reviewedByName: adminName, reviewedAt: new Date() } },
+          } },
+          { new: true, session },
+        );
+        if (!result) throw new BadRequestException('Transaction review state changed unexpectedly');
+      });
+      return { success: true, data: result };
+    } finally {
+      await session.endSession();
     }
   }
 
@@ -122,19 +133,28 @@ export class AdminWalletController {
   async adjustWallet(@Req() req: any, @Param('userId') userId: string, @Body() body: { amount: number; direction: 'credit'|'debit'; reason: string }) {
     const admin = await this.assertAdmin(req);
     if (!Types.ObjectId.isValid(userId) || !Number.isFinite(body.amount) || body.amount <= 0 || body.amount > 1000000 || !['credit','debit'].includes(body.direction) || !body.reason?.trim()) throw new BadRequestException('Valid amount, direction and reason are required');
-    const inc = body.direction === 'credit' ? body.amount : -body.amount;
-    const wallet = await this.wallets.findOneAndUpdate(
-      body.direction === 'credit' ? { userId: new Types.ObjectId(userId) } : { userId: new Types.ObjectId(userId), availableBalance: { $gte: body.amount }, withdrawableBalance: { $gte: body.amount } },
-      { $inc: { availableBalance: inc, withdrawableBalance: inc } },
-      { new: true, upsert: body.direction === 'credit', setDefaultsOnInsert: true },
-    );
-    if (!wallet) throw new BadRequestException('Insufficient withdrawable balance');
     const adminName = [admin?.profile?.firstName, admin?.profile?.lastName].filter(Boolean).join(' ') || admin?.username || 'Admin';
-    const transaction = await this.transactions.create({
-      userId: new Types.ObjectId(userId), type: body.direction === 'credit' ? 'deposit' : 'withdraw', amount: body.amount,
-      method: 'femo-wallet', status: 'completed', description: 'Admin wallet adjustment: ' + body.reason.trim(),
-      metadata: { adminAdjustment: true, direction: body.direction, reason: body.reason.trim(), reviewedById: String((admin as any)._id), reviewedByName: adminName, reviewedAt: new Date() },
-    });
-    return { success: true, data: { wallet, transaction } };
+    const session = await this.connection.startSession();
+    let result: any;
+    try {
+      await session.withTransaction(async () => {
+        const inc = body.direction === 'credit' ? body.amount : -body.amount;
+        const wallet = await this.wallets.findOneAndUpdate(
+          body.direction === 'credit' ? { userId: new Types.ObjectId(userId) } : { userId: new Types.ObjectId(userId), availableBalance: { $gte: body.amount }, withdrawableBalance: { $gte: body.amount } },
+          { $inc: { availableBalance: inc, withdrawableBalance: inc } },
+          { new: true, upsert: body.direction === 'credit', setDefaultsOnInsert: true, session },
+        );
+        if (!wallet) throw new BadRequestException('Insufficient withdrawable balance');
+        const [transaction] = await this.transactions.create([{
+          userId: new Types.ObjectId(userId), type: body.direction === 'credit' ? 'deposit' : 'withdraw', amount: body.amount,
+          method: 'femo-wallet', status: 'completed', description: 'Admin wallet adjustment: ' + body.reason.trim(),
+          metadata: { adminAdjustment: true, direction: body.direction, reason: body.reason.trim(), reviewedById: String((admin as any)._id), reviewedByName: adminName, reviewedAt: new Date() },
+        }], { session });
+        result = { wallet, transaction };
+      });
+      return { success: true, data: result };
+    } finally {
+      await session.endSession();
+    }
   }
 }
