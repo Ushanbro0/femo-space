@@ -81,8 +81,28 @@ export const DepositFunds = () => {
                 form.append('file', proofFile);
                 form.append('purpose', 'wallet');
                 const uploaded = await api.post('/upload/payment-proof', form);
-                const payload = uploaded.data?.data ?? uploaded.data?.result ?? uploaded.data;
-                const uploadedUrl = payload?.url ?? payload?.proofUrl ?? payload?.fileUrl;
+                const findProofUrl = (value: any, depth = 0): string | undefined => {
+                    if (depth > 5 || value == null) return undefined;
+                    if (typeof value === 'string') return /^https:\/\//i.test(value) ? value : undefined;
+                    if (Array.isArray(value)) {
+                        for (const item of value) {
+                            const found = findProofUrl(item, depth + 1);
+                            if (found) return found;
+                        }
+                        return undefined;
+                    }
+                    if (typeof value !== 'object') return undefined;
+                    for (const key of ['proofUrl', 'url', 'fileUrl', 'secureUrl', 'location']) {
+                        const candidate = value[key];
+                        if (typeof candidate === 'string' && /^https:\/\//i.test(candidate)) return candidate;
+                    }
+                    for (const key of ['data', 'result', 'payload', 'file', 'upload']) {
+                        const found = findProofUrl(value[key], depth + 1);
+                        if (found) return found;
+                    }
+                    return undefined;
+                };
+                const uploadedUrl = findProofUrl(uploaded.data);
                 if (typeof uploadedUrl !== 'string' || !/^https:\/\//i.test(uploadedUrl)) {
                     throw new Error('Receipt upload completed but the server did not return a secure proof URL. Please retry the upload.');
                 }
@@ -92,7 +112,11 @@ export const DepositFunds = () => {
             await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: submittedProofUrl, reference });
             setSubmitted(true);
         } catch (err: any) {
-            setError(err.response?.data?.message || 'Failed to submit bank transfer proof.');
+            const responseData = err?.response?.data;
+            const serverMessage = typeof responseData === 'string'
+                ? responseData
+                : responseData?.message ?? responseData?.error?.message ?? responseData?.data?.message;
+            setError(serverMessage || err?.message || 'Could not submit your bank transfer proof. Please check your connection and try again.');
         } finally { setIsLoading(false); }
     };
 
