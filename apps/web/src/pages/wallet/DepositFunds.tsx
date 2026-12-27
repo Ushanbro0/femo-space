@@ -81,32 +81,41 @@ export const DepositFunds = () => {
                 form.append('file', proofFile);
                 form.append('purpose', 'wallet');
                 const uploaded = await api.post('/upload/payment-proof', form);
-                const findProofUrl = (value: any, depth = 0): string | undefined => {
-                    if (depth > 5 || value == null) return undefined;
-                    if (typeof value === 'string') return /^https:\/\//i.test(value) ? value : undefined;
-                    if (Array.isArray(value)) {
-                        for (const item of value) {
-                            const found = findProofUrl(item, depth + 1);
+                const findSecureProofUrl = (input: any): string | undefined => {
+                    const visited = new Set<any>();
+                    const visit = (value: any): string | undefined => {
+                        if (value == null) return undefined;
+                        if (typeof value === 'string') {
+                            const candidate = value.trim();
+                            if (/^https:\/\//i.test(candidate)) {
+                                try { const parsed = new URL(candidate); return parsed.protocol === 'https:' ? parsed.toString() : undefined; }
+                                catch { return undefined; }
+                            }
+                            if ((candidate.startsWith('{') && candidate.endsWith('}')) || (candidate.startsWith('[') && candidate.endsWith(']'))) {
+                                try { return visit(JSON.parse(candidate)); } catch { return undefined; }
+                            }
+                            return undefined;
+                        }
+                        if (typeof value !== 'object' || visited.has(value)) return undefined;
+                        visited.add(value);
+                        for (const key of ['proofUrl','proof_url','secureUrl','secure_url','fileUrl','file_url','downloadUrl','download_url','url','href','location']) {
+                            const found = visit(value[key]);
+                            if (found) return found;
+                        }
+                        for (const nested of Object.values(value)) {
+                            const found = visit(nested);
                             if (found) return found;
                         }
                         return undefined;
-                    }
-                    if (typeof value !== 'object') return undefined;
-                    for (const key of ['proofUrl', 'url', 'fileUrl', 'secureUrl', 'location']) {
-                        const candidate = value[key];
-                        if (typeof candidate === 'string' && /^https:\/\//i.test(candidate)) return candidate;
-                    }
-                    for (const key of ['data', 'result', 'payload', 'file', 'upload']) {
-                        const found = findProofUrl(value[key], depth + 1);
-                        if (found) return found;
-                    }
-                    return undefined;
+                    };
+                    return visit(input);
                 };
-                const uploadedUrl = findProofUrl(uploaded.data);
-                if (typeof uploadedUrl !== 'string' || !/^https:\/\//i.test(uploadedUrl)) {
-                    throw new Error('Receipt upload completed but the server did not return a secure proof URL. Please retry the upload.');
+                const uploadedUrl = findSecureProofUrl(uploaded?.data) || findSecureProofUrl(uploaded);
+                if (!uploadedUrl) {
+                    console.error('Payment proof upload response did not contain a readable HTTPS URL', { status: uploaded?.status, responseKeys: Object.keys(uploaded?.data || {}) });
+                    throw new Error('The receipt was uploaded, but the secure link could not be read from the server response. Please retry.');
                 }
-                submittedProofUrl = uploadedUrl;
+
             }
             if (!/^https:\/\//i.test(submittedProofUrl)) throw new Error('Enter a secure proof link or upload a receipt file.');
             await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: submittedProofUrl, reference });
