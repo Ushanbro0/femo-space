@@ -82,35 +82,6 @@ export const DepositFunds = () => {
                 form.append('file', proofFile);
                 form.append('purpose', 'wallet');
                 const uploaded = await api.post('/upload/payment-proof', form);
-                const findSecureProofUrl = (input: any): string | undefined => {
-                    const visited = new Set<any>();
-                    const visit = (value: any): string | undefined => {
-                        if (value == null) return undefined;
-                        if (typeof value === 'string') {
-                            const candidate = value.trim();
-                            if (/^https:\/\//i.test(candidate)) {
-                                try { const parsed = new URL(candidate); return parsed.protocol === 'https:' ? parsed.toString() : undefined; }
-                                catch { return undefined; }
-                            }
-                            if ((candidate.startsWith('{') && candidate.endsWith('}')) || (candidate.startsWith('[') && candidate.endsWith(']'))) {
-                                try { return visit(JSON.parse(candidate)); } catch { return undefined; }
-                            }
-                            return undefined;
-                        }
-                        if (typeof value !== 'object' || visited.has(value)) return undefined;
-                        visited.add(value);
-                        for (const key of ['proofUrl','proof_url','secureUrl','secure_url','fileUrl','file_url','downloadUrl','download_url','url','href','location']) {
-                            const found = visit(value[key]);
-                            if (found) return found;
-                        }
-                        for (const nested of Object.values(value)) {
-                            const found = visit(nested);
-                            if (found) return found;
-                        }
-                        return undefined;
-                    };
-                    return visit(input);
-                };
                 const payload = uploaded?.data?.data ?? uploaded?.data ?? uploaded;
                 // Accept only the explicit URL fields returned by the payment-proof endpoint.
                 // Never recursively pick an unrelated API/base URL (e.g. https://...onrender.com/).
