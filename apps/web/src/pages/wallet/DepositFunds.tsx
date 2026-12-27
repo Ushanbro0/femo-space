@@ -25,6 +25,7 @@ export const DepositFunds = () => {
     const [proofUrl, setProofUrl] = useState('');
     const [reference] = useState('FEMO-' + Date.now().toString().slice(-8));
     const [submitted, setSubmitted] = useState(false);
+    const [proofFile, setProofFile] = useState<File | null>(null);
 
     useEffect(() => {
         const fetchBankDetails = async () => {
@@ -74,7 +75,15 @@ export const DepositFunds = () => {
         setIsLoading(true);
         setError('');
         try {
-            await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: proofUrl.trim(), reference });
+            let submittedProofUrl = proofUrl.trim();
+            if (proofFile) {
+                const form = new FormData();
+                form.append('file', proofFile);
+                const uploaded = await api.post('/upload/file', form);
+                submittedProofUrl = uploaded.data?.url || submittedProofUrl;
+            }
+            if (!submittedProofUrl.startsWith('https://')) throw new Error('Enter a secure proof link or upload a receipt file.');
+            await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: submittedProofUrl, reference });
             setSubmitted(true);
         } catch (err: any) {
             setError(err.response?.data?.message || 'Failed to submit bank transfer proof.');
@@ -261,12 +270,17 @@ export const DepositFunds = () => {
                                             </div>
 
                                             <div className="space-y-4">
-                                                <label className="block text-xs font-black uppercase tracking-widest text-gray-500">Secure receipt URL (HTTPS)
-                                                    <input value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder="https://…" className="mt-2 w-full rounded-2xl bg-gray-50 dark:bg-gray-800 p-4 text-sm text-gray-900 dark:text-white" />
+                                                <label className="block text-xs font-black uppercase tracking-widest text-gray-500">Payment proof link (HTTPS)
+                                                    <input value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder="https://… (optional if file uploaded)" className="mt-2 w-full rounded-2xl bg-gray-50 dark:bg-gray-800 p-4 text-sm text-gray-900 dark:text-white" />
+                                                </label>
+                                                <label className="block rounded-2xl border border-dashed border-blue-400/60 bg-blue-50/40 dark:bg-blue-900/10 p-4 text-sm">
+                                                    <span className="font-bold text-gray-800 dark:text-gray-100">Upload payment proof file</span>
+                                                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setProofFile(e.target.files?.[0] || null)} className="mt-2 block w-full text-xs" />
+                                                    <span className="mt-1 block text-xs text-gray-500">JPG, PNG, WebP or PDF · maximum 5 MB. {proofFile ? 'Selected: ' + proofFile.name : 'You can provide a link instead.'}</span>
                                                 </label>
                                                 {error && <p className="text-sm text-red-600">{error}</p>}
                                                 {submitted ? <div className="rounded-2xl bg-green-50 p-4 text-sm text-green-700">Deposit request submitted. Your balance will update after admin verification.</div> : (
-                                                    <button disabled={isLoading || !/^https:\/\//i.test(proofUrl.trim())} onClick={handleSubmitProof} className="w-full py-5 bg-blue-600 text-white font-black rounded-3xl text-xl shadow-2xl disabled:opacity-50">
+                                                    <button disabled={isLoading || (!/^https:\/\//i.test(proofUrl.trim()) && !proofFile) || (proofFile !== null && proofFile.size > 5 * 1024 * 1024)} onClick={handleSubmitProof} className="w-full py-5 bg-blue-600 text-white font-black rounded-3xl text-xl shadow-2xl disabled:opacity-50">
                                                         {isLoading ? 'Submitting…' : 'Submit deposit for admin review'}
                                                     </button>
                                                 )}
