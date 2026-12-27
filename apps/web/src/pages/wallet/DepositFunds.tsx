@@ -81,9 +81,14 @@ export const DepositFunds = () => {
                 form.append('file', proofFile);
                 form.append('purpose', 'wallet');
                 const uploaded = await api.post('/upload/payment-proof', form);
-                submittedProofUrl = uploaded.data?.url || submittedProofUrl;
+                const payload = uploaded.data?.data ?? uploaded.data?.result ?? uploaded.data;
+                const uploadedUrl = payload?.url ?? payload?.proofUrl ?? payload?.fileUrl;
+                if (typeof uploadedUrl !== 'string' || !/^https:\/\//i.test(uploadedUrl)) {
+                    throw new Error('Receipt upload completed but the server did not return a secure proof URL. Please retry the upload.');
+                }
+                submittedProofUrl = uploadedUrl;
             }
-            if (!submittedProofUrl.startsWith('https://')) throw new Error('Enter a secure proof link or upload a receipt file.');
+            if (!/^https:\/\//i.test(submittedProofUrl)) throw new Error('Enter a secure proof link or upload a receipt file.');
             await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: submittedProofUrl, reference });
             setSubmitted(true);
         } catch (err: any) {
