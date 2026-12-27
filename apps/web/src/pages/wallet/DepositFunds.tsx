@@ -79,7 +79,7 @@ export const DepositFunds = () => {
             if (proofFile) {
                 const form = new FormData();
                 form.append('file', proofFile);
-                const uploaded = await api.post('/upload/file', form);
+                const uploaded = await api.post('/upload/payment-proof', form);
                 submittedProofUrl = uploaded.data?.url || submittedProofUrl;
             }
             if (!submittedProofUrl.startsWith('https://')) throw new Error('Enter a secure proof link or upload a receipt file.');
