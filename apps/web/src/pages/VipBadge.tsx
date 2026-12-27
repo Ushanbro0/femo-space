@@ -58,7 +58,7 @@ export const VipBadge: React.FC = () => {
                 const form = new FormData();
                 form.append('file', proofFile);
                 setUploadingProof(true);
-                const uploaded = await api.post('/upload/file', form);
+                const uploaded = await api.post('/upload/payment-proof', form);
                 submittedProofUrl = uploaded.data?.url || submittedProofUrl;
                 setUploadingProof(false);
             }
