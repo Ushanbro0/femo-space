@@ -83,35 +83,6 @@ export class WalletService {
         return { wallet, transaction };
     }
 
-
-    async requestWithdrawal(userId: string, amount: number, method: PaymentMethod, details: any): Promise<Transaction> {
-        if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) {
-            throw new BadRequestException('Withdrawal amount must be greater than zero and no more than 5,000.');
-        }
-        if (method !== 'bank-transfer') {
-            throw new BadRequestException('Only verified bank-transfer payout requests are currently enabled.');
-        }
-        if (!details?.bankName?.trim() || !details?.accountName?.trim() || !details?.accountNumber?.trim()) {
-            throw new BadRequestException('Bank name, account holder and account number are required.');
-        }
-        const wallet = await this.getOrCreateWallet(userId);
-        const id = Types.ObjectId.isValid(userId) ? new Types.ObjectId(userId) : userId;
-        const reserved = await this.walletModel.updateOne(
-            { _id: wallet._id, availableBalance: { $gte: amount }, withdrawableBalance: { $gte: amount } },
-            { $inc: { availableBalance: -amount, withdrawableBalance: -amount, pendingBalance: amount } },
-        );
-        if (!reserved.modifiedCount) throw new BadRequestException('Insufficient withdrawable balance.');
-        try {
-            return await this.recordTransaction(
-                userId, 'withdraw', amount, method, '', 'Bank withdrawal awaiting Admin payout review',
-                { payoutDetails: details, fundsReserved: true }, 'pending',
-            );
-        } catch (error) {
-            await this.walletModel.updateOne({ userId: id }, { $inc: { availableBalance: amount, withdrawableBalance: amount, pendingBalance: -amount } });
-            throw error;
-        }
-    }
-
     /**
      * Marketplace Escrow: Holds buyer funds when an order is placed.
      */
