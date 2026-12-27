@@ -37,42 +37,39 @@ export const StaffCertificatePanel:React.FC<{staffId:string}>=({staffId})=>{
   const historyRows=(snap.employmentHistory||[]).map((x:any)=>'<tr><td>'+esc(x.jobTitle||x.role)+'</td><td>'+esc(x.department)+'</td><td>'+esc(dateText(x.startDate))+'</td><td>'+esc(x.endDate?dateText(x.endDate):'Present')+'</td><td>'+esc(duration(x.startDate,x.endDate))+'</td></tr>').join('');
   const html=`<!doctype html><html><head><meta charset="utf-8"><title>Service Certificate '+esc(num)+'</title><style>
   @page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;color:#17233d;font-family:Georgia,serif}body{background:#fff}
-  .sheet{width:210mm;height:297mm;position:relative;overflow:hidden;padding:14mm 16mm 18mm;page-break-after:always;background:#fff}
-  .sheet:last-child{page-break-after:auto}.frame{height:100%;border:2px solid #18356a;padding:10mm 11mm;position:relative}
-  .top{text-align:center;border-bottom:1px solid #c7d2e2;padding-bottom:7mm}.logo{height:17mm;max-width:55mm;object-fit:contain}
-  .brand{font:bold 22px Arial;color:#18356a;letter-spacing:2px;margin-top:2mm}.parent{font:11px Arial;color:#667085;margin-top:2mm}
-  .meta{display:flex;justify-content:space-between;gap:10px;font:10px Arial;color:#475569;margin-top:6mm}
-  .title{text-align:center;font:bold 25px Georgia;color:#18356a;letter-spacing:1.5px;margin:12mm 0 10mm}
-  .letter{font:14px/1.8 Georgia,serif;white-space:pre-wrap;margin:0 1mm;max-height:112mm;overflow:hidden}
-  .sign-area{position:absolute;left:11mm;right:11mm;bottom:14mm;border-top:1px solid #c7d2e2;padding-top:6mm;display:flex;justify-content:flex-end}
-  .sign-box{width:72mm;min-height:37mm;text-align:center;font:11px Arial;color:#26364f}
-  .signature-slot{height:22mm;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #334155;margin-bottom:3mm}
-  .signature-slot img{max-width:62mm;max-height:20mm;object-fit:contain}.sign-name{font-weight:bold;font-size:12px;margin-top:2mm}
-  .sign-role{font-size:10px;color:#64748b;margin-top:1mm}.footer{position:absolute;bottom:5mm;left:0;right:0;text-align:center;font:9px Arial;color:#718096}
-  .appendix-title{font:bold 20px Arial;color:#18356a;text-align:center;margin:4mm 0 8mm;letter-spacing:1px}
-  .section{font:bold 12px Arial;color:#18356a;margin:7mm 0 3mm;padding-bottom:2mm;border-bottom:1px solid #cbd5e1}
-  table{width:100%;border-collapse:collapse;font:10px Arial;table-layout:fixed}th,td{border:1px solid #cbd5e1;padding:7px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f1f5f9;color:#334155;font-weight:bold}
-  .particulars th{width:21%}.particulars td{width:29%}.note{font:10px/1.5 Arial;color:#64748b;margin-top:5mm}
+  .sheet{width:210mm;height:297mm;position:relative;overflow:hidden;padding:9mm 12mm 11mm;page-break-after:auto;background:#fff}
+  .sheet:last-child{page-break-after:auto}.frame{height:100%;border:2px solid #18356a;padding:6mm 8mm;position:relative}
+  .top{text-align:center;border-bottom:1px solid #c7d2e2;padding-bottom:3mm}.logo{height:10mm;max-width:40mm;object-fit:contain}
+  .brand{font:bold 18px Arial;color:#18356a;letter-spacing:2px;margin-top:2mm}.parent{font:11px Arial;color:#667085;margin-top:2mm}
+  .meta{display:flex;justify-content:space-between;gap:10px;font:9px Arial;color:#475569;margin-top:3mm}
+  .title{text-align:center;font:bold 21px Georgia;color:#18356a;letter-spacing:1.2px;margin:5mm 0 4mm}
+  .letter{font:10.5px/1.35 Georgia,serif;white-space:pre-wrap;margin:0 1mm;max-height:43mm;overflow:hidden}
+  .sign-area{position:absolute;left:8mm;right:8mm;bottom:8mm;border-top:1px solid #c7d2e2;padding-top:2mm;display:flex;justify-content:flex-end}
+  .sign-box{width:62mm;min-height:25mm;text-align:center;font:9px Arial;color:#26364f}
+  .signature-slot{height:14mm;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #334155;margin-bottom:3mm}
+  .signature-slot img{max-width:55mm;max-height:13mm;object-fit:contain}.sign-name{font-weight:bold;font-size:12px;margin-top:2mm}
+  .sign-role{font-size:10px;color:#64748b;margin-top:1mm}.footer{position:absolute;bottom:2mm;left:0;right:0;text-align:center;font:9px Arial;color:#718096}
+  .appendix-title{font:bold 16px Arial;color:#18356a;text-align:center;margin:4mm 0 8mm;letter-spacing:1px}
+  .section{font:bold 10px Arial;color:#18356a;margin:3mm 0 1.5mm;padding-bottom:1mm;border-bottom:1px solid #cbd5e1}
+  table{width:100%;border-collapse:collapse;font:8px Arial;table-layout:fixed}th,td{border:1px solid #cbd5e1;padding:3px 4px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#f1f5f9;color:#334155;font-weight:bold}
+  .particulars th{width:21%}.particulars td{width:29%}.note{font:8px/1.3 Arial;color:#64748b;margin-top:2mm}
   @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
   </style></head><body>
   <section class="sheet"><div class="frame">
   <header class="top"><img class="logo" src="https://femospace.space/icons/logo_512.png" onerror="this.style.display=\'none\'"><div class="brand">FemoSpace</div><div class="parent">A platform by SS Corporate Inc.</div></header>
   <div class="meta"><span>Certificate No: <b>'+esc(num)+'</b></span><span>Issue date: '+esc(dateText(issuedAt))+'</span></div>
   <h1 class="title">CERTIFICATE OF SERVICE</h1><div class="letter">'+esc(content)+'</div>
-  <div class="sign-area"><div class="sign-box"><div class="signature-slot">'+(sig?'<img src="'+sig+'">':'')+'</div><div class="sign-name">'+esc(activeCert.signedBy||signedBy||'Authorized Signatory')+'</div><div>Authorized Signatory</div><div class="sign-role">For and on behalf of SS Corporate Inc.</div></div></div>
-  <div class="footer">FemoSpace · SS Corporate Inc. · Official service certificate · Page 1 of 2</div></div></section>
-  <section class="sheet"><div class="frame"><header class="top"><img class="logo" src="https://femospace.space/icons/logo_512.png" onerror="this.style.display=\'none\'"><div class="brand">FemoSpace</div><div class="parent">A platform by SS Corporate Inc.</div></header>
-  <h2 class="appendix-title">EMPLOYEE SERVICE DETAILS</h2><div class="meta"><span>Certificate No: <b>'+esc(num)+'</b></span><span>Issued: '+esc(dateTime(issuedAt))+'</span></div>
   <h3 class="section">1. Employee Particulars</h3><table class="particulars"><tbody>
-  <tr><th>Full name</th><td>'+esc((snap.firstName||'')+' '+(snap.lastName||''))+'</td><th>Service number</th><td>'+esc(snap.serviceNumber)+'</td></tr>
-  <tr><th>Residential address</th><td colspan="3">'+esc(snap.address)+'</td></tr>
-  <tr><th>Email address</th><td>'+esc(snap.email)+'</td><th>Phone number</th><td>'+esc(snap.phone)+'</td></tr>
-  <tr><th>NIC / National ID</th><td>'+esc(snap.nationalId)+'</td><th>Date joined</th><td>'+esc(dateText(snap.hiredAt))+'</td></tr>
-  <tr><th>Current category</th><td>'+esc(snap.department)+'</td><th>Current position</th><td>'+esc(snap.jobTitle||snap.role)+'</td></tr>
+  <tr><th>Full name</th><td>'+esc((snap.firstName||'')+' '+(snap.lastName||''))+'</td><th>Service no.</th><td>'+esc(snap.serviceNumber)+'</td></tr>
+  <tr><th>Address</th><td colspan="3">'+esc(snap.address)+'</td></tr>
+  <tr><th>Email</th><td>'+esc(snap.email)+'</td><th>Phone</th><td>'+esc(snap.phone)+'</td></tr>
+  <tr><th>NIC</th><td>'+esc(snap.nationalId)+'</td><th>Joined</th><td>'+esc(dateText(snap.hiredAt))+'</td></tr>
+  <tr><th>Category</th><td>'+esc(snap.department)+'</td><th>Position</th><td>'+esc(snap.jobTitle||snap.role)+'</td></tr>
   <tr><th>Total service</th><td colspan="3">'+esc(duration(snap.hiredAt,issuedAt))+'</td></tr></tbody></table>
-  <h3 class="section">2. Employment / Service History</h3><table><thead><tr><th>Position / Service</th><th>Department</th><th>From</th><th>To</th><th>Duration</th></tr></thead><tbody>'+ (historyRows||'<tr><td colspan="5">No historical category changes have been recorded.</td></tr>') +'</tbody></table>
-  <p class="note">This page forms part of the official service certificate identified above. Employee particulars and service history are presented separately for clear reference.</p>
-  <div class="footer">FemoSpace · SS Corporate Inc. · Official service certificate · Page 2 of 2</div></div></section>
+  <h3 class="section">2. Employment / Service History</h3><table><thead><tr><th>Position / Service</th><th>Department</th><th>From</th><th>To</th><th>Duration</th></tr></thead><tbody>'+ (historyRows||'<tr><td colspan="5">No historical service changes recorded.</td></tr>') +'</tbody></table>
+  <div class="note">This certificate and the employee service particulars above form one official record.</div>
+  <div class="sign-area"><div class="sign-box"><div class="signature-slot">'+(sig?'<img src="'+sig+'">':'')+'</div><div class="sign-name">'+esc(activeCert.signedBy||signedBy||'Authorized Signatory')+'</div><div>Authorized Signatory</div><div class="sign-role">For and on behalf of SS Corporate Inc.</div></div></div>
+  <div class="footer">FemoSpace · SS Corporate Inc. · Official service certificate · Page 1 of 1</div></div></section>
   <script>window.onload=()=>setTimeout(()=>window.print(),500)</script></body></html>`;
   w.document.open();w.document.write(html);w.document.close();
  };
