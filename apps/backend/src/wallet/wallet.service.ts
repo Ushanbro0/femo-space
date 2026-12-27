@@ -87,6 +87,7 @@ export class WalletService {
      * Marketplace Escrow: Holds buyer funds when an order is placed.
      */
     async holdInEscrow(buyerId: string, sellerId: string, amount: number, orderId: string): Promise<Escrow> {
+        if (!Types.ObjectId.isValid(buyerId) || !Types.ObjectId.isValid(sellerId) || !Number.isFinite(amount) || amount <= 0 || !orderId?.trim()) throw new BadRequestException('Valid buyer, seller, amount and order are required');
         const buyerWallet = await this.getOrCreateWallet(buyerId);
 
         if (buyerWallet.availableBalance < amount) {
@@ -118,6 +119,7 @@ export class WalletService {
      * Release Escrow: Buyer confirms delivery or auto-release timer is hit.
      */
     async releaseEscrow(orderId: string): Promise<void> {
+        if (!orderId?.trim()) throw new BadRequestException('Order ID is required');
         const escrow = await this.escrowModel.findOne({ orderId, status: 'held' });
         if (!escrow) throw new NotFoundException('No active escrow found for this order');
 
@@ -145,6 +147,7 @@ export class WalletService {
      * AI Credits logic: Deduct small amounts based on tool use.
      */
     async deductAICredits(userId: string, amount: number, toolName: string): Promise<void> {
+        if (!Number.isFinite(amount) || amount <= 0) throw new BadRequestException('AI credit amount must be greater than zero');
         const wallet = await this.getOrCreateWallet(userId);
         if (wallet.availableBalance < amount) {
             throw new BadRequestException(`Insufficient balance for AI Tool: ${toolName}`);
