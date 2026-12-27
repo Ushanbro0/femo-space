@@ -5,8 +5,8 @@ export const vipService = {
         const { data } = await api.get('/vip/pricing', { params: { accountIds: accountIds.join(',') } });
         return data.data;
     },
-    buyVip: async (durationMonths: number, paymentMethod: string, proofUrl: string, transactionId: string, accountIds: string[] = ['profile']) => {
-        const { data } = await api.post('/vip/buy', { durationMonths, paymentMethod, proofUrl, transactionId, accountIds });
+    buyVip: async (durationMonths: number, paymentMethod: string, paymentUrl: string, transactionId: string, accountIds: string[] = ['profile'], proofFileUrl = '') => {
+        const { data } = await api.post('/vip/buy', { durationMonths, paymentMethod, paymentUrl, proofFileUrl, proofUrl: paymentUrl || proofFileUrl, transactionId, accountIds });
         return data;
     },
     createStripeCheckout: async (durationMonths: number, accountIds: string[] = ['profile']) => {
