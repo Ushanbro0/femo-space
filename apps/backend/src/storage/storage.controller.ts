@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Post, UseInterceptors, UploadedFile, UseGuards, Get, Param, Res } from '@nestjs/common';
+import { BadRequestException, Controller, Post, UseInterceptors, UploadedFile, UseGuards, Get, Param, Res, Req } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
@@ -30,9 +30,10 @@ export class StorageController {
             cb(null, true);
         },
     }))
-    uploadPaymentProof(@UploadedFile() file: any) {
+    uploadPaymentProof(@UploadedFile() file: any, @Req() req: any) {
         if (!file) throw new BadRequestException('Select a payment proof file to upload.');
-        const baseUrl = (process.env.BACKEND_URL || 'http://localhost:3000').replace(/\\/$/, '');
+        const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+        const baseUrl = (process.env.BACKEND_URL || `${forwardedProto}://${req.get('host')}`).replace(/\\/$/, '');
         return {
             url: `${baseUrl}/uploads/payment-proofs/${file.filename}`,
             originalName: file.originalname,
