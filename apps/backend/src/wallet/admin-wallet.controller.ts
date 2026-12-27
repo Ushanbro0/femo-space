@@ -73,7 +73,7 @@ export class AdminWalletController {
     const p = Math.max(1, Number(page) || 1);
     const take = 25;
     const userFilter: any = {};
-    if (q.trim()) { const search = q.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\    if (q.trim()) userFilter.$or = [{ username: new RegExp(q.trim(), 'i') }, { email: new RegExp(q.trim(), 'i') }, { femoMail: new RegExp(q.trim(), 'i') }, { femoId: Number(q) || -1 }];'); userFilter.$or = [{ username: new RegExp(search, 'i') }, { email: new RegExp(search, 'i') }, { femoMail: new RegExp(search, 'i') }, { femoId: Number(q) || -1 }]; }
+    if (q.trim()) { const meta = String.fromCharCode(46,43,42,63,94,36,123,125,40,41,124,91,93,92); const search = q.trim().split('').map(char => meta.includes(char) ? String.fromCharCode(92) + char : char).join(''); userFilter.$or = [{ username: new RegExp(search, 'i') }, { email: new RegExp(search, 'i') }, { femoMail: new RegExp(search, 'i') }, { femoId: Number(q) || -1 }]; }
     const matching = q.trim() ? await this.users.find(userFilter).select('_id').limit(250).lean() : null;
     const filter = matching ? { userId: { $in: matching.map(u => u._id) } } : {};
     const [items, total] = await Promise.all([
