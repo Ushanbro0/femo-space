@@ -79,6 +79,7 @@ export const DepositFunds = () => {
             if (proofFile) {
                 const form = new FormData();
                 form.append('file', proofFile);
+                form.append('purpose', 'wallet');
                 const uploaded = await api.post('/upload/payment-proof', form);
                 submittedProofUrl = uploaded.data?.url || submittedProofUrl;
             }
