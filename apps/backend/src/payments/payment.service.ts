@@ -7,7 +7,7 @@ import Stripe from 'stripe';
 export class PaymentService {
     private readonly stripePublicKey: string;
     private readonly stripeSecretKey: string;
-    private readonly stripe: Stripe;
+    private readonly stripe: Stripe | null;
 
     constructor(
         private readonly walletService: WalletService,
@@ -15,9 +15,7 @@ export class PaymentService {
     ) {
         this.stripePublicKey = this.configService.get<string>('STRIPE_PUBLISHABLE_KEY') || '';
         this.stripeSecretKey = this.configService.get<string>('STRIPE_SECRET_KEY') || '';
-        this.stripe = new Stripe(this.stripeSecretKey, {
-            apiVersion: '2025-02-24-preview' as any,
-        });
+        this.stripe = this.stripeSecretKey ? new Stripe(this.stripeSecretKey, { apiVersion: '2025-02-24-preview' as any }) : null;
     }
 
     getBankDetails() {
@@ -44,7 +42,7 @@ export class PaymentService {
      * Stripe Checkout Session creation structure.
      */
     async createStripeSession(userId: string, amount: number) {
-        if (!this.stripeSecretKey) throw new ServiceUnavailableException('Stripe is not configured yet. Add provider credentials to enable card payments.');
+        if (!this.stripe || !this.stripeSecretKey) throw new ServiceUnavailableException('Stripe is not configured yet. Add provider credentials to enable card payments.');
         if (!Number.isFinite(amount) || amount < 1 || amount > 10000) throw new BadRequestException('Deposit amount must be between 1 and 10,000 USD');
         try {
             const session = await this.stripe.checkout.sessions.create({
