@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Req, UseGuards, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Post, Body, Req, UseGuards } from '@nestjs/common';
 import { WalletService } from './wallet.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 
@@ -22,38 +22,20 @@ export class WalletController {
         return await this.walletService.deposit(req.user.userId, body.amount, body.method as any, body.referenceId);
     }
 
-    /**
-     * Bank Transfer Proof Upload (Manual Verification)
-     * In a real system, you'd use a file interceptor for the proof image.
-     */
     @Post('bank-transfer/proof')
     async submitBankTransferProof(@Req() req: any, @Body() body: { amount: number; proofUrl: string; reference: string }) {
-        // Record as PENDING deposit for admin to approve later
-        return await this.walletService.recordTransaction(
-            req.user.userId,
-            'deposit',
-            body.amount,
-            'bank-transfer',
-            body.reference,
-            'Manual Bank Transfer pending approval',
-            { proofUrl: body.proofUrl },
-            'pending'
+        if (!Number.isFinite(body.amount) || body.amount <= 0 || body.amount > 10000) throw new BadRequestException('Deposit amount must be between 0.01 and 10,000.');
+        if (!body.proofUrl || !/^https:\/\//i.test(body.proofUrl.trim())) throw new BadRequestException('A secure HTTPS payment proof link or uploaded receipt is required.');
+        if (!body.reference?.trim()) throw new BadRequestException('Bank transfer reference is required.');
+        return this.walletService.recordTransaction(
+            req.user.userId, 'deposit', body.amount, 'bank-transfer', body.reference.trim(),
+            'Manual bank transfer pending Admin verification', { proofUrl: body.proofUrl.trim() }, 'pending'
         );
     }
 
     @Post('withdraw')
     async requestWithdrawal(@Req() req: any, @Body() body: { amount: number; method: string; details: any }) {
-        // Basic withdrawal registration
-        return await this.walletService.recordTransaction(
-            req.user.userId,
-            'withdraw',
-            body.amount,
-            body.method as any,
-            '',
-            `Withdrawal request via ${body.method}`,
-            body.details,
-            'pending'
-        );
+        return this.walletService.requestWithdrawal(req.user.userId, body.amount, body.method as any, body.details);
     }
 
     @Post('escrow/release')
