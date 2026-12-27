@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { vipService } from '../services/badge.service';
 import { UserBadge } from '../components/common/UserBadge';
 import { useAuth } from '../contexts/AuthContext';
+import api from '../lib/api';
 
 export const VipBadge: React.FC = () => {
     const navigate = useNavigate();
@@ -15,9 +16,12 @@ export const VipBadge: React.FC = () => {
     const [pricing, setPricing] = useState<any>(null);
     const [accounts, setAccounts] = useState<any[]>([]);
     const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>(['profile']);
-    const [selectedMethod, setSelectedMethod] = useState('stripe');
+    const [selectedMethod, setSelectedMethod] = useState('bank-transfer');
     const [proofUrl, setProofUrl] = useState('');
     const [transactionId, setTransactionId] = useState('');
+    const [proofFile, setProofFile] = useState<File | null>(null);
+    const [uploadingProof, setUploadingProof] = useState(false);
+    const [proofError, setProofError] = useState('');
     const [success, setSuccess] = useState(false);
 
     useEffect(() => {
@@ -49,12 +53,23 @@ export const VipBadge: React.FC = () => {
                 window.location.href = checkout.url;
                 return;
             }
-            await vipService.buyVip(selectedPlan, selectedMethod, proofUrl, transactionId, selectedAccountIds);
+            let submittedProofUrl = proofUrl.trim();
+            if (proofFile) {
+                const form = new FormData();
+                form.append('file', proofFile);
+                setUploadingProof(true);
+                const uploaded = await api.post('/upload/file', form);
+                submittedProofUrl = uploaded.data?.url || submittedProofUrl;
+                setUploadingProof(false);
+            }
+            if (!submittedProofUrl.startsWith('https://')) throw new Error('Enter a secure payment proof link or upload a receipt file.');
+            await vipService.buyVip(selectedPlan, selectedMethod, submittedProofUrl, transactionId, selectedAccountIds);
             setSuccess(true);
             if (refreshUser) refreshUser();
         } catch (error) {
             console.error('Buy failed', error);
-            alert('Purchase failed. Please try again.');
+            setProofError(error instanceof Error ? error.message : 'Purchase failed. Please try again.');
+            setUploadingProof(false);
         } finally {
             setBuying(false);
         }
@@ -169,6 +184,7 @@ export const VipBadge: React.FC = () => {
                     <h3 className="text-lg font-bold text-gray-900 dark:text-white mt-8 mb-4">Payment Methods</h3>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {[
+                            { id: 'bank-transfer', name: 'Bank Transfer' },
                             { id: 'card', name: 'Debit Card' },
                             { id: 'paypal', name: 'PayPal' },
                             { id: 'payoneer', name: 'Payoneer' },
@@ -189,16 +205,22 @@ export const VipBadge: React.FC = () => {
                     {selectedMethod !== 'stripe' && (
                         <div className="mt-5 space-y-3">
                             <input value={transactionId} onChange={e => setTransactionId(e.target.value)} placeholder="Payment reference / transaction ID" className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm" />
-                            <input value={proofUrl} onChange={e => setProofUrl(e.target.value)} placeholder="HTTPS payment receipt / proof URL" className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm" />
+                            <input value={proofUrl} onChange={e => setProofUrl(e.target.value)} placeholder="HTTPS payment receipt / proof URL (optional if file uploaded)" className="w-full p-3 rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent text-sm" />
+                            <label className="block rounded-xl border border-dashed border-blue-400/60 bg-blue-50/40 dark:bg-blue-900/10 p-4 text-sm">
+                                <span className="font-bold text-gray-800 dark:text-gray-100">Upload payment proof file</span>
+                                <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e => setProofFile(e.target.files?.[0] || null)} className="mt-2 block w-full text-xs" />
+                                <span className="mt-1 block text-xs text-gray-500">JPG, PNG, WebP or PDF · maximum 5 MB. {proofFile ? 'Selected: ' + proofFile.name : 'You can provide a link instead.'}</span>
+                            </label>
+                            {proofError && <p className="text-xs text-red-600">{proofError}</p>}
                             <p className="text-xs text-gray-500">Manual payments remain pending until Admin verifies the proof.</p>
                         </div>
                     )}
                     <button
-                        disabled={buying || !selectedAccountIds.length || !pricing || pricing?.offerPending || (selectedMethod !== 'stripe' && (!proofUrl.startsWith('https://') || transactionId.trim().length < 3))}
+                        disabled={buying || !selectedAccountIds.length || !pricing || pricing?.offerPending || (selectedMethod !== 'stripe' && ((!proofUrl.startsWith('https://') && !proofFile) || transactionId.trim().length < 3 || (proofFile && proofFile.size > 5 * 1024 * 1024)))}
                         onClick={handleBuy}
                         className="w-full mt-8 py-4 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white rounded-2xl font-bold text-lg shadow-xl shadow-blue-500/20 transition-all disabled:opacity-50 flex items-center justify-center gap-3"
                     >
-                        {buying ? (
+                        {buying || uploadingProof ? (
                             <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
                         ) : selectedMethod === 'stripe' ? `Pay securely - ${Number(pricing?.totalFirstMonthPrice ?? pricing?.totalMonthlyPrice ?? 8).toFixed(2)}` : `Submit ${Number(pricing?.totalFirstMonthPrice ?? pricing?.totalMonthlyPrice ?? 8).toFixed(2)} payment for review`}
                     </button>
