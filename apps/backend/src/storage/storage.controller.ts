@@ -33,7 +33,7 @@ export class StorageController {
     uploadPaymentProof(@UploadedFile() file: any, @Req() req: any) {
         if (!file) throw new BadRequestException('Select a payment proof file to upload.');
         const forwardedProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
-        const baseUrl = (process.env.BACKEND_URL || `${forwardedProto}://${req.get('host')}`).replace(/\\/$/, '');
+        const baseUrl = (process.env.BACKEND_URL || `${forwardedProto}://${req.get('host')}`).replace(/\/$/, '');
         return {
             url: `${baseUrl}/uploads/payment-proofs/${file.filename}`,
             originalName: file.originalname,
