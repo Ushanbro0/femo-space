@@ -4,6 +4,7 @@ import { RefreshCw, CheckCircle, XCircle, Clock3, Search, CreditCard, ArrowLeft,
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 import { PaymentProofPreview } from '../components/PaymentProofPreview';
+import { PaymentUrlPreview } from '../components/PaymentUrlPreview';
 
 type Purchase = {
   _id: string; amount: number; paymentMethod: string; status: string; isIntroOffer?: boolean;
@@ -31,6 +32,7 @@ export const VipPurchases: React.FC = () => {
   const [action,setAction] = useState<ReviewAction>(null);
   const [reason,setReason] = useState('');
   const [proof,setProof] = useState<Purchase|null>(null);
+  const [urlPreview,setUrlPreview] = useState<{url:string;title:string}|null>(null);
 
   const load = useCallback(async (q=query, s=status) => {
     setLoading(true); setError('');
@@ -121,7 +123,7 @@ export const VipPurchases: React.FC = () => {
             {p.rejectedAt&&<div className="rounded-xl bg-rose-950/30 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-rose-400">Rejected at</p><p className="mt-1 text-sm text-rose-100">{dateTime(p.rejectedAt)}</p><p className="mt-1 break-words text-xs text-rose-200">Reason: {p.reviewReason||'Not provided'}</p></div>}
             {p.expiresAt&&<div className="rounded-xl bg-blue-950/30 p-3"><p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">VIP expiry</p><p className="mt-1 text-sm text-blue-100">{dateTime(p.expiresAt)}</p></div>}
           </div>
-          {(p.paymentUrl||(p.proofUrl&&!p.proofUrl.includes('/upload/payment-proof/')?p.proofUrl:'' )||p.proofFileUrl)&&<div className="px-4 pb-2 sm:px-5">{(p.paymentUrl||(p.proofUrl&&!p.proofUrl.includes('/upload/payment-proof/')?p.proofUrl:''))&&<a href={p.paymentUrl||(p.proofUrl&&!p.proofUrl.includes('/upload/payment-proof/')?p.proofUrl:'')} target="_blank" rel="noopener noreferrer" className="mr-3 inline-flex items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm font-semibold text-blue-200"><ExternalLink size={14}/>Open payment URL</a>}{(p.proofFileUrl||(p.proofUrl?.includes('/upload/payment-proof/')?p.proofUrl:''))&&<button onClick={()=>setProof({...p,proofFileUrl:p.proofFileUrl||(p.proofUrl?.includes('/upload/payment-proof/')?p.proofUrl:'')})} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200"><ExternalLink size={14}/>Preview uploaded receipt</button>}</div>}
+          {(p.paymentUrl||(p.proofUrl&&!p.proofUrl.includes('/upload/payment-proof/')?p.proofUrl:'' )||p.proofFileUrl)&&<div className="px-4 pb-2 sm:px-5">{(p.paymentUrl||(p.proofUrl&&!p.proofUrl.includes('/upload/payment-proof/')?p.proofUrl:''))&&<button type="button" onClick={()=>setUrlPreview({url:p.paymentUrl||(p.proofUrl&&!p.proofUrl.includes('/upload/payment-proof/')?p.proofUrl:''),title:'User-submitted VIP payment URL'})} className="mr-3 inline-flex items-center gap-2 rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-sm font-semibold text-blue-200"><ExternalLink size={14}/>Open payment URL</button>}{(p.proofFileUrl||(p.proofUrl?.includes('/upload/payment-proof/')?p.proofUrl:''))&&<button onClick={()=>setProof({...p,proofFileUrl:p.proofFileUrl||(p.proofUrl?.includes('/upload/payment-proof/')?p.proofUrl:'')})} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200"><ExternalLink size={14}/>Preview uploaded receipt</button>}</div>}
           {<div className="flex flex-wrap gap-2 p-4 pt-3 sm:px-5 sm:pb-5"><button disabled={!!busy} onClick={()=>{setAction({purchase:p,action:'approve'});setReason('');setError('');}} className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-500 disabled:opacity-50"><CheckCircle size={16}/>{busy===p._id?'Processing…':isApproved?'Re-approve & activate VIP':'Approve & activate VIP'}</button><button disabled={!!busy} onClick={()=>{setAction({purchase:p,action:'reject'});setReason('');setError('');}} className="inline-flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-3 text-sm font-bold text-rose-200 hover:bg-rose-500/20 disabled:opacity-50"><XCircle size={16}/>{p.status==='failed'?'Confirm rejection again':'Reject payment'}</button></div>}
         </article>;
       })}
@@ -135,6 +137,6 @@ export const VipPurchases: React.FC = () => {
       </div>
     </div>}
 
-    {proof&&<PaymentProofPreview url={proof.proofFileUrl||''} title="VIP uploaded receipt" subtitle={fullName(proof.userId)+' · '+(proof.transactionId||proof._id)} onClose={()=>setProof(null)}/>}
+    {proof&&<PaymentProofPreview url={proof.proofFileUrl||''} title="VIP uploaded receipt" subtitle={fullName(proof.userId)+' · '+(proof.transactionId||proof._id)} onClose={()=>setProof(null)}/>}{urlPreview&&<PaymentUrlPreview url={urlPreview.url} title={urlPreview.title} onClose={()=>setUrlPreview(null)}/> }
   </div>;
 };
