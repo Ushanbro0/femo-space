@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { RefreshCw, CheckCircle, XCircle, Clock3, Search, CreditCard, ArrowLeft, ExternalLink, X, UserRound, ShieldCheck, ShieldX } from 'lucide-react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
+import { PaymentProofPreview } from '../components/PaymentProofPreview';
 
 type Purchase = {
   _id: string; amount: number; paymentMethod: string; status: string; isIntroOffer?: boolean;
@@ -134,6 +135,6 @@ export const VipPurchases: React.FC = () => {
       </div>
     </div>}
 
-    {proof&&<div className="fixed inset-0 z-[170] flex items-center justify-center bg-black/85 p-3 backdrop-blur-sm"><div className="flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950"><div className="flex items-center justify-between border-b border-slate-800 p-4"><div><h2 className="font-black text-white">Payment proof</h2><p className="text-xs text-slate-400">{fullName(proof.userId)} · {proof.transactionId||proof._id}</p></div><button onClick={()=>setProof(null)} className="rounded-lg bg-slate-800 p-2 text-white"><X size={18}/></button></div><div className="min-h-[55vh] flex-1 overflow-auto bg-slate-900 p-2">{/^https?:\/\//i.test(proof.proofUrl||'')&&/\.(png|jpe?g|gif|webp)(\?|$)/i.test(proof.proofUrl||'')?<img src={proof.proofUrl} alt="Payment proof" className="mx-auto max-h-[75vh] max-w-full rounded-lg object-contain"/>:<iframe title="Payment proof preview" src={proof.proofUrl} className="h-[70vh] w-full rounded-lg bg-white" sandbox="allow-same-origin allow-scripts"/>}</div><div className="border-t border-slate-800 p-3 text-xs text-slate-500">Preview is embedded in FemoSpace Admin. If the proof provider blocks embedding, its content may not be available here.</div></div></div>}
+    {proof&&<PaymentProofPreview url={proof.proofUrl||''} title="VIP payment proof" subtitle={fullName(proof.userId)+' · '+(proof.transactionId||proof._id)} onClose={()=>setProof(null)}/>}
   </div>;
 };
