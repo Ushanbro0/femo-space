@@ -67,17 +67,19 @@ export class WalletService {
      * For the manual Bank Transfer, it will start with 'pending' status.
      */
     async deposit(userId: string, amount: number, method: PaymentMethod, referenceId?: string): Promise<any> {
-        const wallet = await this.getOrCreateWallet(userId);
-
-        // Create pending transaction if it's bank transfer or needs manual verification
-        const status = method === 'bank-transfer' ? 'pending' : 'completed';
-        const transaction = await this.recordTransaction(userId, 'deposit', amount, method, referenceId, `Deposit via ${method}`, {}, status);
-
-        if (status === 'completed') {
-            wallet.availableBalance += amount;
-            await wallet.save();
+        if (!Number.isFinite(amount) || amount <= 0 || amount > 10000) {
+            throw new BadRequestException('Deposit amount must be greater than zero and no more than 10,000');
         }
-
+        // Direct API calls must never credit balances without a verified provider event.
+        // Bank transfer remains pending until an administrator verifies the submitted proof.
+        if (method !== 'bank-transfer') {
+            throw new BadRequestException('External payment deposits can only be credited after verified provider webhook processing.');
+        }
+        const wallet = await this.getOrCreateWallet(userId);
+        const transaction = await this.recordTransaction(
+            userId, 'deposit', amount, method, referenceId,
+            'Manual bank transfer awaiting admin verification', {}, 'pending'
+        );
         return { wallet, transaction };
     }
 
