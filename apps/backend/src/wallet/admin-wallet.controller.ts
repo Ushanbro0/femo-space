@@ -84,26 +84,38 @@ export class AdminWalletController {
   async reviewTransaction(@Req() req: any, @Param('id') id: string, @Body() body: { decision: 'approve'|'reject'; reason?: string }) {
     const admin = await this.assertAdmin(req);
     if (!Types.ObjectId.isValid(id) || !['approve','reject'].includes(body.decision)) throw new BadRequestException('Invalid review request');
-    const transaction = await this.transactions.findOne({ _id: id, status: 'pending' });
-    if (!transaction) throw new BadRequestException('Transaction is no longer pending');
     const adminName = [admin?.profile?.firstName, admin?.profile?.lastName].filter(Boolean).join(' ') || admin?.username || 'Admin';
-    if (body.decision === 'approve') {
-      if (transaction.type === 'deposit') {
-        await this.wallets.updateOne({ userId: transaction.userId }, { $inc: { availableBalance: transaction.amount, withdrawableBalance: transaction.amount } }, { upsert: true });
-      } else if (transaction.type === 'withdraw') {
-        const wallet = await this.wallets.findOne({ userId: transaction.userId });
-        if (!wallet || wallet.availableBalance < transaction.amount || wallet.withdrawableBalance < transaction.amount) throw new BadRequestException('Insufficient available/withdrawable balance for this withdrawal');
-        const debit = await this.wallets.updateOne({ _id: wallet._id, availableBalance: { $gte: transaction.amount }, withdrawableBalance: { $gte: transaction.amount } }, { $inc: { availableBalance: -transaction.amount, withdrawableBalance: -transaction.amount } });
-        if (!debit.modifiedCount) throw new BadRequestException('Wallet balance changed; refresh and retry');
-      }
-    }
-    const updated = await this.transactions.findOneAndUpdate(
+    // Claim the pending record first so concurrent admin clicks cannot credit/debit twice.
+    const transaction = await this.transactions.findOneAndUpdate(
       { _id: id, status: 'pending' },
-      { $set: { status: body.decision === 'approve' ? 'completed' : 'failed', metadata: { ...(transaction.metadata || {}), review: { decision: body.decision, reason: body.reason || '', reviewedById: String((admin as any)._id), reviewedByName: adminName, reviewedAt: new Date() } } } },
+      { $set: { status: 'on-hold' } },
       { new: true },
     );
-    if (!updated) throw new BadRequestException('Transaction review conflict; refresh and retry');
-    return { success: true, data: updated };
+    if (!transaction) throw new BadRequestException('Transaction is no longer pending or is already being reviewed');
+    try {
+      if (body.decision === 'approve' && transaction.type === 'deposit') {
+        await this.wallets.updateOne({ userId: transaction.userId }, { $inc: { availableBalance: transaction.amount, withdrawableBalance: transaction.amount } }, { upsert: true });
+      } else if (body.decision === 'approve' && transaction.type === 'withdraw') {
+        const debit = await this.wallets.updateOne(
+          { userId: transaction.userId, availableBalance: { $gte: transaction.amount }, withdrawableBalance: { $gte: transaction.amount } },
+          { $inc: { availableBalance: -transaction.amount, withdrawableBalance: -transaction.amount } },
+        );
+        if (!debit.modifiedCount) throw new BadRequestException('Insufficient available/withdrawable balance for this withdrawal');
+      }
+      const updated = await this.transactions.findOneAndUpdate(
+        { _id: id, status: 'on-hold' },
+        { $set: {
+          status: body.decision === 'approve' ? 'completed' : 'failed',
+          metadata: { ...(transaction.metadata || {}), review: { decision: body.decision, reason: body.reason || '', reviewedById: String((admin as any)._id), reviewedByName: adminName, reviewedAt: new Date() } },
+        } },
+        { new: true },
+      );
+      if (!updated) throw new BadRequestException('Transaction review state changed unexpectedly');
+      return { success: true, data: updated };
+    } catch (error) {
+      await this.transactions.updateOne({ _id: id, status: 'on-hold' }, { $set: { status: 'pending' } });
+      throw error;
+    }
   }
 
   @Post('wallets/:userId/adjust')
