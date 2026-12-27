@@ -27,6 +27,8 @@ export const DepositFunds = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [bankDetails, setBankDetails] = useState<any>(null);
+    const [proofUrl, setProofUrl] = useState('');
+    const [submitted, setSubmitted] = useState(false);
 
     useEffect(() => {
         const fetchBankDetails = async () => {
@@ -72,6 +74,17 @@ export const DepositFunds = () => {
         }
     };
 
+    const handleSubmitProof = async () => {
+        setIsLoading(true);
+        setError('');
+        try {
+            await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: proofUrl.trim(), reference: 'FEMO-' + Date.now().toString().slice(-8) });
+            setSubmitted(true);
+        } catch (err: any) {
+            setError(err.response?.data?.message || 'Failed to submit bank transfer proof.');
+        } finally { setIsLoading(false); }
+    };
+
     const copyToClipboard = (text: string) => {
         navigator.clipboard.writeText(text);
         setShowCopyToast(true);
@@ -79,11 +92,7 @@ export const DepositFunds = () => {
     };
 
     const methods = [
-        { id: 'paypal', name: 'PayPal', icon: <Wallet size={24} />, color: 'text-blue-600', bg: 'bg-blue-50 dark:bg-blue-900/20' },
-        { id: 'binance', name: 'Binance Crypto', icon: <Bitcoin size={24} />, color: 'text-yellow-600', bg: 'bg-yellow-50 dark:bg-yellow-900/20' },
-        { id: 'stripe', name: 'Visa / Mastercard', icon: <CreditCard size={24} />, color: 'text-indigo-600', bg: 'bg-indigo-50 dark:bg-indigo-900/20' },
-        { id: 'skrill', name: 'Skrill Wallet', icon: <Smartphone size={24} />, color: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-900/20' },
-        { id: 'bank-transfer', name: 'Direct Bank Transfer', icon: <Banknote size={24} />, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20' },
+        { id: 'bank-transfer', name: 'Direct Bank Transfer (manual verification)', icon: <Banknote size={24} />, color: 'text-green-600', bg: 'bg-green-50 dark:bg-green-900/20' },
     ];
 
     return (
@@ -256,17 +265,15 @@ export const DepositFunds = () => {
                                             </div>
 
                                             <div className="space-y-4">
-                                                <button className="w-full py-5 bg-white dark:bg-gray-800 border-2 border-dashed border-gray-300 dark:border-gray-700 text-gray-400 font-bold rounded-3xl flex flex-col items-center gap-2 hover:border-blue-500 hover:text-blue-500 transition-all">
-                                                    <Upload size={32} />
-                                                    <p className="uppercase text-xs tracking-widest">Upload Payment Proof</p>
-                                                </button>
-
-                                                <button
-                                                    onClick={() => navigate('/wallet')}
-                                                    className="w-full py-5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-black rounded-3xl text-xl shadow-2xl"
-                                                >
-                                                    Confirm Transfer Sent
-                                                </button>
+                                                <label className="block text-xs font-black uppercase tracking-widest text-gray-500">Secure receipt URL (HTTPS)
+                                                    <input value={proofUrl} onChange={(e) => setProofUrl(e.target.value)} placeholder="https://…" className="mt-2 w-full rounded-2xl bg-gray-50 dark:bg-gray-800 p-4 text-sm text-gray-900 dark:text-white" />
+                                                </label>
+                                                {error && <p className="text-sm text-red-600">{error}</p>}
+                                                {submitted ? <div className="rounded-2xl bg-green-50 p-4 text-sm text-green-700">Deposit request submitted. Your balance will update after admin verification.</div> : (
+                                                    <button disabled={isLoading || !/^https:\/\//i.test(proofUrl.trim())} onClick={handleSubmitProof} className="w-full py-5 bg-blue-600 text-white font-black rounded-3xl text-xl shadow-2xl disabled:opacity-50">
+                                                        {isLoading ? 'Submitting…' : 'Submit deposit for admin review'}
+                                                    </button>
+                                                )}
                                             </div>
                                         </>
                                     )}
