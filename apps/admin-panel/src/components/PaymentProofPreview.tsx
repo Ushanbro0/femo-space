@@ -35,7 +35,7 @@ export const PaymentProofPreview: React.FC<Props> = ({ url, title, subtitle, onC
         const target = /^data:/i.test(url) || /^blob:/i.test(url) ? url : new URL(url, window.location.href).toString();
         const apiOrigin = new URL(API_BASE_URL, window.location.href).origin;
         const targetOrigin = new URL(target, window.location.href).origin;
-        const headers: HeadersInit = {};
+        const headers: Record<string, string> = {};
         // Never send the admin bearer token to a third-party proof URL.
         if (targetOrigin === apiOrigin) {
           const token = adminAuthService.getToken();
