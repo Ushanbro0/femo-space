@@ -118,7 +118,7 @@ export const DepositFunds = () => {
                     if (typeof candidate !== 'string') return false;
                     try {
                         const parsed = new URL(candidate);
-                        return parsed.protocol === 'https:' && /^\\/upload\\/payment-proof\\/[a-f0-9]{64}$/.test(parsed.pathname);
+                        return parsed.protocol === 'https:' && parsed.pathname.startsWith('/upload/payment-proof/') && /^[a-f0-9]{64}$/.test(parsed.pathname.slice('/upload/payment-proof/'.length));
                     } catch { return false; }
                 });
                 if (!uploadedUrl) {
