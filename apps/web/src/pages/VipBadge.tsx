@@ -53,7 +53,8 @@ export const VipBadge: React.FC = () => {
                 window.location.href = checkout.url;
                 return;
             }
-            let submittedProofUrl = proofUrl.trim();
+            const submittedPaymentUrl = proofUrl.trim();
+            let uploadedProofFileUrl = '';
             if (proofFile) {
                 const form = new FormData();
                 form.append('file', proofFile);
@@ -94,11 +95,11 @@ export const VipBadge: React.FC = () => {
                     console.error('Payment proof upload response did not contain a readable HTTPS URL', { status: uploaded?.status, responseKeys: Object.keys(uploaded?.data || {}) });
                     throw new Error('The receipt was uploaded, but the secure link could not be read from the server response. Please retry.');
                 }
-                submittedProofUrl = uploadedUrl;
+                uploadedProofFileUrl = uploadedUrl;
                 setUploadingProof(false);
             }
-            if (!/^https:\/\//i.test(submittedProofUrl)) throw new Error('Enter a secure payment proof link or upload a receipt file.');
-            await vipService.buyVip(selectedPlan, selectedMethod, submittedProofUrl, transactionId, selectedAccountIds);
+            if (!submittedPaymentUrl && !uploadedProofFileUrl) throw new Error('Enter a secure payment URL or upload a receipt file.');
+            await vipService.buyVip(selectedPlan, selectedMethod, submittedPaymentUrl, transactionId, selectedAccountIds, uploadedProofFileUrl);
             setSuccess(true);
             if (refreshUser) refreshUser();
         } catch (error) {
