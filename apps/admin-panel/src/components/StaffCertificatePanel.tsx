@@ -35,7 +35,7 @@ export const StaffCertificatePanel:React.FC<{staffId:string}>=({staffId})=>{
   const w=window.open('','_blank');
   if(!w){setError('Allow pop-ups to print or save the certificate as PDF.');return;}
   const historyRows=(snap.employmentHistory||[]).map((x:any)=>'<tr><td>'+esc(x.jobTitle||x.role)+'</td><td>'+esc(x.department)+'</td><td>'+esc(dateText(x.startDate))+'</td><td>'+esc(x.endDate?dateText(x.endDate):'Present')+'</td><td>'+esc(duration(x.startDate,x.endDate))+'</td></tr>').join('');
-  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Service Certificate '+esc(num)+'</title><style>
+  const html=`<!doctype html><html><head><meta charset="utf-8"><title>Service Certificate ${esc(num)}</title><style>
   @page{size:A4;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0;color:#17233d;font-family:Georgia,serif}body{background:#fff}
   .sheet{width:210mm;height:297mm;position:relative;overflow:hidden;padding:9mm 12mm 11mm;page-break-after:auto;background:#fff}
   .sheet:last-child{page-break-after:auto}.frame{height:100%;border:2px solid #18356a;padding:6mm 8mm;position:relative}
@@ -57,18 +57,18 @@ export const StaffCertificatePanel:React.FC<{staffId:string}>=({staffId})=>{
   </style></head><body>
   <section class="sheet"><div class="frame">
   <header class="top"><img class="logo" src="https://femospace.space/icons/logo_512.png" onerror="this.style.display=\'none\'"><div class="brand">FemoSpace</div><div class="parent">A platform by SS Corporate Inc.</div></header>
-  <div class="meta"><span>Certificate No: <b>'+esc(num)+'</b></span><span>Issue date: '+esc(dateText(issuedAt))+'</span></div>
-  <h1 class="title">CERTIFICATE OF SERVICE</h1><div class="letter">'+esc(content)+'</div>
+  <div class="meta"><span>Certificate No: <b>${esc(num)}</b></span><span>Issue date: ${esc(dateText(issuedAt))}</span></div>
+  <h1 class="title">CERTIFICATE OF SERVICE</h1><div class="letter">${esc(content)}</div>
   <h3 class="section">1. Employee Particulars</h3><table class="particulars"><tbody>
-  <tr><th>Full name</th><td>'+esc((snap.firstName||'')+' '+(snap.lastName||''))+'</td><th>Service no.</th><td>'+esc(snap.serviceNumber)+'</td></tr>
-  <tr><th>Address</th><td colspan="3">'+esc(snap.address)+'</td></tr>
-  <tr><th>Email</th><td>'+esc(snap.email)+'</td><th>Phone</th><td>'+esc(snap.phone)+'</td></tr>
-  <tr><th>NIC</th><td>'+esc(snap.nationalId)+'</td><th>Joined</th><td>'+esc(dateText(snap.hiredAt))+'</td></tr>
-  <tr><th>Category</th><td>'+esc(snap.department)+'</td><th>Position</th><td>'+esc(snap.jobTitle||snap.role)+'</td></tr>
-  <tr><th>Total service</th><td colspan="3">'+esc(duration(snap.hiredAt,issuedAt))+'</td></tr></tbody></table>
-  <h3 class="section">2. Employment / Service History</h3><table><thead><tr><th>Position / Service</th><th>Department</th><th>From</th><th>To</th><th>Duration</th></tr></thead><tbody>'+ (historyRows||'<tr><td colspan="5">No historical service changes recorded.</td></tr>') +'</tbody></table>
+  <tr><th>Full name</th><td>${esc((snap.firstName||'')+' '+(snap.lastName||''))}</td><th>Service no.</th><td>${esc(snap.serviceNumber)}</td></tr>
+  <tr><th>Address</th><td colspan="3">${esc(snap.address)}</td></tr>
+  <tr><th>Email</th><td>${esc(snap.email)}</td><th>Phone</th><td>${esc(snap.phone)}</td></tr>
+  <tr><th>NIC</th><td>${esc(snap.nationalId)}</td><th>Joined</th><td>${esc(dateText(snap.hiredAt))}</td></tr>
+  <tr><th>Category</th><td>${esc(snap.department)}</td><th>Position</th><td>${esc(snap.jobTitle||snap.role)}</td></tr>
+  <tr><th>Total service</th><td colspan="3">${esc(duration(snap.hiredAt,issuedAt))}</td></tr></tbody></table>
+  <h3 class="section">2. Employment / Service History</h3><table><thead><tr><th>Position / Service</th><th>Department</th><th>From</th><th>To</th><th>Duration</th></tr></thead><tbody>${historyRows||'<tr><td colspan="5">No historical service changes recorded.</td></tr>'}</tbody></table>
   <div class="note">This certificate and the employee service particulars above form one official record.</div>
-  <div class="sign-area"><div class="sign-box"><div class="signature-slot">'+(sig?'<img src="'+sig+'">':'')+'</div><div class="sign-name">'+esc(activeCert.signedBy||signedBy||'Authorized Signatory')+'</div><div>Authorized Signatory</div><div class="sign-role">For and on behalf of SS Corporate Inc.</div></div></div>
+  <div class="sign-area"><div class="sign-box"><div class="signature-slot">${sig?'<img src="'+sig+'">':''}</div><div class="sign-name">${esc(activeCert.signedBy||signedBy||'Authorized Signatory')}</div><div>Authorized Signatory</div><div class="sign-role">For and on behalf of SS Corporate Inc.</div></div></div>
   <div class="footer">FemoSpace · SS Corporate Inc. · Official service certificate · Page 1 of 1</div></div></section>
   <script>window.onload=()=>setTimeout(()=>window.print(),500)</script></body></html>`;
   w.document.open();w.document.write(html);w.document.close();
