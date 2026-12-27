@@ -1,4 +1,4 @@
-import React,{useCallback,useEffect,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
 import { API_BASE_URL } from '../config';
 import { adminAuthService } from '../services/adminAuth.service';
 import { RefreshCw,Search,Wallet,CreditCard,ArrowDownToLine,ArrowUpFromLine,CheckCircle,XCircle,History } from 'lucide-react';
@@ -15,15 +15,15 @@ export const Payments:React.FC=()=>{
  const [transactions,setTransactions]=useState<Tx[]>([]);
  const [wallets,setWallets]=useState<WalletRow[]>([]);
  const [status,setStatus]=useState('all');const [type,setType]=useState('all');const [q,setQ]=useState('');
- const [loading,setLoading]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');
+ const [loading,setLoading]=useState(false);const [error,setError]=useState('');const [notice,setNotice]=useState('');const requestSequence=useRef(0);
  const [adjust,setAdjust]=useState<WalletRow|null>(null);const [amount,setAmount]=useState('');const [direction,setDirection]=useState<'credit'|'debit'>('credit');const [reason,setReason]=useState('');
  const headers=()=>({Authorization:'Bearer '+(adminAuthService.getToken()||''),'Content-Type':'application/json'});
  const request=async(path:string,init?:RequestInit)=>{const res=await fetch(API_BASE_URL+path,{...init,headers:{...headers(),...(init?.headers||{})}});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||'Request failed');return data;};
- const load=useCallback(async()=>{setLoading(true);setError('');try{
+ const load=useCallback(async()=>{const requestId=++requestSequence.current;setLoading(true);setError('');try{
    if(tab==='overview'){const r=await request('/wallet/admin/overview');setOverview(r.data);}
    if(tab==='transactions'){const p=new URLSearchParams({status,type,q});const r=await request('/wallet/admin/transactions?'+p);setTransactions(r.data||[]);}
    if(tab==='wallets'){const p=new URLSearchParams({q});const r=await request('/wallet/admin/wallets?'+p);setWallets(r.data||[]);}
- }catch(e){setError(e instanceof Error?e.message:'Unable to load payment data');}finally{setLoading(false);}},[tab,status,type,q]);
+ }catch(e){if(requestId===requestSequence.current)setError(e instanceof Error?e.message:'Unable to load payment data');}finally{if(requestId===requestSequence.current)setLoading(false);}},[tab,status,type,q]);
  useEffect(()=>{const t=window.setTimeout(()=>void load(),250);return()=>window.clearTimeout(t);},[load]);
  const review=async(tx:Tx,decision:'approve'|'reject')=>{const reason=decision==='reject'?window.prompt('Enter reason for rejecting this transaction:'):'';if(decision==='reject'&&!reason?.trim())return;try{await request('/wallet/admin/transactions/'+tx._id+'/review',{method:'POST',body:JSON.stringify({decision,reason})});setNotice('Transaction '+decision+'d successfully.');await load();}catch(e){setError(e instanceof Error?e.message:'Review failed');}};
  const submitAdjust=async()=>{if(!adjust)return;try{await request('/wallet/admin/wallets/'+(adjust.userId?._id||'')+'/adjust',{method:'POST',body:JSON.stringify({amount:Number(amount),direction,reason})});setAdjust(null);setAmount('');setReason('');setNotice('Wallet adjustment recorded with an audit transaction.');await load();}catch(e){setError(e instanceof Error?e.message:'Adjustment failed');}};
