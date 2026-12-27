@@ -115,7 +115,7 @@ export const DepositFunds = () => {
                     console.error('Payment proof upload response did not contain a readable HTTPS URL', { status: uploaded?.status, responseKeys: Object.keys(uploaded?.data || {}) });
                     throw new Error('The receipt was uploaded, but the secure link could not be read from the server response. Please retry.');
                 }
-
+                submittedProofUrl = uploadedUrl;
             }
             if (!/^https:\/\//i.test(submittedProofUrl)) throw new Error('Enter a secure proof link or upload a receipt file.');
             await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: submittedProofUrl, reference });
