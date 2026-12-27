@@ -7,6 +7,7 @@ import Stripe from 'stripe';
 export class PaymentService {
     private readonly stripePublicKey: string;
     private readonly stripeSecretKey: string;
+    private readonly stripeWebhookSecret: string;
     private readonly stripe: Stripe | null;
 
     constructor(
@@ -15,6 +16,7 @@ export class PaymentService {
     ) {
         this.stripePublicKey = this.configService.get<string>('STRIPE_PUBLISHABLE_KEY') || '';
         this.stripeSecretKey = this.configService.get<string>('STRIPE_SECRET_KEY') || '';
+        this.stripeWebhookSecret = this.configService.get<string>('STRIPE_WEBHOOK_SECRET') || '';
         this.stripe = this.stripeSecretKey ? new Stripe(this.stripeSecretKey, { apiVersion: '2025-02-24-preview' as any }) : null;
     }
 
@@ -42,8 +44,8 @@ export class PaymentService {
      * Stripe Checkout Session creation structure.
      */
     async createStripeSession(userId: string, amount: number) {
-        if (!this.stripe || !this.stripeSecretKey) throw new ServiceUnavailableException('Stripe is not configured yet. Add provider credentials to enable card payments.');
-        if (!Number.isFinite(amount) || amount < 1 || amount > 10000) throw new BadRequestException('Deposit amount must be between 1 and 10,000 USD');
+        if (!Number.isFinite(amount) || amount < 1 || amount > 5000) throw new BadRequestException('Deposit amount must be between 1 and 5,000 USD');
+        if (!this.stripe || !this.stripeSecretKey || !this.stripeWebhookSecret) throw new ServiceUnavailableException('Stripe requires API credentials and a webhook signing secret before card payments can be enabled.');
         try {
             const session = await this.stripe.checkout.sessions.create({
                 payment_method_types: ['card'],
