@@ -4,16 +4,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../lib/api';
 import {
     ChevronLeft,
-    CreditCard,
-    Bitcoin,
     Banknote,
-    Wallet,
     Plus,
     Copy,
     CheckCircle2,
-    Upload,
-    Info,
-    Smartphone,
+undefined    Info,
     ShieldCheck,
     AlertCircle
 } from 'lucide-react';
@@ -28,6 +23,7 @@ export const DepositFunds = () => {
     const [error, setError] = useState('');
     const [bankDetails, setBankDetails] = useState<any>(null);
     const [proofUrl, setProofUrl] = useState('');
+    const [reference] = useState('FEMO-' + Date.now().toString().slice(-8));
     const [submitted, setSubmitted] = useState(false);
 
     useEffect(() => {
@@ -78,7 +74,7 @@ export const DepositFunds = () => {
         setIsLoading(true);
         setError('');
         try {
-            await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: proofUrl.trim(), reference: 'FEMO-' + Date.now().toString().slice(-8) });
+            await api.post('/wallet/bank-transfer/proof', { amount: parseFloat(amount), proofUrl: proofUrl.trim(), reference });
             setSubmitted(true);
         } catch (err: any) {
             setError(err.response?.data?.message || 'Failed to submit bank transfer proof.');
@@ -242,7 +238,7 @@ export const DepositFunds = () => {
                                                         { label: 'Acc Number', value: bankDetails.accountNumber },
                                                         { label: 'Branch', value: bankDetails.branch },
                                                         { label: 'SWIFT Code', value: bankDetails.swiftCode },
-                                                        { label: 'Reference', value: 'USR-' + Math.floor(Math.random() * 9000 + 1000), special: true },
+                                                        { label: 'Reference', value: reference, special: true },
                                                     ].map((item) => (
                                                         <div key={item.label} className="flex justify-between items-center group">
                                                             <div>
