@@ -125,9 +125,7 @@ export const WalletDashboard = () => {
                                         <span className="font-bold">${wallet?.withdrawableBalance?.toLocaleString() || '0'}</span>
                                     </div>
                                     <div className="w-px h-8 bg-white/20" />
-                                    <div className="bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest flex items-center gap-1">
-                                        <TrendingUp size={12} /> {t('wallet.trend', '+2.4% this month')}
-                                    </div>
+
                                 </div>
                             </div>
 
@@ -208,48 +206,16 @@ export const WalletDashboard = () => {
 
                     {/* Sidebar: AI Credits & Payment Methods */}
                     <div className="space-y-8">
-                        {/* AI Credits Tracker */}
-                        <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-[40px] p-8 text-white relative overflow-hidden group">
-                            <Cpu className="absolute -right-4 -bottom-4 text-white/5 w-32 h-32 group-hover:scale-110 transition-transform duration-700" />
-                            <h3 className="text-lg font-black uppercase tracking-widest mb-6 flex items-center gap-2">
-                                <Cpu size={18} className="text-blue-400" /> {t('wallet.aiCredits', 'AI Credits')}
-                            </h3>
-                            <div className="space-y-4">
-                                <div className="flex justify-between items-end">
-                                    <span className="text-xs font-bold opacity-60">{t('wallet.usedToday', 'Used today')}</span>
-                                    <span className="text-2xl font-black">1.50 <span className="text-[10px] opacity-60">USD</span></span>
-                                </div>
-                                <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-                                    <div className="h-full bg-blue-400 w-1/3 shadow-[0_0_10px_rgba(96,165,250,0.5)]" />
-                                </div>
-                                <p className="text-[10px] font-bold opacity-50 uppercase leading-relaxed">{t('wallet.aiCreditsDesc', 'AI tools consume credits directly from your Femo Wallet.')}</p>
-                                <button className="w-full py-3 bg-white/10 hover:bg-white/20 rounded-2xl font-black text-xs uppercase tracking-widest transition-colors mt-2">
-                                    {t('wallet.viewUsageLogs', 'View Usage Logs')}
-                                </button>
-                            </div>
+                        {/* Live daily AI credit allowance */}
+                        <div className="bg-gradient-to-br from-indigo-900 to-purple-900 rounded-[40px] p-8 text-white">
+                            <h3 className="text-lg font-black uppercase tracking-widest mb-4 flex items-center gap-2"><Cpu size={18} className="text-blue-400" />AI Credits</h3>
+                            <p className="text-3xl font-black">{Number(wallet?.dailyFreeAICredits || 0).toFixed(2)}</p>
+                            <p className="mt-2 text-xs opacity-70">Current daily free allowance from your wallet record.</p>
                         </div>
-
-                        {/* Payment Methods */}
-                        <div className="bg-white dark:bg-[#1e293b] rounded-[40px] p-8 border border-gray-100 dark:border-gray-800 shadow-sm space-y-6">
-                            <h3 className="text-lg font-black text-gray-900 dark:text-white uppercase tracking-widest">{t('wallet.savedMethods', 'Saved Methods')}</h3>
-                            <div className="space-y-4">
-                                <div className="p-4 rounded-2xl border border-blue-500/30 bg-blue-50/50 dark:bg-blue-900/10 flex items-center justify-between">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-10 h-10 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center text-blue-600 shadow-sm">
-                                            <CreditCard size={20} />
-                                        </div>
-                                        <div>
-                                            <p className="font-bold text-gray-900 dark:text-white text-sm">•••• 4242</p>
-                                            <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest">Visa Default</p>
-                                        </div>
-                                    </div>
-                                    <div className="w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.5)]" />
-                                </div>
-
-                                <button className="w-full py-4 rounded-2xl border-2 border-dashed border-gray-200 dark:border-gray-800 text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 hover:border-blue-500 hover:text-blue-500 transition-all">
-                                    <Plus size={16} /> {t('wallet.addMethod', 'Add Method')}
-                                </button>
-                            </div>
+                        <div className="bg-white dark:bg-[#1e293b] rounded-[40px] p-8 border border-gray-100 dark:border-gray-800 shadow-sm">
+                            <h3 className="text-lg font-black text-gray-900 dark:text-white uppercase tracking-widest">Payment methods</h3>
+                            <p className="mt-3 text-sm text-gray-500">No saved card or payout account is currently connected to this wallet.</p>
+                            <p className="mt-2 text-xs text-gray-400">Only payment methods verified and enabled by FemoSpace will be available.</p>
                         </div>
 
                         {/* Security Badge */}
