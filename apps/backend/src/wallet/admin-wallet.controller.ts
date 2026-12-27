@@ -52,11 +52,12 @@ export class AdminWalletController {
     const filter: any = {};
     if (status !== 'all') filter.status = status;
     if (type !== 'all') filter.type = type;
-    const users = q.trim() ? await this.users.find({ $or: [{ username: new RegExp(q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }, { email: new RegExp(q.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\new RegExp(q.trim(), 'i')'), 'i') }, { femoMail: new RegExp(q.trim(), 'i') }] }).select('_id').limit(100).lean() : [];
-    if (q.trim()) {
-      const clauses: any[] = [{ referenceId: new RegExp(q.trim(), 'i') }, { description: new RegExp(q.trim(), 'i') }];
+    const search = q.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const users = search ? await this.users.find({ $or: [{ username: new RegExp(search, 'i') }, { email: new RegExp(search, 'i') }, { femoMail: new RegExp(search, 'i') }] }).select('_id').limit(100).lean() : [];
+    if (search) {
+      const clauses: any[] = [{ referenceId: new RegExp(search, 'i') }, { description: new RegExp(search, 'i') }];
       if (users.length) clauses.push({ userId: { $in: users.map(u => u._id) } });
-      if (Types.ObjectId.isValid(q.trim())) clauses.push({ _id: new Types.ObjectId(q.trim()) });
+      if (Types.ObjectId.isValid(search)) clauses.push({ _id: new Types.ObjectId(search) });
       filter.$or = clauses;
     }
     const [items, total] = await Promise.all([
