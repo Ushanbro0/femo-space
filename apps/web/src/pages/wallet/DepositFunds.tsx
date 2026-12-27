@@ -8,7 +8,7 @@ import {
     Plus,
     Copy,
     CheckCircle2,
-undefined    Info,
+    Info,
     ShieldCheck,
     AlertCircle
 } from 'lucide-react';
