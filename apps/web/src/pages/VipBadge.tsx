@@ -90,7 +90,16 @@ export const VipBadge: React.FC = () => {
                     };
                     return visit(input);
                 };
-                const uploadedUrl = findSecureProofUrl(uploaded?.data) || findSecureProofUrl(uploaded);
+                const payload = uploaded?.data?.data ?? uploaded?.data ?? uploaded;
+                // Accept only the explicit URL fields returned by the payment-proof endpoint.
+                // Never recursively pick an unrelated API/base URL (e.g. https://...onrender.com/).
+                const uploadedUrl = [payload?.proofUrl, payload?.fileUrl, payload?.url].find((candidate: any) => {
+                    if (typeof candidate !== 'string') return false;
+                    try {
+                        const parsed = new URL(candidate);
+                        return parsed.protocol === 'https:' && /^\\/upload\\/payment-proof\\/[a-f0-9]{64}$/.test(parsed.pathname);
+                    } catch { return false; }
+                });
                 if (!uploadedUrl) {
                     console.error('Payment proof upload response did not contain a readable HTTPS URL', { status: uploaded?.status, responseKeys: Object.keys(uploaded?.data || {}) });
                     throw new Error('The receipt was uploaded, but the secure link could not be read from the server response. Please retry.');
