@@ -10,7 +10,7 @@ import {
 import { monetizationService, Transaction, Payout, Gift as GiftData, SubscriptionTier, EarningsBreakdown, Wallet } from '../services/monetization.service';
 import { useAuth } from '../contexts/AuthContext';
 import { kycService, type KYCStatusType, KYCStatus } from '../services/kyc.service';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { PageWrapper } from '../components/common/PageWrapper';
 import { useTheme } from '../contexts/ThemeContext';
@@ -19,6 +19,8 @@ type TabId = 'overview' | 'gifts' | 'subscriptions' | 'ads' | 'fund' | 'brand' |
 
 export const MonetizationDashboard = () => {
     const { } = useAuth();
+    const navigate = useNavigate();
+    const [mobileNavOpen, setMobileNavOpen] = useState(false);
     const { theme } = useTheme();
     const isDark = theme === 'dark';
     const [activeTab, setActiveTab] = useState<TabId>('overview');
@@ -94,13 +96,13 @@ export const MonetizationDashboard = () => {
         <PageWrapper className="pb-24 font-sans antialiased">
             {/* Top Bar */}
             <div className={`fixed top-0 inset-x-0 h-16 ${isDark ? 'bg-black/60' : 'bg-white/60'} backdrop-blur-3xl border-b border-white/5 z-50 flex items-center justify-between px-8`}>
-                <div className="flex items-center gap-3">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3"><button type="button" onClick={() => navigate("/menu")} aria-label="Back to Menu" className="rounded-xl border border-current/20 p-2"><ArrowLeft size={18}/></button><button type="button" onClick={() => setMobileNavOpen(v => !v)} aria-label="Toggle creator navigation" className="rounded-xl border border-current/20 p-2 md:hidden">{mobileNavOpen ? <X size={18}/> : <MenuIcon size={18}/>}</button>
                     <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-600/30">
                         <TrendingUp size={20} className="text-white" />
                     </div>
                     <h1 className={`text-sm font-black uppercase tracking-widest ${isDark ? 'text-white/90' : 'text-slate-900'}`}>{isDark ? 'Creator Monetization Center' : 'Creator Center'}</h1>
                 </div>
-                <div className="flex items-center gap-6">
+                <div className="hidden sm:flex items-center gap-3 md:gap-6">
                     <div className="flex flex-col items-end">
                         <span className={`text-[10px] font-black ${isDark ? 'text-white/40' : 'text-slate-400'} uppercase tracking-tighter`}>Coin Balance</span>
                         <span className="text-sm font-black text-blue-500">{(data.wallet?.coinBalance || 0).toLocaleString()} Coins</span>
@@ -112,13 +114,13 @@ export const MonetizationDashboard = () => {
                 </div>
             </div>
 
-            <div className="pt-24 max-w-[1400px] mx-auto px-8 flex gap-10">
+            <div className="pt-20 md:pt-24 max-w-[1400px] mx-auto w-full px-3 sm:px-5 md:px-8 flex flex-col md:flex-row gap-4 md:gap-10">
                 {/* Sidebar Nav */}
-                <div className="w-64 flex flex-col gap-1 sticky top-24 h-fit">
+                <div className={`${mobileNavOpen ? "flex" : "hidden"} md:flex w-full md:w-64 flex-col gap-1 md:sticky md:top-24 h-fit max-h-[55vh] md:max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl md:rounded-none border border-current/10 md:border-0 p-2 md:p-0`}>
                     {tabs.map(tab => (
                         <button
                             key={tab.id}
-                            onClick={() => setActiveTab(tab.id)}
+                            onClick={() => { setActiveTab(tab.id); setMobileNavOpen(false); }}
                             className={`flex items-center gap-3 px-5 py-3.5 rounded-2xl text-xs font-black uppercase tracking-widest transition-all duration-300 ${activeTab === tab.id
                                 ? 'bg-blue-600 text-white shadow-xl shadow-blue-600/20 translate-x-1'
                                 : `${isDark ? 'text-neutral-500 hover:text-white hover:bg-white/5' : 'text-slate-500 hover:text-blue-600 hover:bg-blue-50'}`
@@ -131,7 +133,7 @@ export const MonetizationDashboard = () => {
                 </div>
 
                 {/* Main Content Area */}
-                <div className="flex-1">
+                <div className="min-w-0 w-full flex-1">
                     <AnimatePresence mode="wait">
                         <motion.div
                             key={activeTab}
