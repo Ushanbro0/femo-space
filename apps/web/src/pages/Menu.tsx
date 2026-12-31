@@ -212,7 +212,7 @@ export const Menu = () => {
                     <MenuItem icon={Layout} label={t('menu.creator', 'Creator Tool')} path="/creator" />
                     <MenuItem icon={Settings} label={t('menu.settings', 'Settings')} path="/settings" />
                     <MenuItem icon={TrendingUp} label={t('menu.monetization', 'Monetization')} path="/monetization" />
-                    <MenuItem icon={CreditCard} label={t('menu.payment', 'Payment')} path="/payment" />
+                    <MenuItem icon={CreditCard} label={t('menu.payment', 'Payment')} path="/wallet" />
 
                     {/* Dark Mode Toggle */}
                     <MenuItem
