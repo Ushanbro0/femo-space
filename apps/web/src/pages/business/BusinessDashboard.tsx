@@ -15,7 +15,7 @@ import {
     Package,
     ArrowUpRight,
     ArrowDownRight,
-    CreditCard
+    CreditCard, ArrowLeft, Menu as MenuIcon, X
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { BusinessProducts } from './BusinessProducts';
@@ -47,10 +47,11 @@ export const BusinessDashboard = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState('overview');
+    const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
     const renderSidebarItem = (id: string, icon: any, label: string) => (
         <button
-            onClick={() => setActiveTab(id)}
+            onClick={() => { setActiveTab(id); setMobileNavOpen(false); }}
             className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors font-medium text-sm ${activeTab === id
                 ? 'bg-indigo-600 text-white shadow-lg'
                 : 'text-gray-400 hover:bg-gray-800 hover:text-white'
@@ -62,11 +63,11 @@ export const BusinessDashboard = () => {
     );
 
     return (
-        <div className="flex h-screen bg-[#f3f4f6] dark:bg-[#0f172a] text-gray-900 dark:text-white font-sans overflow-hidden">
+        <div className="relative flex min-h-[100dvh] w-full bg-[#f3f4f6] dark:bg-[#0f172a] text-gray-900 dark:text-white font-sans overflow-x-hidden md:h-screen md:overflow-hidden">
 
             {/* SIDEBAR - Dark Theme Always for Professional look */}
-            <div className="w-64 bg-[#111827] text-white flex flex-col shrink-0">
-                <div className="p-6 flex items-center gap-3 cursor-pointer" onClick={() => navigate('/home')}>
+            <div className={`${mobileNavOpen ? "fixed inset-y-0 left-0 z-[60] flex w-[min(82vw,18rem)] shadow-2xl" : "hidden"} md:relative md:inset-auto md:z-auto md:flex md:w-64 bg-[#111827] text-white flex-col shrink-0`}>
+                <div className="p-4 md:p-6 flex items-center gap-3"><button type="button" onClick={() => navigate("/menu")} aria-label="Back to Menu" className="rounded-xl border border-gray-700 p-2"><ArrowLeft size={18}/></button><button type="button" className="flex items-center gap-3" onClick={() => navigate("/home")}>
                     <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center font-bold text-lg">B</div>
                     <div>
                         <div className="font-bold tracking-tight text-lg leading-none">Business</div>
@@ -74,7 +75,8 @@ export const BusinessDashboard = () => {
                     </div>
                 </div>
 
-                <div className="px-6 mb-6">
+                </button><button type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close business navigation" className="ml-auto md:hidden"><X size={18}/></button></div>
+                <div className="px-4 md:px-6 mb-6">
                     <div className="bg-gray-800 rounded-lg p-3 flex items-center gap-3 border border-gray-700">
                         <div className="w-8 h-8 rounded bg-indigo-500/20 flex items-center justify-center text-indigo-400 font-bold">F</div>
                         <div className="overflow-hidden">
@@ -102,10 +104,10 @@ export const BusinessDashboard = () => {
             </div>
 
             {/* MAIN CONTENT */}
-            <div className="flex-1 flex flex-col overflow-hidden">
+            {mobileNavOpen && <button type="button" aria-label="Close navigation overlay" onClick={() => setMobileNavOpen(false)} className="fixed inset-0 z-50 bg-black/50 md:hidden"/>}<div className="min-w-0 flex-1 flex flex-col overflow-hidden"><div className="flex items-center gap-3 bg-white dark:bg-[#1e293b] border-b px-4 py-3 md:hidden"><button type="button" onClick={() => navigate("/menu")} aria-label="Back to Menu" className="rounded-xl border p-2"><ArrowLeft size={18}/></button><button type="button" onClick={() => setMobileNavOpen(true)} aria-label="Open business navigation" className="rounded-xl bg-indigo-600 p-2 text-white"><MenuIcon size={18}/></button><span className="font-bold">Business Suite</span></div>
 
                 {/* TOP HEADER */}
-                <header className="h-16 bg-white dark:bg-[#1e293b] border-b border-gray-200 dark:border-gray-700 flex items-center justify-between px-8 shadow-sm z-10">
+                <header className="h-16 bg-white dark:bg-[#1e293b] border-b border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3 px-4 py-3 md:px-8 shadow-sm z-10">
                     <h2 className="text-xl font-bold capitalize text-gray-800 dark:text-gray-100">{activeTab}</h2>
                     <div className="flex items-center gap-4">
                         <div className="relative hidden md:block">
@@ -126,14 +128,14 @@ export const BusinessDashboard = () => {
                 </header>
 
                 {/* SCROLLABLE AREA */}
-                <main className="flex-1 overflow-auto p-8 remove-scrollbar bg-[#f3f4f6] dark:bg-[#0f172a]">
+                <main className="min-w-0 flex-1 overflow-auto p-4 sm:p-5 md:p-8 remove-scrollbar bg-[#f3f4f6] dark:bg-[#0f172a]">
 
                     {/* OVERVIEW TAB */}
                     {activeTab === 'overview' && (
                         <div className="max-w-7xl mx-auto space-y-8">
 
                             {/* Action Bar */}
-                            <div className="flex justify-between items-center mb-6">
+                            <div className="flex flex-col gap-4 mb-6 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
                                     <h1 className="text-2xl font-bold dark:text-white">Good afternoon, Store Manager</h1>
                                     <p className="text-gray-500 dark:text-gray-400 text-sm">Here's what's happening with your business today.</p>
@@ -247,7 +249,7 @@ export const BusinessDashboard = () => {
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-2 gap-6 mb-8">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6 mb-8">
                                     <div className="p-6 rounded-xl bg-gray-50 dark:bg-gray-800">
                                         <div className="text-sm text-gray-500 font-medium mb-1">Available to Payout</div>
                                         <div className="text-3xl font-bold dark:text-white">$4,250.00</div>
