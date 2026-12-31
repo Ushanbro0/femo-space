@@ -5,7 +5,7 @@ import {
     Plus, Settings as SettingsIcon, CheckCircle2,
     CreditCard, Users, Gift, Landmark, BarChart3,
     Rocket, FileText, LayoutDashboard,
-    PlayCircle, Handshake, ShieldCheck
+    PlayCircle, Handshake, ShieldCheck, ArrowLeft, Menu as MenuIcon, X
 } from 'lucide-react';
 import { monetizationService, Transaction, Payout, Gift as GiftData, SubscriptionTier, EarningsBreakdown, Wallet } from '../services/monetization.service';
 import { useAuth } from '../contexts/AuthContext';
