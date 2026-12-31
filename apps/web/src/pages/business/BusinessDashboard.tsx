@@ -74,7 +74,6 @@ export const BusinessDashboard = () => {
                         <div className="text-[10px] text-gray-400 font-medium tracking-widest uppercase mt-1">Suite</div>
                     </div>
                 </button>
-                </div>
                 <button type="button" onClick={() => setMobileNavOpen(false)} aria-label="Close business navigation" className="ml-auto md:hidden"><X size={18}/></button></div>
                 <div className="px-4 md:px-6 mb-6">
                     <div className="bg-gray-800 rounded-lg p-3 flex items-center gap-3 border border-gray-700">
