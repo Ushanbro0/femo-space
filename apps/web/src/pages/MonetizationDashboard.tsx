@@ -95,7 +95,7 @@ export const MonetizationDashboard = () => {
     return (
         <PageWrapper className="pb-24 font-sans antialiased">
             {/* Top Bar */}
-            <div className={`fixed top-0 inset-x-0 h-16 ${isDark ? 'bg-black/60' : 'bg-white/60'} backdrop-blur-3xl border-b border-white/5 z-50 flex items-center justify-between px-8`}>
+            <div className={`fixed top-0 inset-x-0 min-h-16 ${isDark ? 'bg-black/90' : 'bg-white/95'} backdrop-blur-3xl border-b border-white/5 z-50 flex items-center justify-between gap-2 px-3 sm:px-5 md:px-8 py-2`}>
                 <div className="flex min-w-0 items-center gap-2 sm:gap-3"><button type="button" onClick={() => navigate("/menu")} aria-label="Back to Menu" className="rounded-xl border border-current/20 p-2"><ArrowLeft size={18}/></button><button type="button" onClick={() => setMobileNavOpen(v => !v)} aria-label="Toggle creator navigation" className="rounded-xl border border-current/20 p-2 md:hidden">{mobileNavOpen ? <X size={18}/> : <MenuIcon size={18}/>}</button>
                     <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center shadow-lg shadow-blue-600/30">
                         <TrendingUp size={20} className="text-white" />
