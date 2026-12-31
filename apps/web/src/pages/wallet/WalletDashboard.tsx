@@ -16,7 +16,8 @@ import {
     ChevronRight,
     Clock,
     CheckCircle2,
-    AlertCircle
+    AlertCircle,
+    ArrowLeft
 } from 'lucide-react';
 
 export const WalletDashboard = () => {
@@ -82,15 +83,15 @@ export const WalletDashboard = () => {
     return (
         <div className="min-h-screen bg-gray-50 dark:bg-[#0f172a] pb-32">
             {/* Header / Summary */}
-            <div className="bg-white dark:bg-[#1e293b] border-b border-gray-100 dark:border-gray-800 px-6 py-8">
+            <div className="bg-white dark:bg-[#1e293b] border-b border-gray-100 dark:border-gray-800 px-4 sm:px-6 py-5 sm:py-8">
                 <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                    <div>
-                        <h1 className="text-3xl font-black text-gray-900 dark:text-white uppercase tracking-tighter flex items-center gap-3">
+                    <div className="flex min-w-0 items-start gap-3"><button type="button" onClick={() => navigate("/menu")} aria-label="Back to Menu" title="Back to Menu" className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-200 text-gray-700 dark:border-gray-700 dark:text-gray-200"><ArrowLeft size={20}/></button><div className="min-w-0">
+                        <h1 className="text-2xl sm:text-3xl font-black text-gray-900 dark:text-white uppercase tracking-tighter flex items-center gap-3">
                             <WalletIcon className="text-blue-600" size={32} /> {t('wallet.title', 'Femo Wallet')}
                         </h1>
                         <p className="text-gray-500 dark:text-gray-400 font-medium">{t('wallet.subtitle', 'Manage your global payments and creator earnings.')}</p>
-                    </div>
-                    <div className="flex gap-4 w-full md:w-auto">
+                        </div></div>
+                    <div className="flex gap-3 w-full md:w-auto">
                         <button
                             onClick={() => navigate('/wallet/deposit')}
                             className="flex-1 md:flex-none px-8 py-4 bg-blue-600 text-white font-black rounded-2xl shadow-xl shadow-blue-500/30 flex items-center justify-center gap-2 hover:scale-105 transition-transform"
@@ -107,17 +108,17 @@ export const WalletDashboard = () => {
                 </div>
             </div>
 
-            <div className="max-w-7xl mx-auto px-6 mt-10">
+            <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 mt-6 sm:mt-10">
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     {/* Main Stats */}
                     <div className="lg:col-span-2 space-y-8">
                         {/* Balance Cards */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div className="bg-gradient-to-br from-blue-600 to-indigo-800 rounded-[40px] p-8 text-white relative overflow-hidden shadow-2xl">
+                            <div className="bg-gradient-to-br from-blue-600 to-indigo-800 rounded-3xl sm:rounded-[40px] p-5 sm:p-8 text-white relative overflow-hidden shadow-2xl">
                                 <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16 blur-3xl" />
                                 <div className="space-y-1 relative z-10">
                                     <p className="text-sm font-black uppercase tracking-widest opacity-70">{t('wallet.availableBalance', 'Available Balance')}</p>
-                                    <h2 className="text-5xl font-black">${wallet?.availableBalance?.toLocaleString() || '0'}</h2>
+                                    <h2 className="text-4xl sm:text-5xl font-black break-words">${wallet?.availableBalance?.toLocaleString() || '0'}</h2>
                                 </div>
                                 <div className="mt-8 flex items-center gap-4 relative z-10">
                                     <div className="flex flex-col">
@@ -160,7 +161,7 @@ export const WalletDashboard = () => {
 
                         {/* Transaction History */}
                         <div className="bg-white dark:bg-[#1e293b] rounded-[40px] border border-gray-100 dark:border-gray-800 shadow-xl overflow-hidden">
-                            <div className="p-8 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+                            <div className="p-4 sm:p-8 border-b border-gray-100 dark:border-gray-800 flex flex-wrap items-center justify-between gap-3">
                                 <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tighter flex items-center gap-2">
                                     <History size={20} className="text-blue-500" /> {t('wallet.txHistory', 'Transaction History')}
                                 </h3>
@@ -168,7 +169,7 @@ export const WalletDashboard = () => {
                             </div>
                             <div className="divide-y divide-gray-50 dark:divide-gray-800">
                                 {transactions.map((tx) => (
-                                    <div key={tx?._id} className="p-6 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors flex items-center justify-between">
+                                    <div key={tx?._id} className="p-4 sm:p-6 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors flex flex-wrap items-center justify-between gap-3">
                                         <div className="flex items-center gap-4">
                                             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${tx?.type === 'deposit' ? 'bg-green-100 dark:bg-green-900/30 text-green-600' :
                                                 tx?.type === 'purchase' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' :
