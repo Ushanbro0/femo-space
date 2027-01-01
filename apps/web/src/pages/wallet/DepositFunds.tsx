@@ -82,14 +82,27 @@ export const DepositFunds = () => {
                 form.append('file', proofFile);
                 form.append('purpose', 'wallet');
                 const uploaded = await api.post('/upload/payment-proof', form);
-                const payload = uploaded?.data?.data ?? uploaded?.data ?? uploaded;
-                // Accept only the explicit URL fields returned by the payment-proof endpoint.
-                // Never recursively pick an unrelated API/base URL (e.g. https://...onrender.com/).
-                const uploadedUrl = [payload?.proofUrl, payload?.fileUrl, payload?.url].find((candidate: any) => {
-                    if (typeof candidate !== 'string') return false;
+                // API gateways/interceptors may wrap the Nest response more than once.
+                // Walk only known response containers and only the explicit proof URL keys;
+                // never mistake the API base URL or another unrelated link for a receipt.
+                const candidates: any[] = [];
+                const collectProofUrls = (value: any, depth = 0) => {
+                    if (!value || typeof value !== 'object' || depth > 4) return;
+                    for (const key of ['proofUrl', 'fileUrl', 'url']) {
+                        if (typeof value[key] === 'string') candidates.push(value[key]);
+                    }
+                    for (const key of ['data', 'result', 'payload', 'response']) {
+                        if (value[key] && typeof value[key] === 'object') collectProofUrls(value[key], depth + 1);
+                    }
+                };
+                collectProofUrls(uploaded?.data);
+                collectProofUrls(uploaded);
+                const uploadedUrl = candidates.find((candidate: string) => {
                     try {
                         const parsed = new URL(candidate);
-                        return parsed.protocol === 'https:' && parsed.pathname.startsWith('/upload/payment-proof/') && /^[a-f0-9]{64}$/.test(parsed.pathname.slice('/upload/payment-proof/'.length));
+                        return parsed.protocol === 'https:' &&
+                            parsed.pathname.startsWith('/upload/payment-proof/') &&
+                            /^[a-f0-9]{64}$/.test(parsed.pathname.slice('/upload/payment-proof/'.length));
                     } catch { return false; }
                 });
                 if (!uploadedUrl) {
