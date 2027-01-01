@@ -17,7 +17,8 @@ import {
     Clock,
     CheckCircle2,
     AlertCircle,
-    ArrowLeft
+    ArrowLeft,
+    Send
 } from 'lucide-react';
 
 export const WalletDashboard = () => {
@@ -29,6 +30,13 @@ export const WalletDashboard = () => {
     const [error, setError] = useState('');
     const [showAllTransactions, setShowAllTransactions] = useState(false);
     const [selectedTransaction, setSelectedTransaction] = useState<any>(null);
+    const [transferOpen, setTransferOpen] = useState(false);
+    const [recipientFemoId, setRecipientFemoId] = useState('');
+    const [transferAmount, setTransferAmount] = useState('');
+    const [transferNote, setTransferNote] = useState('');
+    const [transferBusy, setTransferBusy] = useState(false);
+    const [transferMessage, setTransferMessage] = useState('');
+    const [transferError, setTransferError] = useState('');
 
     useEffect(() => {
         const fetchWalletData = async () => {
@@ -57,6 +65,24 @@ export const WalletDashboard = () => {
 
         fetchWalletData();
     }, [t]);
+
+    const sendMoney = async (event: any) => {
+        event.preventDefault();
+        if (transferBusy) return;
+        setTransferBusy(true); setTransferError(''); setTransferMessage('');
+        try {
+            const amount = Number(transferAmount);
+            if (!/^\\d{7,}$/.test(recipientFemoId.trim())) throw new Error('Enter a valid Femo ID.');
+            if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) throw new Error('Enter a valid amount with up to 2 decimal places.');
+            await api.post('/wallet/transfer', { recipientFemoId: Number(recipientFemoId), amount, note: transferNote.trim() });
+            setTransferMessage('Money transfer completed. Both users’ transaction histories have been updated.');
+            setRecipientFemoId(''); setTransferAmount(''); setTransferNote('');
+            const [walletRes, txRes] = await Promise.all([api.get('/wallet/me'), api.get('/wallet/transactions')]);
+            setWallet(walletRes.data); setTransactions(txRes.data || []);
+        } catch (err: any) {
+            setTransferError(err.response?.data?.message || err.message || 'Transfer failed.');
+        } finally { setTransferBusy(false); }
+    };
 
     if (isLoading) {
         return (
@@ -100,6 +126,9 @@ export const WalletDashboard = () => {
                         >
                             <Plus size={20} /> {t('wallet.deposit', 'Deposit')}
                         </button>
+                        <button type="button" onClick={() => { setTransferOpen(v => !v); setTransferError(''); setTransferMessage(''); }} className="flex-1 md:flex-none px-6 py-4 bg-emerald-600 text-white font-black rounded-2xl shadow-xl flex items-center justify-center gap-2 hover:scale-105 transition-transform">
+                            <Send size={18}/> Transfer
+                        </button>
                         <button
                             onClick={() => navigate('/wallet/withdraw')}
                             className="flex-1 md:flex-none px-8 py-4 bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-black rounded-2xl shadow-xl hover:scale-105 transition-transform"
@@ -111,6 +140,16 @@ export const WalletDashboard = () => {
             </div>
 
             <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 mt-6 sm:mt-10">
+                {transferOpen && <form onSubmit={sendMoney} className="mb-8 rounded-3xl border border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-[#1e293b] p-5 sm:p-7 shadow-lg">
+                    <div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-black text-gray-900 dark:text-white">Send money by Femo ID</h2><p className="mt-1 text-xs text-gray-500">Funds are transferred directly from your available Wallet balance.</p></div><button type="button" onClick={() => setTransferOpen(false)} className="rounded-xl px-3 py-2 text-sm text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">Close</button></div>
+                    <div className="mt-5 grid gap-3 md:grid-cols-3">
+                        <label className="text-xs font-bold text-gray-500">Recipient Femo ID<input required inputMode="numeric" value={recipientFemoId} onChange={e => setRecipientFemoId(e.target.value.replace(/[^0-9]/g,''))} placeholder="e.g. 1000001" className="mt-2 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent p-3 text-sm text-gray-900 dark:text-white"/></label>
+                        <label className="text-xs font-bold text-gray-500">Amount (USD)<input required type="number" min="0.01" max="5000" step="0.01" value={transferAmount} onChange={e => setTransferAmount(e.target.value)} placeholder="0.00" className="mt-2 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent p-3 text-sm text-gray-900 dark:text-white"/></label>
+                        <label className="text-xs font-bold text-gray-500">Note (optional)<input maxLength={200} value={transferNote} onChange={e => setTransferNote(e.target.value)} placeholder="Transfer note" className="mt-2 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent p-3 text-sm text-gray-900 dark:text-white"/></label>
+                    </div>
+                    {transferError && <p className="mt-3 text-sm text-red-500">{transferError}</p>}{transferMessage && <p className="mt-3 text-sm text-emerald-600">{transferMessage}</p>}
+                    <button disabled={transferBusy} className="mt-4 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-black text-white disabled:opacity-50">{transferBusy ? 'Transferring…' : 'Confirm transfer'}</button>
+                </form>}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                     {/* Main Stats */}
                     <div className="lg:col-span-2 space-y-8">
@@ -174,13 +213,14 @@ export const WalletDashboard = () => {
                                     <button type="button" key={tx?._id} onClick={() => setSelectedTransaction(tx)} className="w-full text-left p-4 sm:p-6 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors flex flex-wrap items-center justify-between gap-3">
                                         <div className="flex items-center gap-4">
                                             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${tx?.type === 'deposit' ? 'bg-green-100 dark:bg-green-900/30 text-green-600' :
-                                                tx?.type === 'purchase' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' :
+                                                tx?.type === 'purchase' || tx?.type === 'vip' || tx?.type === 'subscription' || tx?.type === 'advertising' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' :
                                                     tx?.type === 'withdraw' ? 'bg-red-100 dark:bg-red-900/30 text-red-600' :
                                                         'bg-gray-100 dark:bg-gray-800 text-gray-400'
                                                 }`}>
                                                 {tx?.type === 'deposit' ? <ArrowDownLeft size={20} /> :
                                                     tx?.type === 'withdraw' ? <ArrowUpRight size={20} /> :
                                                         tx?.type === 'escrow' ? <ShieldCheck size={20} /> :
+                                                            tx?.type === 'transfer' ? (tx?.metadata?.direction === 'received' ? <ArrowDownLeft size={20} /> : <Send size={20} />) :
                                                             <RefreshCcw size={20} />}
                                             </div>
                                             <div>
@@ -194,7 +234,7 @@ export const WalletDashboard = () => {
                                         </div>
                                         <div className="text-right">
                                             <p className={`text-lg font-black ${(tx?.amount || 0) > 0 && tx?.type === 'deposit' ? 'text-green-500' : 'text-gray-900 dark:text-white'}`}>
-                                                {tx?.type === 'deposit' ? `+${tx?.amount}` : `-${tx?.amount}`}
+                                                {tx?.type === 'deposit' || tx?.type === 'refund' || (tx?.type === 'transfer' && tx?.metadata?.direction === 'received') || (tx?.type === 'purchase' && tx?.metadata?.direction === 'received') ? `+${tx?.amount}` : `-${tx?.amount}`}
                                             </p>
                                             <div className="flex items-center justify-end gap-1">
                                                 {tx?.status === 'completed' ? <CheckCircle2 size={12} className="text-green-500" /> : <Clock size={12} className="text-yellow-500" />}
