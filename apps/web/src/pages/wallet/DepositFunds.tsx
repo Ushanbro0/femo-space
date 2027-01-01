@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import api from '../../lib/api';
+import { API_BASE_URL } from '../../config';
 import {
     ChevronLeft,
     Banknote,
@@ -82,32 +83,53 @@ export const DepositFunds = () => {
                 form.append('file', proofFile);
                 form.append('purpose', 'wallet');
                 const uploaded = await api.post('/upload/payment-proof', form);
-                // API gateways/interceptors may wrap the Nest response more than once.
-                // Walk only known response containers and only the explicit proof URL keys;
-                // never mistake the API base URL or another unrelated link for a receipt.
+                // Support the direct Nest response and common API envelope wrappers.
+                // Prefer the explicit 256-bit access token, then recover it from a proof URL.
                 const candidates: any[] = [];
-                const collectProofUrls = (value: any, depth = 0) => {
-                    if (!value || typeof value !== 'object' || depth > 4) return;
-                    for (const key of ['proofUrl', 'fileUrl', 'url']) {
+                const tokens: string[] = [];
+                const collect = (value: any, depth = 0) => {
+                    if (!value || depth > 6) return;
+                    if (typeof value === 'string') return;
+                    if (Array.isArray(value)) {
+                        value.forEach(item => collect(item, depth + 1));
+                        return;
+                    }
+                    if (typeof value !== 'object') return;
+                    for (const key of ['proofUrl', 'fileUrl', 'url', 'path']) {
                         if (typeof value[key] === 'string') candidates.push(value[key]);
                     }
+                    for (const key of ['accessToken', 'token']) {
+                        if (typeof value[key] === 'string') tokens.push(value[key]);
+                    }
                     for (const key of ['data', 'result', 'payload', 'response']) {
-                        if (value[key] && typeof value[key] === 'object') collectProofUrls(value[key], depth + 1);
+                        if (value[key] !== undefined) collect(value[key], depth + 1);
                     }
                 };
-                collectProofUrls(uploaded?.data);
-                collectProofUrls(uploaded);
-                const uploadedUrl = candidates.find((candidate: string) => {
-                    try {
-                        const parsed = new URL(candidate);
-                        return parsed.protocol === 'https:' &&
-                            parsed.pathname.startsWith('/upload/payment-proof/') &&
-                            /^[a-f0-9]{64}$/.test(parsed.pathname.slice('/upload/payment-proof/'.length));
-                    } catch { return false; }
-                });
+                collect(uploaded?.data);
+                collect(uploaded);
+                const token = tokens.find(value => /^[a-f0-9]{64}$/i.test(value));
+                const apiBase = new URL(API_BASE_URL);
+                let uploadedUrl = token
+                    ? new URL('/upload/payment-proof/' + token, apiBase).toString()
+                    : '';
                 if (!uploadedUrl) {
-                    console.error('Payment proof upload response did not contain a readable HTTPS URL', { status: uploaded?.status, responseKeys: Object.keys(uploaded?.data || {}) });
-                    throw new Error('The receipt was uploaded, but the secure link could not be read from the server response. Please retry.');
+                    for (const candidate of candidates) {
+                        try {
+                            const parsed = new URL(candidate, apiBase);
+                            const match = parsed.pathname.match(/(?:^|\\/)upload\\/payment-proof\\/([a-f0-9]{64})\\/?$/i);
+                            if (parsed.protocol === 'https:' && parsed.origin === apiBase.origin && match) {
+                                uploadedUrl = new URL('/upload/payment-proof/' + match[1], apiBase).toString();
+                                break;
+                            }
+                        } catch { /* Ignore unrelated or malformed response URLs. */ }
+                    }
+                }
+                if (!uploadedUrl) {
+                    console.error('Payment proof upload response did not contain a valid access token or proof URL', {
+                        status: uploaded?.status,
+                        response: uploaded?.data,
+                    });
+                    throw new Error('The receipt upload completed, but the server did not return a valid receipt reference. Please contact support before retrying.');
                 }
                 uploadedProofFileUrl = uploadedUrl;
             }
