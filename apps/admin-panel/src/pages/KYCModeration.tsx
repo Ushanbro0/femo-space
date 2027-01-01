@@ -7,7 +7,7 @@ import { adminAuthService } from '../services/adminAuth.service';
 type KycRecord = { _id?: string; userId?: any; status?: string; level?: string; riskScore?: number; createdAt?: string; updatedAt?: string; extractedData?: { fullName?: string; country?: string; dob?: string } };
 export const KYCModeration: React.FC = () => {
   const navigate=useNavigate();
-  const openUser=(user:any)=>{const q=(typeof user==='string'?user:user?._id)||user?.username||user?.email||user?.femoMail||user?.femoId;if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
+  const openUser=(user:any)=>{const q=(typeof user==='string'?user:(user?.username||user?.email||user?.femoMail||user?.femoId||user?._id));if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
   const avatar=(user:any)=>user?.profile?.avatarUrl||user?.avatarUrl||'';
   const [items,setItems]=useState<KycRecord[]>([]); const [loading,setLoading]=useState(false); const [error,setError]=useState('');
   const load=async()=>{setLoading(true);setError('');try{const response=await fetch(`${API_BASE_URL}/kyc/admin/pending`,{headers:{Authorization:`Bearer ${adminAuthService.getToken()||''}`}});if(!response.ok)throw new Error(`KYC queue unavailable (${response.status})`);const result=await response.json();setItems(Array.isArray(result)?result:Array.isArray(result.items)?result.items:[]);}catch(e){setItems([]);setError(e instanceof Error?e.message:'Unable to load KYC queue');}finally{setLoading(false);}};
