@@ -39,31 +39,37 @@ export const WalletDashboard = () => {
     const [transferError, setTransferError] = useState('');
 
     useEffect(() => {
-        const fetchWalletData = async () => {
-            setIsLoading(true);
-            setError('');
+        let active = true;
+        const fetchWalletData = async (silent = false) => {
+            if (!silent) { setIsLoading(true); setError(''); }
             try {
                 const [walletRes, txRes] = await Promise.all([
                     api.get('/wallet/me'),
                     api.get('/wallet/transactions')
                 ]);
+                if (!active) return;
                 setWallet(walletRes.data);
                 setTransactions(txRes.data || []);
             } catch (err: any) {
+                if (!active) return;
                 console.error('Wallet Error:', err);
                 if (err.response?.status === 401) {
-                    // Session expired or non-existent
                     localStorage.removeItem('femo_access_token');
                     window.location.href = '/';
                     return;
                 }
-                setError(err.response?.data?.message || t('wallet.error.loadFailed', 'Failed to load wallet data. Please check your connection.'));
+                if (!silent) setError(err.response?.data?.message || t('wallet.error.loadFailed', 'Failed to load wallet data. Please check your connection.'));
             } finally {
-                setIsLoading(false);
+                if (active && !silent) setIsLoading(false);
             }
         };
-
-        fetchWalletData();
+        void fetchWalletData();
+        const timer = window.setInterval(() => {
+            if (document.visibilityState === 'visible') void fetchWalletData(true);
+        }, 30000);
+        const onFocus = () => void fetchWalletData(true);
+        window.addEventListener('focus', onFocus);
+        return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', onFocus); };
     }, [t]);
 
     const sendMoney = async (event: any) => {
