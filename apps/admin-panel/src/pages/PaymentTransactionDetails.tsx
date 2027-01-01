@@ -8,6 +8,7 @@ const dt=(v:any)=>v?new Date(v).toLocaleString():'—';
 const money=(v:any,c='USD')=>new Intl.NumberFormat(undefined,{style:'currency',currency:c||'USD'}).format(Number(v||0));
 const field=(v:any)=>v===undefined||v===null||v===''?'—':String(v);
 
+// Supports wallet ledger records and VIP purchase history from Payments & Wallet.
 export const PaymentTransactionDetails=()=>{
  const {id=''}=useParams(); const navigate=useNavigate();
  const [data,setData]=useState<any>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState('');
@@ -16,8 +17,8 @@ export const PaymentTransactionDetails=()=>{
  const load=async()=>{setLoading(true);setError('');try{const r=await fetch(API_BASE_URL+'/wallet/admin/transactions/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+token}});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||'Unable to load transaction details');setData(j.data||null);}catch(e:any){setError(e.message||'Unable to load transaction details');}finally{setLoading(false);}};
  useEffect(()=>{void load();},[id]);
  const cancelReview=async()=>{if(!reason.trim()||busy)return;setBusy(true);setError('');try{const r=await fetch(API_BASE_URL+'/wallet/admin/transactions/'+encodeURIComponent(id)+'/undo-review',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({reason:reason.trim()})});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||'Could not cancel the previous review');setNotice('Previous review cancelled. Transaction is pending again.');setReason('');await load();}catch(e:any){setError(e.message||'Could not cancel review');}finally{setBusy(false);}};
- const u=data?.user||{}; const admin=data?.admin||{}; const review=data?.metadata?.review||{};
- const canUndo=['completed','failed'].includes(data?.status)&&!!review?.decision;
+ const u=data?.user||{}; const admin=data?.admin||{}; const review=data?.review||data?.metadata?.review||{};
+ const canUndo=data?.recordSource!=='vip'&&['completed','failed'].includes(data?.status)&&!!review?.decision;
  return <main className="min-w-0 space-y-5 text-slate-100">
   <header className="flex flex-wrap items-center justify-between gap-3"><div className="flex items-center gap-3"><button onClick={()=>navigate('/payments')} className="rounded-xl border border-slate-700 bg-slate-900 p-3 text-slate-200"><ArrowLeft size={18}/></button><div><h1 className="text-2xl font-black">Transaction details</h1><p className="mt-1 break-all text-xs text-slate-500">{id}</p></div></div><button onClick={()=>void load()} disabled={loading} className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-3 text-sm font-bold disabled:opacity-50"><RefreshCw size={16} className={loading?'animate-spin':''}/>Refresh</button></header>
   {error&&<p className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-sm text-rose-200">{error}</p>}
