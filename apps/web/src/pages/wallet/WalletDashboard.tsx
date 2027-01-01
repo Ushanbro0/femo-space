@@ -75,7 +75,7 @@ export const WalletDashboard = () => {
             if (!/^\\d{7,}$/.test(recipientFemoId.trim())) throw new Error('Enter a valid Femo ID.');
             if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) throw new Error('Enter a valid amount with up to 2 decimal places.');
             await api.post('/wallet/transfer', { recipientFemoId: Number(recipientFemoId), amount, note: transferNote.trim() });
-            setTransferMessage('Money transfer completed. Both users’ transaction histories have been updated.');
+            setTransferMessage('Transfer request sent. The amount is held in Pending Balance until the recipient accepts.');
             setRecipientFemoId(''); setTransferAmount(''); setTransferNote('');
             const [walletRes, txRes] = await Promise.all([api.get('/wallet/me'), api.get('/wallet/transactions')]);
             setWallet(walletRes.data); setTransactions(txRes.data || []);
@@ -141,7 +141,7 @@ export const WalletDashboard = () => {
 
             <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 mt-6 sm:mt-10">
                 {transferOpen && <form onSubmit={sendMoney} className="mb-8 rounded-3xl border border-emerald-200 dark:border-emerald-900/50 bg-white dark:bg-[#1e293b] p-5 sm:p-7 shadow-lg">
-                    <div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-black text-gray-900 dark:text-white">Send money by Femo ID</h2><p className="mt-1 text-xs text-gray-500">Funds are transferred directly from your available Wallet balance.</p></div><button type="button" onClick={() => setTransferOpen(false)} className="rounded-xl px-3 py-2 text-sm text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">Close</button></div>
+                    <div className="flex items-center justify-between gap-3"><div><h2 className="text-xl font-black text-gray-900 dark:text-white">Send money by Femo ID</h2><p className="mt-1 text-xs text-gray-500">The amount moves to Pending Balance and is paid only after the recipient accepts.</p></div><button type="button" onClick={() => setTransferOpen(false)} className="rounded-xl px-3 py-2 text-sm text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">Close</button></div>
                     <div className="mt-5 grid gap-3 md:grid-cols-3">
                         <label className="text-xs font-bold text-gray-500">Recipient Femo ID<input required inputMode="numeric" value={recipientFemoId} onChange={e => setRecipientFemoId(e.target.value.replace(/[^0-9]/g,''))} placeholder="e.g. 1000001" className="mt-2 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent p-3 text-sm text-gray-900 dark:text-white"/></label>
                         <label className="text-xs font-bold text-gray-500">Amount (USD)<input required type="number" min="0.01" max="5000" step="0.01" value={transferAmount} onChange={e => setTransferAmount(e.target.value)} placeholder="0.00" className="mt-2 w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-transparent p-3 text-sm text-gray-900 dark:text-white"/></label>
