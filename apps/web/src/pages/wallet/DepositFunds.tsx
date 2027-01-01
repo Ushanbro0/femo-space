@@ -116,7 +116,7 @@ export const DepositFunds = () => {
                     for (const candidate of candidates) {
                         try {
                             const parsed = new URL(candidate, apiBase);
-                            const match = parsed.pathname.match(/(?:^|\\/)upload\\/payment-proof\\/([a-f0-9]{64})\\/?$/i);
+                            const match = parsed.pathname.match(/upload\/payment-proof\/([a-f0-9]{64})\/?$/i);
                             if (parsed.protocol === 'https:' && parsed.origin === apiBase.origin && match) {
                                 uploadedUrl = new URL('/upload/payment-proof/' + match[1], apiBase).toString();
                                 break;
