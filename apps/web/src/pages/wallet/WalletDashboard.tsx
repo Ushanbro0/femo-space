@@ -27,6 +27,8 @@ export const WalletDashboard = () => {
     const [transactions, setTransactions] = useState<any[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState('');
+    const [showAllTransactions, setShowAllTransactions] = useState(false);
+    const [selectedTransaction, setSelectedTransaction] = useState<any>(null);
 
     useEffect(() => {
         const fetchWalletData = async () => {
@@ -165,11 +167,11 @@ export const WalletDashboard = () => {
                                 <h3 className="text-xl font-black text-gray-900 dark:text-white uppercase tracking-tighter flex items-center gap-2">
                                     <History size={20} className="text-blue-500" /> {t('wallet.txHistory', 'Transaction History')}
                                 </h3>
-                                <button className="text-xs font-black text-blue-500 uppercase tracking-widest hover:underline">{t('common.viewAll', 'View All')}</button>
+                                <button type="button" onClick={() => setShowAllTransactions((value) => !value)} className="text-xs font-black text-blue-500 uppercase tracking-widest hover:underline">{showAllTransactions ? 'Show Less' : t('common.viewAll', 'View All')}</button>
                             </div>
                             <div className="divide-y divide-gray-50 dark:divide-gray-800">
-                                {transactions.map((tx) => (
-                                    <div key={tx?._id} className="p-4 sm:p-6 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors flex flex-wrap items-center justify-between gap-3">
+                                {(showAllTransactions ? transactions : transactions.slice(0, 5)).map((tx) => (
+                                    <button type="button" key={tx?._id} onClick={() => setSelectedTransaction(tx)} className="w-full text-left p-4 sm:p-6 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors flex flex-wrap items-center justify-between gap-3">
                                         <div className="flex items-center gap-4">
                                             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center ${tx?.type === 'deposit' ? 'bg-green-100 dark:bg-green-900/30 text-green-600' :
                                                 tx?.type === 'purchase' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-600' :
@@ -199,8 +201,9 @@ export const WalletDashboard = () => {
                                                 <span className={`text-[9px] font-black uppercase tracking-widest ${tx?.status === 'completed' ? 'text-green-500' : 'text-yellow-500'}`}>{tx?.status || 'pending'}</span>
                                             </div>
                                         </div>
-                                    </div>
+                                    </button>
                                 ))}
+                                {transactions.length === 0 && <div className="p-8 text-center text-sm text-gray-500">No transactions yet.</div>}
                             </div>
                         </div>
                     </div>
@@ -230,6 +233,40 @@ export const WalletDashboard = () => {
                     </div>
                 </div>
             </div>
+
+            {selectedTransaction && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="wallet-transaction-title" onClick={() => setSelectedTransaction(null)}>
+                    <div className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-3xl bg-white dark:bg-[#1e293b] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+                        <div className="sticky top-0 flex items-center justify-between gap-4 border-b border-gray-100 dark:border-gray-700 bg-white dark:bg-[#1e293b] p-5 sm:p-7">
+                            <div><p className="text-xs font-black uppercase tracking-widest text-blue-500">Transaction details</p><h2 id="wallet-transaction-title" className="mt-1 text-xl font-black text-gray-900 dark:text-white">{selectedTransaction.description || selectedTransaction.type || 'Transaction'}</h2></div>
+                            <button type="button" onClick={() => setSelectedTransaction(null)} aria-label="Close details" className="rounded-xl p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800">✕</button>
+                        </div>
+                        <div className="space-y-5 p-5 sm:p-7">
+                            <div className="grid grid-cols-2 gap-3">
+                                <div className="rounded-2xl bg-gray-50 dark:bg-gray-800 p-4"><p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Amount</p><p className="mt-1 text-xl font-black text-gray-900 dark:text-white">{Number(selectedTransaction.amount || 0).toFixed(2)} {selectedTransaction.currency || 'USD'}</p></div>
+                                <div className="rounded-2xl bg-gray-50 dark:bg-gray-800 p-4"><p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Status</p><p className="mt-1 text-lg font-black uppercase">{selectedTransaction.status || 'pending'}</p></div>
+                            </div>
+                            <div className="space-y-3">
+                                <h3 className="text-sm font-black uppercase tracking-widest text-gray-500">Transaction information</h3>
+                                {[
+                                    ['Transaction ID', selectedTransaction._id],
+                                    ['Type', selectedTransaction.type],
+                                    ['Payment method', selectedTransaction.method],
+                                    ['Reference', selectedTransaction.referenceId],
+                                    ['Description', selectedTransaction.description],
+                                    ['Payment URL', selectedTransaction.metadata?.paymentUrl || selectedTransaction.metadata?.proofUrl],
+                                    ['Receipt file', selectedTransaction.metadata?.proofFileUrl]
+                                ].filter(([, value]) => value).map(([label, value]) => <div key={String(label)} className="flex flex-col gap-1 border-b border-gray-100 dark:border-gray-700 pb-3 sm:flex-row sm:justify-between"><span className="text-xs font-bold text-gray-500">{label}</span><span className="max-w-full break-all text-sm font-semibold text-gray-900 dark:text-gray-100 sm:max-w-[65%] sm:text-right">{String(value)}</span></div>)}
+                            </div>
+                            <div className="space-y-3">
+                                <h3 className="text-sm font-black uppercase tracking-widest text-gray-500">Activity timeline</h3>
+                                <div className="rounded-2xl border border-blue-100 dark:border-blue-900/40 p-4"><p className="text-sm font-black text-gray-900 dark:text-white">Submitted</p><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{selectedTransaction.createdAt ? new Date(selectedTransaction.createdAt).toLocaleString() : 'Submission time unavailable'}</p></div>
+                                {selectedTransaction.metadata?.review?.reviewedAt ? <div className="rounded-2xl border border-gray-200 dark:border-gray-700 p-4"><p className="text-sm font-black text-gray-900 dark:text-white">Admin {selectedTransaction.metadata.review.decision === 'approve' ? 'approved' : 'rejected'}</p><p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{new Date(selectedTransaction.metadata.review.reviewedAt).toLocaleString()}</p>{selectedTransaction.metadata.review.reviewedByName && <p className="mt-1 text-xs text-gray-500">Reviewed by: {selectedTransaction.metadata.review.reviewedByName}</p>}{selectedTransaction.metadata.review.reason && <p className="mt-3 rounded-xl bg-red-50 dark:bg-red-900/20 p-3 text-sm text-red-700 dark:text-red-300"><strong>Rejection reason:</strong> {selectedTransaction.metadata.review.reason}</p>}</div> : <div className="rounded-2xl border border-amber-200 dark:border-amber-900/40 p-4"><p className="text-sm font-black text-amber-600">Awaiting Admin review</p><p className="mt-1 text-xs text-gray-500">No approval or rejection has been recorded yet.</p></div>}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
