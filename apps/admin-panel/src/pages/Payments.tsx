@@ -6,6 +6,7 @@ import { PaymentProofPreview } from '../components/PaymentProofPreview';
 import { PaymentUrlPreview } from '../components/PaymentUrlPreview';
 import { RefreshCw,Search,Wallet,CreditCard,ArrowDownToLine,ArrowUpFromLine,CheckCircle,XCircle,History,UserRound,Eye,Send,MinusCircle } from 'lucide-react';
 
+// Admin wallet actions are persisted through authenticated backend ledger endpoints.
 type Tx={_id:string;userId?:any;type:string;amount:number;currency?:string;status:string;method:string;referenceId?:string;description?:string;metadata?:any;createdAt?:string};
 type WalletRow={_id:string;userId?:any;availableBalance:number;pendingBalance:number;escrowBalance:number;withdrawableBalance:number;currency:string};
 const money=(n:number,c='USD')=>new Intl.NumberFormat(undefined,{style:'currency',currency:c||'USD'}).format(Number(n||0));
