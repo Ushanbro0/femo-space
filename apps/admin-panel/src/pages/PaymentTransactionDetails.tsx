@@ -8,6 +8,7 @@ const dt=(v:any)=>v?new Date(v).toLocaleString():'—';
 const money=(v:any,c='USD')=>new Intl.NumberFormat(undefined,{style:'currency',currency:c||'USD'}).format(Number(v||0));
 const field=(v:any)=>v===undefined||v===null||v===''?'—':String(v);
 
+// Supports wallet ledger records and VIP purchase history from Payments & Wallet.
 export const PaymentTransactionDetails=()=>{
  const {id=''}=useParams(); const navigate=useNavigate();
  const [data,setData]=useState<any>(null); const [loading,setLoading]=useState(true); const [error,setError]=useState('');
