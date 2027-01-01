@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, Banknote, AlertCircle, CheckCircle2, ShieldCheck } from 'lucide-react';
-import api from '../../lib/api';
+import { monetizationService } from '../../services/monetization.service';
 
 export const WithdrawFunds = () => {
     const navigate = useNavigate();
@@ -18,12 +18,12 @@ export const WithdrawFunds = () => {
     const [success, setSuccess] = useState('');
 
     useEffect(() => {
-        api.get('/wallet/me').then(({ data }) => setWallet(data)).catch((err: any) => {
-            setError(err.response?.data?.message || 'Unable to load wallet balance.');
+        monetizationService.getWallet().then(data => setWallet(data)).catch((err: any) => {
+            setError(err.response?.data?.message || err.message || 'Unable to load creator earnings balance.');
         });
     }, []);
 
-    const balance = Number(wallet?.withdrawableBalance || 0);
+    const balance = Number(wallet?.cashBalance || 0);
     const formattedBalance = new Intl.NumberFormat(undefined, {
         style: 'currency',
         currency: wallet?.currency || 'USD',
@@ -32,8 +32,8 @@ export const WithdrawFunds = () => {
     const submitWithdrawal = async () => {
         setError('');
         const value = Number(amount);
-        if (!Number.isFinite(value) || value <= 0 || value > 5000) {
-            setError('Enter an amount between $0.01 and $5,000.');
+        if (!Number.isFinite(value) || value < 50 || value > 5000) {
+            setError('Enter an amount between $50 and $5,000.');
             return;
         }
         if (value > balance) {
@@ -46,10 +46,10 @@ export const WithdrawFunds = () => {
         }
         setLoading(true);
         try {
-            await api.post('/wallet/withdraw', {
+            await monetizationService.withdraw({
                 amount: value,
-                method: 'bank-transfer',
-                details: { bankName, accountName, accountNumber, branch, swiftCode, country },
+                method: 'bank',
+                methodDetails: { bankName, accountName, accountNumber, branch, swiftCode, country },
             });
             setSuccess('Withdrawal request submitted. Funds are reserved until admin approval.');
         } catch (err: any) {
@@ -72,18 +72,18 @@ export const WithdrawFunds = () => {
         <div className="min-h-screen bg-gray-50 dark:bg-[#0f172a] pb-24">
             <header className="sticky top-0 z-40 bg-white/90 dark:bg-[#0f172a]/90 backdrop-blur-xl border-b border-gray-100 dark:border-gray-800 px-5 py-4 flex items-center gap-4">
                 <button onClick={() => navigate(-1)} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"><ChevronLeft size={23} /></button>
-                <div><h1 className="font-black text-gray-900 dark:text-white uppercase">Withdraw Funds</h1><p className="text-xs text-gray-400">Bank payout · admin review</p></div>
+                <div><h1 className="font-black text-gray-900 dark:text-white uppercase">Withdraw Funds</h1><p className="text-xs text-gray-400">Creator earnings payout · admin review</p></div>
             </header>
             <main className="max-w-2xl mx-auto p-5 mt-5 space-y-6">
                 <section className="rounded-3xl bg-white dark:bg-[#1e293b] p-6 border border-gray-100 dark:border-gray-800">
-                    <p className="text-xs font-black uppercase tracking-widest text-gray-400">Withdrawable balance</p>
+                    <p className="text-xs font-black uppercase tracking-widest text-gray-400">Available creator earnings</p>
                     <p className="mt-2 text-4xl font-black text-gray-900 dark:text-white">{formattedBalance}</p>
-                    <p className="mt-2 text-xs text-gray-500">Pending and escrow funds cannot be withdrawn.</p>
+                    <p className="mt-2 text-xs text-gray-500">Pending review and reserved earnings are not available for another withdrawal.</p>
                 </section>
                 <section className="rounded-3xl bg-white dark:bg-[#1e293b] p-6 border border-gray-100 dark:border-gray-800 space-y-4">
                     <h2 className="font-black text-gray-900 dark:text-white flex items-center gap-2"><Banknote className="text-green-600" />Bank payout details</h2>
                     <label className="block text-sm font-bold text-gray-600 dark:text-gray-300">Amount (USD)
-                        <input type="number" min="0.01" max="5000" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-2 w-full rounded-xl bg-gray-50 dark:bg-gray-800 p-3 text-xl font-bold text-gray-900 dark:text-white" />
+                        <input type="number" min="50" max="5000" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} className="mt-2 w-full rounded-xl bg-gray-50 dark:bg-gray-800 p-3 text-xl font-bold text-gray-900 dark:text-white" />
                     </label>
                     <div className="grid sm:grid-cols-2 gap-3">
                         {fields.map((field) => (
