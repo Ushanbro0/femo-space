@@ -320,7 +320,7 @@ export const DepositFunds = () => {
                                             <div className="p-6 bg-yellow-50 dark:bg-yellow-900/10 rounded-3xl border border-yellow-100 dark:border-yellow-900/30 flex items-start gap-4">
                                                 <Info className="text-yellow-600 mt-1 shrink-0" size={20} />
                                                 <p className="text-xs font-bold text-yellow-700 leading-relaxed uppercase tracking-tight">
-                                                    IMPORTANT: YOU MUST INCLUDE THE REFERENCE PROVIDED ABOVE IN YOUR TRANSFER NOTES. DEPOSITS WITHOUT REFERENCE WILL TAKE LONGER TO PROCESS.
+                                                    {bankDetails.instructions || 'IMPORTANT: YOU MUST INCLUDE THE REFERENCE PROVIDED ABOVE IN YOUR TRANSFER NOTES. DEPOSITS WITHOUT REFERENCE WILL TAKE LONGER TO PROCESS.'}
                                                 </p>
                                             </div>
 
