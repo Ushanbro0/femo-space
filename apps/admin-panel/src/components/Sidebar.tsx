@@ -24,6 +24,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onNavigate
     { name: 'VIP Payment Reviews', path: '/vip-purchases', icon: <Star size={20} /> },
     { name: 'Staff Salary', path: '/staff-salary', icon: <Banknote size={20} /> },
     { name: 'Ad Moderation', path: '/ads', icon: <Megaphone size={20} /> },
+    { name: 'Monetization', path: '/monetization', icon: <Wallet size={20} /> },
     { name: 'Content Management', path: '/content', icon: <FileText size={20} /> },
     { name: 'Creator Economy', path: '/creators', icon: <Star size={20} /> },
     { name: 'AI System Tools', path: '/ai-tools', icon: <Cpu size={20} /> },
