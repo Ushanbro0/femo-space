@@ -72,7 +72,7 @@ export const WalletDashboard = () => {
         setTransferBusy(true); setTransferError(''); setTransferMessage('');
         try {
             const amount = Number(transferAmount);
-            if (!/^\\d{7,}$/.test(recipientFemoId.trim())) throw new Error('Enter a valid Femo ID.');
+            if (!/^\d{7,}$/.test(recipientFemoId.trim())) throw new Error('Enter a valid Femo ID.');
             if (!Number.isFinite(amount) || amount <= 0 || Math.round(amount * 100) !== amount * 100) throw new Error('Enter a valid amount with up to 2 decimal places.');
             await api.post('/wallet/transfer', { recipientFemoId: Number(recipientFemoId), amount, note: transferNote.trim() });
             setTransferMessage('Transfer request sent. The amount is held in Pending Balance until the recipient accepts.');
