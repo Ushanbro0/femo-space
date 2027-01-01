@@ -32,7 +32,7 @@ const Badge = ({ok,yes='Verified',no='Not verified'}:{ok:boolean;yes?:string;no?
 
 export const UserList: React.FC = () => {
   const [searchParams] = useSearchParams();
-  const [query,setQuery] = useState('');
+  const [query,setQuery] = useState(searchParams.get('q')||'');
   const [data,setData] = useState<Result|null>(null);
   const [error,setError] = useState('');
   const [loading,setLoading] = useState(false);
