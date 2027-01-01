@@ -13,7 +13,7 @@ const avatar = (user: any) => user?.profile?.avatarUrl || user?.avatarUrl || '';
 
 export const CreatorEconomy: React.FC = () => {
   const navigate=useNavigate();
-  const openUser=(user:any)=>{const q=(typeof user==='string'?user:user?._id)||user?.username||user?.email||user?.femoMail||user?.femoId;if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
+  const openUser=(user:any)=>{const q=(typeof user==='string'?user:(user?.username||user?.email||user?.femoMail||user?.femoId||user?._id));if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
   const [items, setItems] = useState<Application[]>([]);
   const [spaces, setSpaces] = useState<CreatorSpace[]>([]);
   const [loading, setLoading] = useState(true);
