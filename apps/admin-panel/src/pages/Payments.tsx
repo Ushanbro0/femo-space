@@ -15,7 +15,7 @@ const avatar=(u:any)=>u?.profile?.avatarUrl||u?.avatarUrl||'';
 
 export const Payments:React.FC=()=>{
  const navigate=useNavigate();
- const openUser=(u:any)=>{const q=typeof u==='string'?u:(u?._id||u?.username||u?.email||u?.femoMail||u?.femoId);if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
+ const openUser=(u:any)=>{const q=typeof u==='string'?u:(u?.username||u?.email||u?.femoMail||u?.femoId||u?._id);if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
  const [tab,setTab]=useState<'overview'|'transactions'|'wallets'>('overview');
  const [overview,setOverview]=useState<any>(null);
  const [transactions,setTransactions]=useState<Tx[]>([]);
