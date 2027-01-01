@@ -33,6 +33,7 @@ import { FemoMail } from './pages/FemoMail';
 import { MonetizationDashboard } from './pages/MonetizationDashboard';
 import { KYCVerification } from './pages/KYCVerification';
 import { AdManager } from './pages/AdManager';
+import { PaymentDashboard } from './pages/PaymentDashboard';
 import { VerificationPortal } from './pages/VerificationPortal';
 import { ContactVerification } from './pages/ContactVerification';
 import { LiveStudio } from './pages/videos/studio/LiveStudio';
@@ -117,6 +118,7 @@ function App() {
                   <Route path="/mail" element={<FemoMail />} />
                   <Route path="/monetization" element={<MonetizationDashboard />} />
                   <Route path="/ads" element={<AdManager />} />
+                  <Route path="/payment" element={<PaymentDashboard />} />
                   <Route path="/monetization/kyc" element={<KYCVerification />} />
                   <Route path="/notifications" element={<Notifications />} />
                   <Route path="/marketplace/*" element={<MarketplaceRoutes />} />
