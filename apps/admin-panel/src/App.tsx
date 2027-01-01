@@ -16,6 +16,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { KYCModeration } from './pages/KYCModeration';
 import { VerificationHub } from './pages/VerificationHub';
 import { AdModeration } from './pages/AdModeration';
+import { MonetizationManagement } from './pages/MonetizationManagement';
 import { AdminAuthProvider } from './hooks/useAdminAuth';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AdminLogin } from './pages/Login';
@@ -65,6 +66,7 @@ function App() {
               <Route path="creators" element={<CreatorEconomy />} />
               <Route path="ai-tools" element={<AITools />} />
               <Route path="ads" element={<AdModeration />} />
+              <Route path="monetization" element={<MonetizationManagement />} />
               <Route path="complaints" element={<ComplaintsEscalation />} />
               <Route path="performance" element={<EmployeePerformance />} />
               <Route path="moderation" element={<Reports />} />
