@@ -1,164 +1,35 @@
-import { motion } from 'framer-motion';
+import { useCallback,useEffect,useMemo,useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Megaphone, Plus, BarChart3, Target, CreditCard, ChevronRight, Play, Eye, MousePointer2, TrendingUp } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { API_BASE_URL } from '../config';
+import { Megaphone,Plus,BarChart3,Target,CreditCard,ExternalLink,Play,Eye,MousePointer2,TrendingUp,RefreshCw,Clock,ShieldCheck,ShieldX } from 'lucide-react';
+
+type Campaign={_id:string;title:string;description?:string;creativeUrl:string;destinationUrl:string;objective:string;dailyBudget:number;totalBudget:number;currency:string;status:string;reviewReason?:string;createdAt:string;impressions?:number;clicks?:number;spend?:number};
+const money=(n:number,c:string)=>new Intl.NumberFormat(undefined,{style:'currency',currency:c||'USD'}).format(Number(n||0));
+const date=(v:string)=>new Date(v).toLocaleDateString();
+const statusClass=(s:string)=>s==='approved'?'bg-emerald-500/10 text-emerald-400 border-emerald-500/20':s==='rejected'?'bg-rose-500/10 text-rose-400 border-rose-500/20':s==='paused'?'bg-amber-500/10 text-amber-400 border-amber-500/20':'bg-blue-500/10 text-blue-400 border-blue-500/20';
 
 export const AdManager = () => {
-    const { t } = useTranslation();
-    
-    const activeStats = [
-        { label: t('ads.stats.impressions', 'Impressions'), value: '142.8K', change: '+12.4%', icon: <Eye size={18} /> },
-        { label: t('ads.stats.clicks', 'Total Clicks'), value: '4,291', change: '+8.2%', icon: <MousePointer2 size={18} /> },
-        { label: t('ads.stats.ctr', 'Avg. CTR'), value: '3.1%', change: '+0.5%', icon: <BarChart3 size={18} /> },
-        { label: t('ads.stats.sales', 'Total Sales'), value: '$842.00', change: '+14.1%', icon: <TrendingUp size={18} /> },
-    ];
-
-    const campaigns = [
-        { id: '1', name: 'Spring_Collection_2024', status: 'ACTIVE', budget: '$50.00/day', objective: 'Sales', spend: '$1,294.00' },
-        { id: '2', name: 'Profile_Visit_Boost', status: 'PAUSED', budget: '$10.00/day', objective: 'Visits', spend: '$420.00' },
-        { id: '3', name: 'Marketplace_Featured_Video', status: 'PROCESSING', budget: '$100.00', objective: 'Views', spend: '$0.00' },
-    ];
-
-    return (
-        <div className="min-h-screen bg-black text-white pt-24 pb-20 px-4 md:px-8">
-            <div className="max-w-7xl mx-auto space-y-12 animate-fade-in">
-                {/* Header */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-neutral-900/50 p-8 rounded-[48px] border border-white/5">
-                    <div>
-                        <div className="flex items-center gap-3 mb-2">
-                            <div className="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center shadow-lg shadow-blue-600/20">
-                                <Megaphone className="text-white" size={20} />
-                            </div>
-                            <h1 className="text-3xl font-black uppercase tracking-tight italic">{t('ads.title', 'Ad Manager')}</h1>
-                        </div>
-                        <p className="text-white/40 font-bold uppercase tracking-widest text-[10px]">{t('ads.subtitle', 'Reach millions across the FemoSpace ecosystem')}</p>
-                    </div>
-                    <button className="px-8 py-5 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-[32px] transition-all flex items-center gap-3 shadow-xl shadow-blue-600/20 active:scale-95">
-                        <Plus size={20} />
-                        {t('ads.createCampaign', 'CREATE CAMPAIGN')}
-                    </button>
-                </div>
-
-                {/* Performance Hub */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                    {activeStats.map((stat, i) => (
-                        <div key={i} className="bg-neutral-900 border border-white/5 p-8 rounded-[40px] group hover:border-blue-500/30 transition-all cursor-default relative overflow-hidden">
-                            <div className="absolute top-0 right-0 w-32 h-32 bg-blue-600/5 blur-3xl -z-10" />
-                            <div className="flex justify-between items-start mb-6">
-                                <div className="p-3 bg-white/5 rounded-2xl border border-white/10 group-hover:scale-110 transition-transform">
-                                    {stat.icon}
-                                </div>
-                                <span className="text-emerald-400 text-xs font-black">{stat.change}</span>
-                            </div>
-                            <p className="text-white/40 text-[10px] font-black uppercase tracking-widest mb-1">{stat.label}</p>
-                            <h3 className="text-3xl font-black italic tracking-tighter">{stat.value}</h3>
-                        </div>
-                    ))}
-                </div>
-
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-                    {/* Active Campaigns Table */}
-                    <div className="lg:col-span-2 bg-neutral-900 border border-white/5 rounded-[48px] overflow-hidden self-start">
-                        <div className="p-8 border-b border-white/5 flex justify-between items-center">
-                            <h3 className="text-xl font-black uppercase italic tracking-tight underline decoration-blue-500 decoration-4 underline-offset-8">{t('ads.activeCampaigns', 'Active Campaigns')}</h3>
-                            <button className="text-[10px] font-black text-white/40 hover:text-white transition-all uppercase tracking-[0.2em]">{t('common.viewHistory', 'View History')}</button>
-                        </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left">
-                                <thead>
-                                    <tr className="bg-white/2">
-                                        <th className="px-8 py-6 text-[10px] font-black text-white/40 uppercase tracking-widest">{t('ads.table.overview', 'Campaign Overview')}</th>
-                                        <th className="px-8 py-6 text-[10px] font-black text-white/40 uppercase tracking-widest">{t('ads.table.budget', 'Budget / Spends')}</th>
-                                        <th className="px-8 py-6 text-[10px] font-black text-white/40 uppercase tracking-widest text-center">{t('common.status', 'Status')}</th>
-                                        <th className="px-8 py-6 text-[10px] font-black text-white/40 uppercase tracking-widest text-right">{t('common.settings', 'Settings')}</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-white/5">
-                                    {campaigns.map((item) => (
-                                        <tr key={item.id} className="hover:bg-white/2 transition-all group">
-                                            <td className="px-8 py-6">
-                                                <div className="flex items-center gap-4">
-                                                    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-neutral-800 to-neutral-700 border border-white/5 flex items-center justify-center text-white/20">
-                                                        <Play size={18} />
-                                                    </div>
-                                                    <div>
-                                                        <p className="text-sm font-black text-white group-hover:text-blue-400 transition-colors uppercase tracking-tight italic">{item.name}</p>
-                                                        <p className="text-[10px] font-bold text-white/40 mt-1 uppercase tracking-tight">OBJ: {item.objective}</p>
-                                                    </div>
-                                                </div>
-                                            </td>
-                                            <td className="px-8 py-6">
-                                                <p className="text-xs font-black text-white tracking-tight">{item.budget}</p>
-                                                <p className="text-[10px] font-bold text-white/40 mt-1 uppercase italic tracking-tighter">Spent: {item.spend}</p>
-                                            </td>
-                                            <td className="px-8 py-6 text-center">
-                                                <span className={`px-3 py-1 rounded-full text-[8px] font-black uppercase tracking-widest border ${item.status === 'ACTIVE' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
-                                                        item.status === 'PAUSED' ? 'bg-amber-500/10 text-amber-500 border-amber-500/20' :
-                                                            'bg-blue-500/10 text-blue-400 border-blue-500/20'
-                                                    }`}>
-                                                    {item.status}
-                                                </span>
-                                            </td>
-                                            <td className="px-8 py-6 text-right">
-                                                <button className="p-2 text-white/20 hover:text-white transition-all">
-                                                    <ChevronRight size={20} />
-                                                </button>
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-
-                    {/* Sidebar: New Ad Creation Shortcuts */}
-                    <div className="space-y-8">
-                        <div className="bg-neutral-900 border border-white/5 p-8 rounded-[48px] bg-gradient-to-br from-blue-600/5 to-transparent relative overflow-hidden">
-                            <div className="absolute top-[-10%] right-[-10%] w-32 h-32 bg-blue-600/10 blur-3xl -z-10" />
-                            <h4 className="text-lg font-black italic uppercase tracking-tight mb-8">{t('ads.audienceReach', 'Audience Reach')}</h4>
-                            <div className="space-y-6">
-                                <div className="space-y-4">
-                                    <div className="flex justify-between items-center text-[10px] font-black text-white/40 tracking-widest uppercase italic">
-                                        <span>{t('ads.targetEfficiency', 'Target Efficiency')}</span>
-                                        <span className="text-emerald-400">{t('common.high', 'High')}</span>
-                                    </div>
-                                    <div className="w-full h-1.5 bg-white/5 rounded-full overflow-hidden">
-                                        <motion.div
-                                            initial={{ width: 0 }}
-                                            animate={{ width: '82%' }}
-                                            transition={{ duration: 1, ease: 'easeOut' }}
-                                            className="h-full bg-blue-600 shadow-[0_0_10px_rgba(37,99,235,0.5)]"
-                                        />
-                                    </div>
-                                    <p className="text-[10px] font-medium text-white/40 italic leading-relaxed">{t('ads.reachEstimate', 'Your current targeting parameters reach approximately 2.4M monthly active users.')}</p>
-                                </div>
-
-                                <div className="pt-6 border-t border-white/5 space-y-4">
-                                    <div className="flex items-center gap-3 text-white/60 hover:text-white transition-all cursor-pointer group">
-                                        <Target size={18} className="group-hover:text-blue-400 transition-colors" />
-                                        <span className="text-xs font-black uppercase tracking-widest italic">{t('ads.targetCompetitors', 'Target Competitors')}</span>
-                                    </div>
-                                    <div className="flex items-center gap-3 text-white/60 hover:text-white transition-all cursor-pointer group">
-                                        <Plus size={18} className="group-hover:text-blue-400 transition-colors" />
-                                        <span className="text-xs font-black uppercase tracking-widest italic">{t('ads.retargetingPixels', 'Retargeting Pixels')}</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="bg-neutral-900 border border-white/5 p-10 rounded-[48px] border-l-4 border-indigo-600">
-                            <div className="flex items-center gap-3 mb-6">
-                                <CreditCard className="text-indigo-400" size={24} />
-                                <h4 className="text-lg font-black italic uppercase tracking-tight">{t('ads.adWallet', 'Ad Wallet')}</h4>
-                            </div>
-                            <p className="text-3xl font-black italic tracking-tighter mb-2">$1,482.50</p>
-                            <p className="text-[10px] font-black text-white/40 uppercase tracking-widest mb-8">{t('wallet.availableCredits', 'Available Credits')}</p>
-                            <button className="w-full py-4 bg-white text-black font-black rounded-2xl hover:scale-105 transition-all text-xs uppercase tracking-[0.2em] italic">
-                                {t('wallet.addFunds', 'Add Funds')}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    );
+ const {t}=useTranslation();const {token}=useAuth();
+ const [campaigns,setCampaigns]=useState<Campaign[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState('');
+ const [creating,setCreating]=useState(false),[saving,setSaving]=useState(false);
+ const [form,setForm]=useState({title:'',description:'',creativeUrl:'',destinationUrl:'',objective:'awareness',dailyBudget:'10',totalBudget:'100',currency:'USD'});
+ const request=async(path:string,init?:RequestInit)=>{const res=await fetch(API_BASE_URL+path,{...init,headers:{Authorization:'Bearer '+(token||localStorage.getItem('femo_access_token')||localStorage.getItem('token')||''),'Content-Type':'application/json',...(init?.headers||{})}});const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.message||'Request failed');return data;};
+ const load=useCallback(async()=>{setLoading(true);setError('');try{const r=await request('/ads/campaigns/mine');setCampaigns(r.data||r||[]);}catch(e){setError(e instanceof Error?e.message:'Unable to load your campaigns');}finally{setLoading(false);}},[token]);
+ useEffect(()=>{void load();},[load]);
+ const stats=useMemo(()=>({count:campaigns.length,pending:campaigns.filter(x=>x.status==='pending_review').length,approved:campaigns.filter(x=>x.status==='approved').length,impressions:campaigns.reduce((n,x)=>n+Number(x.impressions||0),0),clicks:campaigns.reduce((n,x)=>n+Number(x.clicks||0),0),spend:campaigns.reduce((n,x)=>n+Number(x.spend||0),0)}),[campaigns]);
+ const submit=async(e:any)=>{e.preventDefault();if(saving)return;setSaving(true);setError('');try{await request('/ads/campaigns',{method:'POST',body:JSON.stringify({...form,dailyBudget:Number(form.dailyBudget),totalBudget:Number(form.totalBudget)})});setNotice('Campaign submitted successfully. It is now waiting for FemoSpace ad moderation.');setCreating(false);setForm({title:'',description:'',creativeUrl:'',destinationUrl:'',objective:'awareness',dailyBudget:'10',totalBudget:'100',currency:'USD'});await load();}catch(e){setError(e instanceof Error?e.message:'Could not submit campaign');}finally{setSaving(false);}};
+ const statCards=[{label:'Campaigns',value:String(stats.count),icon:<Megaphone size={18}/>},{label:'Awaiting Review',value:String(stats.pending),icon:<Clock size={18}/>},{label:'Approved',value:String(stats.approved),icon:<ShieldCheck size={18}/>},{label:'Impressions',value:stats.impressions.toLocaleString(),icon:<Eye size={18}/>},{label:'Clicks',value:stats.clicks.toLocaleString(),icon:<MousePointer2 size={18}/>},{label:'Tracked Spend',value:money(stats.spend,'USD'),icon:<TrendingUp size={18}/>}];
+ return <div className="min-h-screen bg-black text-white pt-24 pb-20 px-4 md:px-8"><div className="max-w-7xl mx-auto space-y-8 animate-fade-in">
+  <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 bg-neutral-900/50 p-8 rounded-[40px] border border-white/5"><div><div className="flex items-center gap-3 mb-2"><div className="w-10 h-10 bg-blue-600 rounded-2xl flex items-center justify-center"><Megaphone size={20}/></div><h1 className="text-3xl font-black uppercase tracking-tight italic">{t('ads.title','Ad Manager')}</h1></div><p className="text-white/40 font-bold uppercase tracking-widest text-[10px]">Create campaigns and track their real moderation status</p></div><div className="flex gap-2"><button onClick={()=>void load()} className="px-4 py-4 rounded-2xl border border-white/10 text-white/70"><RefreshCw size={18}/></button><button onClick={()=>setCreating(true)} className="px-6 py-4 bg-blue-600 hover:bg-blue-500 text-white font-black rounded-[24px] flex items-center gap-2"><Plus size={19}/>CREATE CAMPAIGN</button></div></div>
+  {error&&<div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">{error}</div>}{notice&&<div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-200">{notice}</div>}
+  <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">{statCards.map((s,i)=><div key={i} className="bg-neutral-900 border border-white/5 p-5 rounded-3xl"><div className="text-blue-300 mb-4">{s.icon}</div><p className="text-white/40 text-[10px] font-black uppercase tracking-widest">{s.label}</p><h3 className="text-2xl font-black mt-1">{s.value}</h3></div>)}</div>
+  <div className="bg-neutral-900 border border-white/5 rounded-[36px] overflow-hidden"><div className="p-6 md:p-8 border-b border-white/5 flex justify-between items-center"><div><h3 className="text-xl font-black uppercase italic tracking-tight">Your Campaigns</h3><p className="mt-1 text-xs text-white/40">Only campaigns submitted from your account are shown.</p></div><BarChart3 className="text-blue-400"/></div>
+   {loading?<div className="p-12 text-center text-white/40">Loading your campaigns…</div>:campaigns.length===0?<div className="p-12 text-center"><Megaphone className="mx-auto mb-4 text-white/20" size={38}/><p className="font-black">No campaigns yet</p><p className="mt-2 text-sm text-white/40">Create your first campaign. It will be sent to FemoSpace for review.</p><button onClick={()=>setCreating(true)} className="mt-5 rounded-xl bg-blue-600 px-5 py-3 text-xs font-black">CREATE CAMPAIGN</button></div>:<div className="divide-y divide-white/5">{campaigns.map(c=><div key={c._id} className="grid gap-4 p-5 md:grid-cols-[100px_1fr_auto] md:items-center">{c.creativeUrl&&<img src={c.creativeUrl} alt="" className="h-20 w-24 rounded-xl bg-black object-cover"/>}<div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-black uppercase tracking-tight">{c.title}</h4><span className={'rounded-full border px-2.5 py-1 text-[9px] font-black uppercase '+statusClass(c.status)}>{c.status.replace('_',' ')}</span></div><p className="mt-1 text-xs text-white/40">{c.objective} · {c.currency} {c.dailyBudget}/day · Total {c.currency} {c.totalBudget} · Submitted {date(c.createdAt)}</p>{c.reviewReason&&<p className="mt-2 text-xs text-rose-300">Review note: {c.reviewReason}</p>}<a href={c.destinationUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs text-blue-300">Destination <ExternalLink size={12}/></a></div><div className="flex gap-4 text-xs text-white/50"><span><Eye size={14} className="inline mr-1"/>{c.impressions||0}</span><span><MousePointer2 size={14} className="inline mr-1"/>{c.clicks||0}</span></div></div>)}</div>}
+  </div>
+  <div className="rounded-3xl border border-indigo-500/20 bg-indigo-500/5 p-5 text-xs leading-relaxed text-white/50"><Target className="mb-2 text-indigo-300" size={20}/>Campaigns are submitted for manual review. Approval does not charge your wallet or guarantee delivery until billing and ad-placement integrations are enabled. Performance figures are real server-recorded values; no sample statistics are displayed.</div>
+ </div>
+ {creating&&<div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/85 p-4"><form onSubmit={submit} className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-white/10 bg-neutral-900 p-5 md:p-7"><div className="flex items-center justify-between"><h2 className="text-xl font-black uppercase italic">Create Ad Campaign</h2><button type="button" onClick={()=>setCreating(false)} className="rounded-xl border border-white/10 px-3 py-2 text-sm">Close</button></div><div className="mt-5 grid gap-4 md:grid-cols-2">{([['title','Campaign title'],['creativeUrl','Creative image/video URL'],['destinationUrl','Destination URL'],['dailyBudget','Daily budget'],['totalBudget','Total campaign budget']] as const).map(([key,label])=><label key={key} className="block"><span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-white/50">{label}</span><input required value={form[key]} onChange={e=>setForm(v=>({...v,[key]:e.target.value}))} type={key.includes('Budget')?'number':'text'} min={key.includes('Budget')?'1':undefined} step={key.includes('Budget')?'0.01':undefined} className="w-full rounded-xl border border-white/10 bg-black/50 p-3 text-sm text-white outline-none focus:border-blue-500"/></label>)}
+ <label className="block"><span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-white/50">Objective</span><select value={form.objective} onChange={e=>setForm(v=>({...v,objective:e.target.value}))} className="w-full rounded-xl border border-white/10 bg-black/50 p-3 text-sm text-white"><option value="awareness">Awareness</option><option value="traffic">Website traffic</option><option value="engagement">Engagement</option><option value="sales">Sales</option></select></label><label className="block"><span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-white/50">Currency</span><select value={form.currency} onChange={e=>setForm(v=>({...v,currency:e.target.value}))} className="w-full rounded-xl border border-white/10 bg-black/50 p-3 text-sm text-white"><option>USD</option><option>LKR</option><option>EUR</option><option>GBP</option></select></label></div><label className="mt-4 block"><span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-white/50">Description</span><textarea rows={3} maxLength={1000} value={form.description} onChange={e=>setForm(v=>({...v,description:e.target.value}))} className="w-full rounded-xl border border-white/10 bg-black/50 p-3 text-sm text-white"/></label><p className="mt-3 text-xs text-white/40">Your campaign will remain pending until an authorized FemoSpace moderator approves it. Rejected campaigns include the moderator's reason.</p><button disabled={saving} className="mt-5 w-full rounded-xl bg-blue-600 py-4 text-sm font-black disabled:opacity-50">{saving?'SUBMITTING…':'SUBMIT FOR REVIEW'}</button></form></div>}
+ </div>;
 };
