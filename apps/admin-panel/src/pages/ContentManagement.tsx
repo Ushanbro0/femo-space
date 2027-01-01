@@ -10,7 +10,7 @@ const dateText = (v: any) => v ? new Date(v).toLocaleString() : '—';
 
 export const ContentManagement: React.FC = () => {
   const navigate=useNavigate();
-  const openAuthor=(author:any)=>{const q=author?._id||author?.userId||author?.username||author?.femoId||author?.email||author?.id;if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
+  const openAuthor=(author:any)=>{const q=author?.username||author?.femoId||author?.email||author?.femoMail||author?._id||author?.userId||author?.id;if(q)navigate('/users?q='+encodeURIComponent(String(q)));};
   const authorAvatar=(author:any)=>author?.profile?.avatarUrl||author?.avatarUrl||'';
   const [items, setItems] = useState<Item[]>([]);
   const [selected, setSelected] = useState<Item | null>(null);
